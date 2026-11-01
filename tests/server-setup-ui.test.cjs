@@ -455,3 +455,36 @@ test('uncertain prepare preserves the public recovery ID and never claims no cha
   assert.match(h.element('serverSetupError').textContent, new RegExp(REQUEST_ID));
   assert.doesNotMatch(h.element('serverSetupError').textContent, /Ничего не изменено/);
 });
+
+
+test('prepared platform validates capabilities and displays optional generic OS metadata', () => {
+  const h = harness();
+  for (const platform of [
+    { ubuntu_version: '40.04', python_version: '3.12', systemd_version: '255' },
+    { distribution: 'debian', version: '13', python_version: '3.13', systemd_version: '257' },
+    { distribution: 'arch', version: 'rolling', python_version: '3.13', systemd_version: '257' },
+    { distribution: 'linux', version: 'unknown', python_version: '3.10', systemd_version: '247' },
+  ]) {
+    const reply = { ...job(), platform };
+    assert.equal(h.context.serverSetupJobPreviewValid(reply), true);
+    vm.runInContext("serverSetup", h.context).job = reply;
+    h.context.serverSetupRenderJob();
+    const name = platform.distribution ? platform.distribution[0].toUpperCase() + platform.distribution.slice(1) : 'Ubuntu';
+    assert.equal(h.element('serverSetupJobUbuntu').textContent, `${name} ${platform.version || platform.ubuntu_version}`);
+  }
+  const platform = { distribution: 'arch', version: 'rolling', python_version: '3.11', systemd_version: '252' };
+  for (const invalid of [
+    { ...platform, distribution: 'Arch' }, { ...platform, distribution: 'unsafe/path' },
+    { ...platform, version: 'unsafe value' }, { ...platform, ID_LIKE: 'debian' },
+    { ...platform, ubuntu_version: '24.04' }, { ...platform, version: '' },
+    { ...platform, python_version: '3.9' }, { ...platform, python_version: '3.11x' },
+    { ...platform, systemd_version: '246' }, { ...platform, systemd_version: '252x' },
+    { ...platform, secret: 'unexpected' }, { ...platform, python_version: undefined },
+  ]) assert.equal(h.context.serverSetupJobPreviewValid({ ...job(), platform: invalid }), false);
+});
+
+
+test("unsupported dependency adapter has an actionable explanation", () => {
+  const h = harness();
+  assert.match(h.context.serverSetupExplain(new Error("UNSUPPORTED_DEPENDENCIES")), /OpenSSH.*Python.*CA.*Установите/);
+});

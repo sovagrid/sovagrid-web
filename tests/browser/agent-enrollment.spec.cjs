@@ -33,7 +33,7 @@ test('SSH wizard requires host-key review and a separate install confirmation', 
     else if (path.endsWith('/agent/prepare')) reply = {
       protocol: 1, request_id: requestId, revision: 1, phase: 'prepared',
       name: 'Example', writes: true, activation_writes: false,
-      hub_fingerprint: hubFingerprint, platform: { ubuntu_version: '24.04' },
+      hub_fingerprint: hubFingerprint, platform: { ubuntu_version: '24.04', python_version: '3.12', systemd_version: '255' },
       source_commits: { 'sovagrid-agent': 'a'.repeat(40) },
     };
     else if (path.endsWith('/agent/apply')) reply = {

@@ -924,6 +924,7 @@ async function hostBackupConfirmCreate() {
   $("hostBackupStatus").textContent = pending.mode === "portable"
     ? "Создание переносимой копии запущено. Панель временно потеряет связь; ID сохранён."
     : "Создание копии запущено. Панель временно потеряет связь; ID запроса сохранён.";
+  let platformRefused = false;
   try {
     const endpoint = pending.mode === "portable" ?
       "/api/v1/host-backups/portable/operations" : "/api/v1/host-backups/operations";
@@ -933,13 +934,23 @@ async function hostBackupConfirmCreate() {
     }), pending.requestId);
     if (!hostBackupCurrent(pending.generation, pending.token, pending.base)) return;
     hostBackupSetActive(record, pending.mode === "portable");
-  } catch {
-    if (hostBackupCurrent(pending.generation, pending.token, pending.base))
+  } catch (error) {
+    if (hostBackupCurrent(pending.generation, pending.token, pending.base) &&
+        pending.mode === "portable" && error.status === 409 &&
+        error.message === "Portable host backups require Ubuntu 22.04, 24.04 or 26.04") {
+      // This explicit platform refusal precedes reservation and service changes.
+      hostBackupClearMarker(pending.requestId);
+      client.activeId = null; client.active = null; client.activePortable = false;
+      client.uncertain = false;
+      platformRefused = true;
+      $("hostBackupStatus").textContent = "Создание переносимой копии не запускалось.";
+      showError($("hostBackupError"), "Переносимые копии хоста поддерживаются только на Ubuntu 22.04, 24.04 и 26.04. Обычная резервная копия доступна.");
+    } else if (hostBackupCurrent(pending.generation, pending.token, pending.base))
       showError($("hostBackupError"), `Ответ на запрос ${pending.requestId} потерян или отклонён. Не запускайте копирование повторно; проверьте сохранённый ID после восстановления связи.`);
   } finally {
     if (hostBackupCurrent(pending.generation, pending.token, pending.base)) {
       client.starting = false; hostBackupRender();
-      void hostBackupsRefresh(true);
+      if (!platformRefused) void hostBackupsRefresh(true);
     }
   }
 }

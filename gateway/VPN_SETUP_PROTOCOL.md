@@ -1,7 +1,9 @@
-# Web Amnezia setup on the Hub host or another Ubuntu host
+# Web Amnezia setup on the Hub host or another Linux host
 
-The browser SSH gateway can manage the Ubuntu host running this Hub or an
-entered Ubuntu host reachable from the gateway container over SSH. Every
+Source admission requires Linux, /usr/bin/python3 3.10+ and a running systemd manager 247+ (running or degraded). OS identity/version metadata is optional and display-only; this does not claim every OS family was tested. The next bundle will carry this change; published server-v1.0.0 and the Ubuntu portable-backup contract are unchanged.
+
+The browser SSH gateway can manage the Linux host running this Hub or an
+entered Linux host reachable from the gateway container over SSH. Every
 request uses `POST`, JSON, a same-origin HTTPS request (or loopback HTTP), a
 fresh unrestricted Hub admin session, and SSH credentials pinned to the
 selected host key. No SSH credential or Amnezia key is stored by the gateway.
@@ -90,7 +92,7 @@ The VPN tab verifies one intermediate SSH host and the target separately.
 `target-host-key` accepts `{host, port, jump}` with the jump's exact eight SSH
 login fields. The gateway authenticates to the pinned jump, opens one
 `direct-tcpip` channel, and inspects the target host key before target login.
-`target-status` repeats both host-key checks and runs only the fixed Ubuntu
+`target-status` repeats both host-key checks and runs only the fixed Linux
 inventory script. Neither probe accepts arbitrary commands.
 
 For `vpn-source/{preview,apply,recover}`, `wg-control/{preview,apply,recover}`
@@ -133,12 +135,12 @@ write. Socket deadlines are 120 seconds for preview, 720 seconds for apply,
 and 450 seconds for recover; the browser waits slightly longer.
 
 The gateway validates and returns only fixed status fields and fixed error
-codes. The install may add Ubuntu packages and enables the root broker socket,
+codes. The install may add distribution packages and enables the root broker socket,
 service, and inventory timer. It does not create or activate a WireGuard
 interface, VPN instance, or client profile. See the
 [Web Agent contract](../../sovagrid-blueprint/deploy/WEB_WIREGUARD_CONTROL.md).
 
-## New AmneziaWG 3.1 container on an entered Ubuntu host
+## New AmneziaWG 3.1 container on an entered Linux host
 
 After verified `sovagrid-vpn` source preparation, the independent AmneziaWG
 provisioner uses `POST /api/v1/browser-ssh/amnezia-provision/{preview,apply,recover}`.

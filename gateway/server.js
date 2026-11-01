@@ -9,8 +9,11 @@ import net from "node:net";
 import { fileURLToPath } from "node:url";
 import ssh2 from "ssh2";
 
+const SOVAGRID_MIN_PYTHON = "3.10";
+const SOVAGRID_MIN_SYSTEMD = "247";
+
 const { Client } = ssh2;
-const TARGET = "172.30.253.1"; // Fixed Docker bridge gateway: this Ubuntu host only.
+const TARGET = "172.30.253.1"; // Fixed Docker bridge gateway: this Linux host only.
 const PORT = Number(process.env.SOVAGRID_HOST_SSH_PORT || "22");
 const GRANT_COMMAND = "/usr/bin/docker compose --env-file /etc/sovagrid/deploy.env -f /opt/sovagrid-src/sovagrid-blueprint/deploy/compose.yaml run --rm --no-deps -T --entrypoint python3 hub -m sovagrid_hub --db /data/hub.sqlite ssh-grant";
 const AMNEZIA_PREVIEW_COMMAND = "/usr/bin/python3 -I /opt/sovagrid-src/sovagrid-vpn/deploy/install-amnezia-control.py preview --target ";
@@ -20,7 +23,7 @@ const AMNEZIA_CONFIRM = Object.freeze({ awg2: "I_HAVE_A_MAINTENANCE_WINDOW_FOR_A
   wireguard: "I_HAVE_A_MAINTENANCE_WINDOW_FOR_AMNEZIA_WIREGUARD" });
 // Fixed, read-only inventory. No user input is interpolated into the command or script.
 // Keep the classification in step with sovagrid-connect/server_status.py.
-const STATUS_COMMAND = "sh -c 'if ! command -v python3 >/dev/null 2>&1; then printf \"SG_STATUS_V1:unsupported\\n\"; exit 0; fi; if [ \"$(id -u)\" = 0 ]; then exec python3 -I -; fi; if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then exec sudo -n python3 -I -; fi; printf \"SG_STATUS_V1:unknown\\n\"'";
+const STATUS_COMMAND = "sh -c 'if [ ! -x /usr/bin/python3 ]; then printf \"SG_STATUS_V1:unsupported\\n\"; exit 0; fi; if [ \"$(id -u)\" = 0 ]; then exec /usr/bin/python3 -B -I -; fi; if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then exec sudo -n /usr/bin/python3 -B -I -; fi; printf \"SG_STATUS_V1:unknown\\n\"'";
 const MANAGED_VPN_SOURCE_CHECK = String.raw`
 def managed_vpn_source(root=None, owner=0):
     'Recognize only a root-owned, hash-closed Agent VPN extension; never execute it.'
@@ -264,7 +267,12 @@ from pathlib import Path
 import shutil
 import stat
 import subprocess
+import sys
+import re
 ${MANAGED_VPN_SOURCE_CHECK}
+SOVAGRID_MIN_PYTHON = '${SOVAGRID_MIN_PYTHON}'
+SOVAGRID_MIN_SYSTEMD = '${SOVAGRID_MIN_SYSTEMD}'
+
 def node(path):
     try:
         return Path(path).lstat()
@@ -289,12 +297,15 @@ def result(kind):
 try:
     if os.geteuid() != 0:
         result('unknown')
-    release = Path('/etc/os-release')
-    if not release.is_file():
+    if (sys.platform != 'linux' or sys.version_info[:2] < tuple(map(int, SOVAGRID_MIN_PYTHON.split('.'))) or
+            not Path('/run/systemd/system').is_dir()):
         result('unsupported')
-    raw = release.read_text(encoding='utf-8')[:8192]
-    values = dict(line.split('=', 1) for line in raw.splitlines() if '=' in line and not line.startswith('#'))
-    if values.get('ID', '').strip('"\'') != 'ubuntu':
+    version = subprocess.run(['systemctl', 'show', '--property=Version', '--value'], capture_output=True, text=True, timeout=5, check=False)
+    match = re.match(r'\A([0-9]{1,4})(?:[^0-9]|$)', version.stdout)
+    if version.returncode or not match or int(match[1]) < int(SOVAGRID_MIN_SYSTEMD):
+        result('unsupported')
+    manager = subprocess.run(['systemctl', 'is-system-running'], capture_output=True, text=True, timeout=5, check=False)
+    if manager.stdout.strip() not in ('running', 'degraded'):
         result('unsupported')
     full = directory('/opt/sovagrid-src') and regular('/opt/sovagrid-src/sovagrid-bundle.json') and \
         regular('/var/lib/sovagrid/.managed-by-run-sh')
@@ -336,7 +347,7 @@ try:
 except (OSError, UnicodeError, ValueError, subprocess.TimeoutExpired):
     result('unknown')
 `;
-// A read-only route probe runs on the entered Ubuntu server. The destination is
+// A read-only route probe runs on the entered Linux server. The destination is
 // JSON on stdin; it is never interpolated into a remote command or Python code.
 const HUB_ROUTE_COMMAND = String.raw`python3 -I -c 'import json, socket, sys
 try:
@@ -399,7 +410,7 @@ const AGENT_ERRORS = new Set(["AUTH_REQUIRED", "ADMIN_FORBIDDEN", "HUB_UNAVAILAB
   "STALE_PREVIEW", "CONTROL_ACTIVE", "OPERATION_FAILED", "INTERNAL_ERROR", "INSUFFICIENT_SPACE", "RESTORE_RECOVERY",
   "STAGE_CLEANUP_REQUIRED", "RESPONSE_TOO_LARGE", "SOURCE_NOT_PREPARED",
   "AGENT_UNAVAILABLE", "DEPENDENCIES_UNAVAILABLE", "RECOVERY_UNCERTAIN",
-  "UNSUPPORTED_PLATFORM", "ALREADY_INSTALLED", "CONTAINER_EXISTS", "TUN_UNAVAILABLE",
+  "UNSUPPORTED_PLATFORM", "UNSUPPORTED_DEPENDENCIES", "ALREADY_INSTALLED", "CONTAINER_EXISTS", "TUN_UNAVAILABLE",
   "UNSAFE_STATE", "DOCKER_UNAVAILABLE", "DOCKER_OPERATION_FAILED", "DOCKER_RESPONSE_TOO_LARGE",
   "IMAGE_IDENTITY_INVALID", "CONTAINER_IDENTITY_INVALID", "INVALID_PORT", "INVALID_SUBNET",
   "INVALID_ROUTE", "PREVIEW_STALE", "AWG_RUNTIME_UNVERIFIED", "MANUAL_RECOVERY_REQUIRED",
@@ -1102,6 +1113,25 @@ function safeAgentFeaturesResult(action, value) {
     host: endpoint.host, ...route.values };
 }
 
+function validServerPlatform(platform) {
+  if (!platform || typeof platform !== "object" || Array.isArray(platform)) return false;
+  const legacy = Object.hasOwn(platform, "ubuntu_version");
+  const keys = legacy ? ["ubuntu_version", "python_version", "systemd_version"] :
+    ["distribution", "version", "python_version", "systemd_version"];
+  if (Object.keys(platform).length !== keys.length || keys.some((key) =>
+      !Object.hasOwn(platform, key) || typeof platform[key] !== "string" || platform[key].length > 64)) return false;
+  const distribution = legacy ? "ubuntu" : platform.distribution;
+  const version = legacy ? platform.ubuntu_version : platform.version;
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(distribution) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(version)) return false;
+  const [minimumMajor, minimumMinor] = SOVAGRID_MIN_PYTHON.split(".").map(Number);
+  const python = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$/.exec(platform.python_version);
+  if (!python || python.slice(1).filter((part) => part !== undefined).some((part) => !Number.isSafeInteger(Number(part))) ||
+      Number(python[1]) < minimumMajor || Number(python[1]) === minimumMajor && Number(python[2]) < minimumMinor) return false;
+  return /^(0|[1-9][0-9]*)$/.test(platform.systemd_version) &&
+    Number.isSafeInteger(Number(platform.systemd_version)) && Number(platform.systemd_version) >= Number(SOVAGRID_MIN_SYSTEMD);
+}
+
 export function safeAgentResult(action, value) {
   if (action.startsWith("agent-features-")) return safeAgentFeaturesResult(action, value);
   if (action.startsWith("amnezia-provision-")) return safeAmneziaProvisionResult(action, value);
@@ -1127,10 +1157,7 @@ export function safeAgentResult(action, value) {
   if (action === "prepare" || action === "resume") {
     if (value.writes !== true || value.activation_writes !== false ||
         typeof value.hub_fingerprint !== "string" ||
-        !FINGERPRINT.test(value.hub_fingerprint) || !value.platform ||
-        typeof value.platform !== "object" || Array.isArray(value.platform) ||
-        !["ubuntu_version", "python_version", "systemd_version"].every((key) =>
-          typeof value.platform[key] === "string" && value.platform[key].length <= 64) ||
+        !FINGERPRINT.test(value.hub_fingerprint) || !validServerPlatform(value.platform) ||
         !value.source_commits || typeof value.source_commits !== "object" ||
         Array.isArray(value.source_commits)) throw new Error("INSTALLER_UNAVAILABLE");
     const components = ["sovagrid-blueprint", "sovagrid-hub", "sovagrid-web",
@@ -1141,8 +1168,7 @@ export function safeAgentResult(action, value) {
     }
     return { ...record, writes: true, activation_writes: false,
       hub_fingerprint: value.hub_fingerprint,
-      platform: Object.fromEntries(["ubuntu_version", "python_version", "systemd_version"]
-        .map((key) => [key, value.platform[key]])),
+      platform: { ...value.platform },
       source_commits: Object.fromEntries(components.map((key) => [key, value.source_commits[key]])) };
   }
   if (action === "cleanup") {

@@ -20,6 +20,8 @@ let browserSSHLanding = null;
 
 const $ = (id) => document.getElementById(id);
 const VPN_HUB_HOST = "@hub-host";
+const SOVAGRID_MIN_PYTHON = "3.10";
+const SOVAGRID_MIN_SYSTEMD = "247";
 const state = { base: "", token: "", servers: [], incidents: [], jobs: [], audit: [], vpn: null, vpnInventoryTargetId: null, selectedId: null, view: "overview", firstLoad: true, startTelegram: null, startTelegramLoading: false, pendingCommand: "", pendingServerId: null, pendingCommandKey: null, submittingCommandKey: null, commandSubmitting: false, vpnTargetId: null, vpnPending: null, vpnSubmittingKey: null, vpnActionJobId: null, vpnActionJob: null, timer: null, refreshSeq: 0, passwordChangeSeq: 0, passwordChanging: false, history: [], chartField: "cpu_percent" };
 state.user = null;
 // No logged-in user is the trusted local test/CLI case. A real new session
@@ -308,7 +310,7 @@ globalThis.sovagridRedeemNativeSSHGrant = async (grant) => {
   }
 };
 
-// The same-origin browser gateway proves SSH access to this Ubuntu host and
+// The same-origin browser gateway proves SSH access to this Linux host and
 // returns the existing one-use Hub grant. Never put it in a URL or storage.
 globalThis.sovagridRedeemBrowserSSHGrant = async (grant, landing = null) => {
   const allowedOrigin = location.protocol === "https:" ||
@@ -742,7 +744,7 @@ function renderStart() {
   const telegramReady = Boolean(telegram?.connected);
   startBadge("startServersBadge", !servers.length ? "Нет серверов" : online ? `${online} на связи` : reported ? "Нет связи" : "Ожидают Agent", online > 0);
   $("startServersText").textContent = !servers.length
-    ? "Создайте запись Ubuntu-сервера, установите Agent и дождитесь первого отчёта."
+    ? "Создайте запись Linux-сервера, установите Agent и дождитесь первого отчёта."
     : `В списке: ${servers.length}. ${online ? `Сейчас на связи: ${online}.` : reported ? "Сейчас все не на связи." : "Agent ещё не прислал данные."}`;
   const serverAction = $("startServersAction");
   serverAction.dataset.startAction = servers.length ? "overview" : "add";
@@ -767,7 +769,7 @@ function renderStart() {
   const nextButton = $("startPrimaryButton");
   if (!servers.length) {
     $("startNextHeading").textContent = "Подключите первый сервер";
-    $("startNextText").textContent = "Создайте запись Ubuntu-сервера и установите Agent на эту машину.";
+    $("startNextText").textContent = "Создайте запись Linux-сервера и установите Agent на эту машину.";
     nextButton.dataset.startAction = "add";
     nextButton.textContent = "Добавить сервер";
   } else if (!online) {
@@ -2648,11 +2650,11 @@ function serverSetupHostKeyBlobValid(value) {
 }
 const serverSetupUsernamePattern = /^[A-Za-z_][A-Za-z0-9_.-]{0,31}$/;
 const serverSetupKinds = {
-  missing: ["SovaGrid не обнаружен", "Ubuntu доступна. Проверка ничего не установила и не добавила в панель. Ниже можно подготовить Agent."],
-  managed: ["Найдена управляемая установка", "На Ubuntu обнаружена установка SovaGrid. Проверьте её принадлежность и подключение отдельно; этот запрос не добавил сервер в панель."],
-  agent_only: ["Найден отдельный Agent", "На Ubuntu обнаружен Agent без полной установки Hub. Для подключения к этой панели потребуется отдельная регистрация."],
+  missing: ["SovaGrid не обнаружен", "Linux-сервер доступен. Проверка ничего не установила и не добавила в панель. Ниже можно подготовить Agent."],
+  managed: ["Найдена управляемая установка", "На Linux-сервере обнаружена установка SovaGrid. Проверьте её принадлежность и подключение отдельно; этот запрос не добавил сервер в панель."],
+  agent_only: ["Найден отдельный Agent", "На Linux-сервере обнаружен Agent без полной установки Hub. Для подключения к этой панели потребуется отдельная регистрация."],
   conflict: ["Обнаружена конфликтующая установка", "На сервере есть неполные или несовместимые признаки SovaGrid. Ничего не изменено; проверьте его вручную."],
-  unsupported: ["Система не поддерживается", "Удалённая система не распознана как поддерживаемая Ubuntu. Установка здесь не предлагается."],
+  unsupported: ["Система не поддерживается", "Нужны Linux, Python 3.10+ и работающий systemd 247+. Установка здесь не предлагается."],
   unknown: ["Состояние не удалось определить", "Данных недостаточно для надёжного вывода. Возможно, у SSH-пользователя нет root или sudo без запроса пароля. Ничего не изменено."],
 };
 function serverSetupAllowed() {
@@ -2720,7 +2722,8 @@ function serverSetupRenderJob() {
   $("serverSetupJobReview").hidden = !job;
   if (!job) return;
   $("serverSetupJobName").textContent = job.name || "—";
-  $("serverSetupJobUbuntu").textContent = job.platform?.ubuntu_version || "—";
+  $("serverSetupJobUbuntu").textContent = validServerPlatform(job.platform) ?
+    `${job.platform.distribution ? job.platform.distribution[0].toUpperCase() + job.platform.distribution.slice(1) : "Ubuntu"} ${job.platform.version || job.platform.ubuntu_version}` : "—";
   $("serverSetupJobHubFingerprint").textContent = job.hub_fingerprint || "—";
   $("serverSetupJobSource").textContent = job.source_commits?.["sovagrid-agent"]?.slice(0, 12) || "—";
   $("serverSetupJobId").textContent = job.request_id;
@@ -2849,8 +2852,9 @@ function serverSetupExplain(error) {
   if (code === "INVALID_INPUT") return "Проверьте адрес, порт, пользователя и способ SSH-входа.";
   if (code === "RATE_LIMIT") return "Слишком много попыток. Подождите минуту.";
   if (code === "BUSY") return "SSH-шлюз занят. Попробуйте позже.";
-  if (code === "STATUS_UNAVAILABLE") return "SSH-вход выполнен, но прочитать состояние Ubuntu не удалось.";
+  if (code === "STATUS_UNAVAILABLE") return "SSH-вход выполнен, но прочитать состояние Linux-сервера не удалось.";
   if (code === "SSH_UNAVAILABLE") return "SSH-сервер не ответил. Проверьте адрес, порт и доступность из сети Hub.";
+  if (code === "UNSUPPORTED_DEPENDENCIES") return "На сервере не хватает OpenSSH-клиента, системного Python или доверенных CA-сертификатов, а безопасная автоматическая установка зависимостей недоступна. Установите их и повторите проверку.";
   if (code === "INSTALLER_UNAVAILABLE") return "Установщик Agent на этом Hub пока недоступен. Обновите серверную часть и повторите запрос.";
   if (code === "ROUTE_UNAVAILABLE") return "Не удалось проверить путь от нового сервера до SSH-порта Hub.";
   if (code === "RECOVERY_REQUIRED") return "Есть незавершённая установка. Выберите её в списке выше, восстановите или очистите.";
@@ -3065,13 +3069,32 @@ function serverSetupSelectRecovery() {
   serverSetupRenderJobs();
   serverSetupRender();
 }
+function validServerPlatform(platform) {
+  if (!platform || typeof platform !== "object" || Array.isArray(platform)) return false;
+  const legacy = Object.hasOwn(platform, "ubuntu_version");
+  const keys = legacy ? ["ubuntu_version", "python_version", "systemd_version"] :
+    ["distribution", "version", "python_version", "systemd_version"];
+  if (Object.keys(platform).length !== keys.length || keys.some((key) =>
+      !Object.hasOwn(platform, key) || typeof platform[key] !== "string" || platform[key].length > 64)) return false;
+  const distribution = legacy ? "ubuntu" : platform.distribution;
+  const version = legacy ? platform.ubuntu_version : platform.version;
+  if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(distribution) ||
+      !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/.test(version)) return false;
+  const [minimumMajor, minimumMinor] = SOVAGRID_MIN_PYTHON.split(".").map(Number);
+  const python = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$/.exec(platform.python_version);
+  if (!python || python.slice(1).filter((part) => part !== undefined).some((part) => !Number.isSafeInteger(Number(part))) ||
+      Number(python[1]) < minimumMajor || Number(python[1]) === minimumMajor && Number(python[2]) < minimumMinor) return false;
+  return /^(0|[1-9][0-9]*)$/.test(platform.systemd_version) &&
+    Number.isSafeInteger(Number(platform.systemd_version)) && Number(platform.systemd_version) >= Number(SOVAGRID_MIN_SYSTEMD);
+}
+
 function serverSetupJobPreviewValid(reply) {
   return reply?.protocol === 1 && /^[0-9a-f-]{36}$/.test(reply.request_id || "") &&
     Number.isSafeInteger(reply.revision) && reply.revision >= 1 &&
     ["prepared", "transport_ready", "registered", "active"].includes(reply.phase) &&
     reply.writes === true && reply.activation_writes === false &&
     typeof reply.hub_fingerprint === "string" && serverSetupFingerprintPattern.test(reply.hub_fingerprint) &&
-    typeof reply.platform?.ubuntu_version === "string" &&
+    validServerPlatform(reply.platform) &&
     /^[0-9a-f]{40}$/.test(reply.source_commits?.["sovagrid-agent"] || "");
 }
 async function serverSetupReadCredentials(seq, reviewed, { rootOnly = true, clear = true } = {}) {

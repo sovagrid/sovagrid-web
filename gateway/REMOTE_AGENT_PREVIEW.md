@@ -1,10 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <!-- Copyright (C) 2026 Jigokuraku01 -->
 
+Source admission requires Linux, /usr/bin/python3 3.10+ and a running systemd manager 247+ (running or degraded). OS identity/version metadata is optional and display-only; this does not claim every OS family was tested. The next bundle will carry this change; published server-v1.0.0 and the Ubuntu portable-backup contract are unchanged.
+
 # Remote Agent preflight contract
 
 `POST /api/v1/browser-ssh/target-install-preview` checks whether a separately
-managed Ubuntu server is a plausible target for Agent enrollment. It **never
+managed Linux server is a plausible target for Agent enrollment. It **never
 installs or registers anything**. The route requires the current Hub session to
 be an unrestricted administrator, plus same-origin HTTPS or local loopback HTTP.
 
@@ -25,7 +27,7 @@ The response contains `action: "install_preview"`, `writes: false`,
 `source_verification_required: true`, `reverify_required: true`, and the
 selected target and Hub endpoint. `target_kind` has the same coarse values as
 `target-status`. `hub_route` is `reachable`, `unreachable`, or `not_checked`.
-`preflight_passed` is true only for an otherwise empty Ubuntu target when a
+`preflight_passed` is true only for an otherwise empty supported Linux target when a
 short TCP connection from that target to the Hub SSH endpoint succeeds. It is
 an advisory preflight: it does not prove SSH login to the Hub, download the
 release, reserve a port, or authorize the Agent. Every check must run again

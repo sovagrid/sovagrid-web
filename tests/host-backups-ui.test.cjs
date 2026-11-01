@@ -270,6 +270,34 @@ test('portable create stores its mode before POST and resumes by ID after a lost
   assert.equal(resumed.context.hostBackupReadMarker(), null);
 });
 
+test('portable source platform refusal explains the boundary without leaving an uncertain request', async () => {
+  const h = harness();
+  let posts = 0;
+  h.setFetchHook((url, options) => {
+    if (url.endsWith('/portable/capabilities'))
+      return Promise.resolve(reply(200, { supported: true, download: true }));
+    if (url.endsWith('/portable/operations') && options.method === 'POST') {
+      posts++;
+      return Promise.resolve(reply(409, {
+        error: 'Portable host backups require Ubuntu 22.04, 24.04 or 26.04',
+      }));
+    }
+    return Promise.resolve(metadata(url));
+  });
+  await h.context.hostBackupsRefresh(true);
+  await h.context.hostBackupPrepareCreate('portable');
+  await h.context.hostBackupConfirmCreate();
+  await new Promise(setImmediate);
+  assert.equal(posts, 1);
+  assert.equal(h.context.hostBackupReadMarker(), null);
+  assert.equal(h.client.activeId, null);
+  assert.equal(h.client.uncertain, false);
+  assert.equal(h.context.hostBackupCanStart(), true);
+  assert.match(h.element('hostBackupStatus').textContent, /не запускалось/);
+  assert.match(h.element('hostBackupError').textContent, /только на Ubuntu 22\.04, 24\.04 и 26\.04/);
+  assert.match(h.element('hostBackupError').textContent, /Обычная резервная копия доступна/);
+});
+
 test('verified portable pair gets one same-origin cookie grant and a native download link', async () => {
   const h = harness();
   h.context.location.origin = 'https://hub.example';

@@ -568,6 +568,60 @@ print('actual-gateway-vpn-receipt-verified')
   assert.equal(result.stdout, "actual-gateway-vpn-receipt-verified\n");
 });
 
+test("emitted target inventory admits capabilities independently of optional OS metadata", {
+  skip: process.platform === "win32",
+}, async () => {
+  const operations = {};
+  await probeTargetStatus(statusInput(), { clientFactory: () => fakeClient(operations,
+    { output: "SG_STATUS_V1:missing\n" }) });
+  assert.match(operations.command, /exec \/usr\/bin\/python3 -B -I -/);
+  const fixture = String.raw`import contextlib,io,os,pathlib,sys,tempfile,types,unittest.mock
+script=sys.argv[1]
+cases=[('ubuntu','24.04','linux',(3,10),'247','running',True,True),
+ ('debian','13','linux',(3,12),'252.5','degraded',True,True),
+ ('arch',None,'linux',(3,13),'257','running',True,True),
+ ('linuxmint','22','linux',(3,12),'255','running',True,True),
+ (None,None,'linux',(3,10),'247','running',True,True),
+ ('ubuntu','40.04','linux',(3,10),'247','running',True,True),
+ (None,None,'darwin',(3,10),'247','running',True,False),
+ (None,None,'linux',(3,9),'247','running',True,False),
+ (None,None,'linux',(3,10),'246.9','running',True,False),
+ (None,None,'linux',(3,10),'unparseable','running',True,False),
+ (None,None,'linux',(3,10),'247','offline',True,False),
+ (None,None,'linux',(3,10),'247','starting',True,False),
+ (None,None,'linux',(3,10),'247','running',False,False)]
+with tempfile.TemporaryDirectory() as temporary:
+ root=pathlib.Path(temporary)
+ release=root/'etc/os-release'
+ release.parent.mkdir()
+ manager=root/'run/systemd/system'
+ manager.mkdir(parents=True)
+ actual=script
+ for prefix in ('/opt/','/etc/','/var/lib/','/run/','/usr/local/lib/'):
+  actual=actual.replace(prefix,temporary+prefix)
+ for distribution,version,kernel,python,systemd,state,directory,supported in cases:
+  release.unlink(missing_ok=True)
+  if distribution:
+   release.write_text('ID='+repr(distribution)+'\n'+('VERSION_ID='+repr(version)+'\n' if version else ''))
+  if directory: manager.mkdir(exist_ok=True)
+  else: manager.rmdir()
+  def run(command,**kwargs):
+   assert command in (['systemctl','show','--property=Version','--value'],['systemctl','is-system-running']),command
+   return types.SimpleNamespace(returncode=0 if command[1]=='show' or state=='running' else 1,
+    stdout=systemd+'\n' if command[1]=='show' else state+'\n')
+  output=io.StringIO()
+  with unittest.mock.patch('os.geteuid',return_value=0),unittest.mock.patch('shutil.which',return_value=None),unittest.mock.patch('sys.platform',kernel),unittest.mock.patch('sys.version_info',python),unittest.mock.patch('subprocess.run',side_effect=run),contextlib.redirect_stdout(output):
+   try: exec(compile(actual,'<actual-gateway-capability>','exec'),{})
+   except SystemExit as result: assert result.code == 0
+  assert output.getvalue() == 'SG_STATUS_V1:'+('missing' if supported else 'unsupported')+'\n',(distribution,version,output.getvalue())
+print('actual-gateway-capability-matrix-verified')
+`;
+  const result = spawnSync("python3", ["-B", "-I", "-c", fixture, operations.script],
+    { encoding: "utf8", timeout: 15000, env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" } });
+  assert.equal(result.status, 0, result.stderr || result.error?.message);
+  assert.equal(result.stdout, "actual-gateway-capability-matrix-verified\n");
+});
+
 test("target status maps untrusted output to a coarse kind and rejects a changed key", async () => {
   for (const output of ["SG_STATUS_V1:missing\nextra", "root:x:0:0", "SG_STATUS_V1:missing\nSG_STATUS_V1:managed\n"]) {
     const operations = {};
@@ -1527,8 +1581,8 @@ test("Agent enrollment validates each exact action body and strips private worke
   const reviewed = safeAgentResult("prepare", { ...AGENT_RECORD, writes: true,
     activation_writes: false,
     hub_fingerprint: FINGERPRINT,
-    platform: { ubuntu_version: "24.04", python_version: "3.12", systemd_version: "255",
-      private_key: "never-return" }, source_commits: SOURCE_COMMITS,
+    platform: { ubuntu_version: "24.04", python_version: "3.12", systemd_version: "255" },
+    source_commits: SOURCE_COMMITS,
     secret: "never-return" });
   assert.equal(reviewed.request_id, REQUEST_ID);
   assert.equal(reviewed.writes, true);
@@ -1538,6 +1592,33 @@ test("Agent enrollment validates each exact action body and strips private worke
   assert.throws(() => safeAgentResult("prepare", { ...AGENT_RECORD, writes: false,
     activation_writes: false,
     hub_fingerprint: FINGERPRINT, platform: {}, source_commits: SOURCE_COMMITS }), /INSTALLER_UNAVAILABLE/);
+});
+
+test("Agent platform validates runtime requirements and safe metadata without OS version restrictions", () => {
+  const reply = (platform) => ({ ...AGENT_RECORD, writes: true, activation_writes: false,
+    hub_fingerprint: FINGERPRINT, platform, source_commits: SOURCE_COMMITS });
+  const runtime = { python_version: "3.10.0", systemd_version: "247" };
+  for (const platform of [
+    ...["22.04", "24.04", "26.04", "40.04", "unknown"].map((ubuntu_version) => ({ ubuntu_version, ...runtime })),
+    ...[["debian", "11"], ["debian", "13"], ["arch", "rolling"], ["linux", "unknown"], ["linuxmint", "22"]]
+      .map(([distribution, version]) => ({ distribution, version, ...runtime })),
+    { distribution: "opensuse-leap", version: "17.0+1", python_version: "4.0", systemd_version: "255" },
+  ]) {
+    assert.deepEqual(safeAgentResult("prepare", reply(platform)).platform, platform);
+    assert.deepEqual(safeAgentResult("resume", reply(platform)).platform, platform);
+  }
+  const base = { distribution: "arch", version: "rolling", ...runtime };
+  for (const platform of [
+    { ...base, distribution: "Arch" }, { ...base, distribution: "unsafe/name" },
+    { ...base, version: "unsafe value" }, { ...base, distribution: "a".repeat(65) },
+    { ...base, version: "v".repeat(65) }, { ...base, ID_LIKE: "debian" },
+    { ...base, ubuntu_version: "24.04" }, { ubuntu_version: "unsafe\nvalue", ...runtime },
+    { ...base, python_version: "3.9.9" }, { ...base, python_version: "3.10x" },
+    { ...base, python_version: "3.010" }, { ...base, systemd_version: "246" },
+    { ...base, systemd_version: "247x" }, { ...base, systemd_version: "9007199254740992" },
+    { ...base, private_key: "must-reject" }, { ...base, version: "" },
+    { distribution: "arch", version: "rolling", python_version: "3.12" },
+  ]) assert.throws(() => safeAgentResult("prepare", reply(platform)), /INSTALLER_UNAVAILABLE/);
 });
 
 test("Agent prepare and resume bind two reviewed host-key blobs to one jump route", () => {
