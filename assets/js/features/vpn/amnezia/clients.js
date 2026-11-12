@@ -6,7 +6,7 @@
 function selectedAmneziaTarget() { return Object.hasOwn(AMNEZIA_TARGETS, $("amneziaTarget").value)
   ? $("amneziaTarget").value : "awg2"; }
 
-function amneziaReset() {
+const amneziaReset = function amneziaReset() {
   amneziaSetupReset();
   if (amneziaClient.intentExpiryTimer !== null) clearTimeout(amneziaClient.intentExpiryTimer);
   amneziaClient.generation++;
@@ -47,8 +47,7 @@ function amneziaReset() {
   clearError($("amneziaError"));
   clearError($("amneziaDialogError"));
   renderAmneziaControl();
-}
-globalThis.amneziaReset = amneziaReset;
+};
 
 function amneziaCurrent(generation, serverId, token, base) {
   return amneziaClient.generation === generation &&
@@ -259,7 +258,7 @@ function renderAmneziaJob() {
   }
 }
 
-function amneziaTargetChanged() {
+const amneziaTargetChanged = function amneziaTargetChanged() {
   const serverId = vpnTarget()?.id ?? null;
   const target = selectedAmneziaTarget();
   if (String(amneziaClient.serverId) === String(serverId) && amneziaClient.target === target) {
@@ -271,8 +270,7 @@ function amneziaTargetChanged() {
   amneziaClient.target = target;
   renderAmneziaControl();
   if (serverId && state.token && state.view === "vpn") void amneziaLoadControl();
-}
-globalThis.amneziaTargetChanged = amneziaTargetChanged;
+};
 
 async function amneziaLoadControl() {
   if (!amneziaClient.serverId || !state.token || state.view !== "vpn") return;

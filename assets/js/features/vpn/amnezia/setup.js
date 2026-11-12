@@ -127,7 +127,6 @@ function amneziaSetupRouteChanged(force = false) {
   amneziaSetupClearSecrets();
   amneziaSetupRender();
 }
-globalThis.amneziaVpnJumpChanged = () => amneziaSetupRouteChanged();
 function amneziaSetupPendingKey() {
   if (!amneziaSetupRemote()) return `sovagrid.amnezia-setup-pending:${location.origin}`;
   let endpoint = amneziaSetup.endpoint;

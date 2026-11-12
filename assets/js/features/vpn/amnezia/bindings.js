@@ -147,3 +147,9 @@ document.addEventListener("visibilitychange", () => {
     if (amneziaClient.jobId && !AMNEZIA_TERMINAL_STATES.has(amneziaClient.job?.state)) void amneziaPollJob();
   }
 });
+
+// Advertise the feature only after every Amnezia script and binding is ready.
+// Core logout/refresh can run while another deferred script is still loading.
+globalThis.amneziaReset = amneziaReset;
+globalThis.amneziaTargetChanged = amneziaTargetChanged;
+globalThis.amneziaVpnJumpChanged = () => amneziaSetupRouteChanged();
