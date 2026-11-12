@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -65,13 +65,13 @@ test('process table and new asset versions are included in the offline shell', (
   const html = readWebSource('index.html', 'utf8');
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="topProcessesTable"[^>]*hidden/);
-  assert.match(html, /styles\.css\?v=46/);
+  assertHTMLShellAsset('styles.css');
   assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(shell, /sovagrid-shell:\$\{encodeURIComponent\(BASE\)\}:/);
-  assert.match(shell, /\$\{CACHE_PREFIX\}v94/);
+  assert.match(shell, /\$\{CACHE_PREFIX\}v95/);
   assert.match(html, /checks\.js\?v=5/);
   assert.match(shell, /checks\.js\?v=5/);
-  assert.match(shell, /styles\.css\?v=46/);
+
   assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(shell, /container-alerts\.js\?v=1/);
   assert.match(shell, /journal\.js\?v=2/);

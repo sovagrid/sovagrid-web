@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -202,7 +202,7 @@ test('container and offline shell include user administration assets', () => {
   const html = readWebSource('index.html', 'utf8');
   const shell = readWebSource('sw.js', 'utf8');
   for (const name of ['users.js', 'users.css']) {
-    assert.ok(html.includes(`${name}?v=2`)); assert.ok(shell.includes(`/${name}?v=2`)); assertPackagedAsset(name);
+    assertHTMLShellAsset(name);
   }
   assert.ok(html.includes('access.js?v=1')); assert.ok(shell.includes('/access.js?v=1')); assertPackagedAsset('access.js');
   assert.match(html, /id="userDialog"[^>]*aria-labelledby="userDialogHeading"/);

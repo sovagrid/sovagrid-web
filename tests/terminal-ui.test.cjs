@@ -421,10 +421,10 @@ test('theme changes repaint the live xterm canvas without closing its PTY sessio
     throw new Error(`unexpected path ${url}`);
   });
   await context.startTerminal();
-  assert.equal(terminals[0].options.theme.background, '#07151a');
+  assert.equal(terminals[0].options.theme.background, '#15181a');
   context.document.documentElement.dataset.theme = 'light';
   emitWindowEvent('sovagridthemechange');
-  assert.equal(terminals[0].options.theme.background, '#eef4f1');
+  assert.equal(terminals[0].options.theme.background, '#f2f4f6');
   assert.equal(terminal.sessionId, 'sid-theme');
   assert.equal(terminals[0].disposed, false);
   assert.equal(deletes.length, 0);

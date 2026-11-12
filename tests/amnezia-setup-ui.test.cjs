@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -96,10 +96,10 @@ test('VPN panel includes local and entered-host SSH setup with fresh PWA assets'
   assert.match(html, /Показать состояние без изменений/);
   assert.doesNotMatch(html, /id="amneziaSetup(?:Host|Port)Input"/);
   assert.match(styles, /#amneziaSetupKeyFields\[hidden\]/);
-  assert.match(html, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
-  assert.match(shell, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
-  assert.match(html, /styles\.css\?v=46/);
-  assert.match(shell, /styles\.css\?v=46/);
+  assert.match(html, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=2/);
+  assert.match(shell, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=2/);
+  assertHTMLShellAsset('styles.css');
+
 });
 
 test('Amnezia installation drift asks for manual review', () => {

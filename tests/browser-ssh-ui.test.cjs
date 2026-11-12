@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -69,12 +69,12 @@ test('SSH is the visible first option and the panel login remains reachable', as
   assert.match(html, /browser-ssh\.js\?v=4/);
   assertPackagedAsset('browser-ssh.js');
   assert.match(shell, /browser-ssh\.js\?v=4/);
-  assert.match(html, /theme\.css\?v=6/);
-  assert.match(shell, /theme\.css\?v=6/);
+  assertHTMLShellAsset('theme.css');
+
   assert.ok(caddy.indexOf('@browser_ssh path /api/v1/browser-ssh/*') < caddy.indexOf('@api path /api/*'));
   assert.match(caddy, /reverse_proxy ssh-gateway:8768/);
   assert.match(caddy, /header_up X-SovaGrid-Client-IP \{remote_host\}/);
-  assert.match(css, /#sshPasswordFields\[hidden\].*display:none/);
+  assert.match(css, /#sshPasswordFields\[hidden\][^{]*\{\s*display:\s*none/);
   assert.match(html, /id="sshAuthPassword"[^>]+checked/);
   assert.match(html, /id="sshAuthKey"[^>]+private_key/);
   const h = harness();

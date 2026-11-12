@@ -208,8 +208,8 @@ test('container and offline shell include maintenance in system, light and dark 
   assertPackagedAsset('maintenance.js');
   assert.match(html, /maintenance\.js\?v=2/);
   assert.match(shell, /maintenance\.js\?v=2/);
-  assert.match(readWebSource('theme.css', 'utf8'), /\.maintenance-active \{ background: var\(--sg-warn-bg\)/);
-  assert.match(readWebSource('styles.css', 'utf8'), /@media\(max-width:600px\)\{\.maintenance-panel/);
+  assert.match(readWebSource('theme.css', 'utf8'), /\.maintenance-active\s*\{\s*background:\s*var\(--sg-warn-bg\)/);
+  assert.match(readWebSource('styles.css', 'utf8'), /@media\s*\(max-width:\s*600px\)\s*\{\s*\.maintenance-panel/);
 });
 
 test('operator sees maintenance history without changing or ending it', async () => {

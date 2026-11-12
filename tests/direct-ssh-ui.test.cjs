@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -111,7 +111,7 @@ test('direct terminal is offered after trusted host-key review and only to an un
   assert.match(html, /id="directSshScreen"/);
   assert.match(html, /direct-ssh\.js\?v=3/);
   assert.match(sw, /direct-ssh\.js\?v=3/);
-  assert.match(sw, /direct-ssh\.css\?v=1/);
+  assertHTMLShellAsset('direct-ssh.css');
   const h = harness();
   assert.equal(h.element('serverSetupDirectTerminalButton').disabled, true);
   await reviewed(h);

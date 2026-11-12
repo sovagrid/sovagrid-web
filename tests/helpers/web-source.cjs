@@ -30,4 +30,30 @@ function assertPackagedAsset(name) {
       `${file} must be copied into the Web image`);
   }
 }
-module.exports = { readWebSource, assertPackagedAsset, entrypoints, ROOT };
+function assertHTMLShellAsset(name) {
+  const assert = require('node:assert/strict');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const worker = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const declaration = worker.match(/const SHELL = (\[[^;]+?\])\.map\(/s);
+  assert.ok(declaration, 'the worker must declare its explicit public shell');
+  const shell = JSON.parse(declaration[1]);
+  const references = [...html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)="([^"]+)"/g)]
+    .map((match) => match[1]);
+  const files = entrypoints[name] || [entrypoints.assets[name] || name];
+  const resolved = [];
+  for (const file of files) {
+    const matches = references.filter((reference) => reference.split('?')[0] === file);
+    assert.equal(matches.length, 1, `${file} must appear exactly once in HTML`);
+    const reference = matches[0];
+    const url = new URL(reference, 'https://panel.example/sovagrid/monitoring/');
+    assert.equal(url.pathname, '/sovagrid/monitoring/' + file);
+    assert.match(url.search, /^\?v=[1-9][0-9]*$/, `${file} must have one explicit cache version`);
+    assert.equal(url.hash, '');
+    const copies = shell.filter((value) => value.split('?')[0] === '/' + file);
+    assert.deepEqual(copies, ['/' + reference], `${file} must use the identical HTML URL/version in the offline shell`);
+    assertPackagedAsset(file);
+    resolved.push(reference);
+  }
+  return resolved;
+}
+module.exports = { readWebSource, assertPackagedAsset, assertHTMLShellAsset, entrypoints, ROOT };

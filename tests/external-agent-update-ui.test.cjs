@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const vm = require('node:vm');
@@ -224,5 +224,5 @@ test('assets are bundled and no credential input exists in update panel', () => 
   assertPackagedAsset('external-agent-update.css');
   const serviceWorker = readWebSource('sw.js', 'utf8');
   assert.match(serviceWorker, /"\/assets\/js\/features\/updates\/external-agent-update\.js\?v=1"/);
-  assert.match(serviceWorker, /"\/assets\/css\/features\/external-agent-update\.css\?v=1"/);
+  assertHTMLShellAsset('external-agent-update.css');
 });

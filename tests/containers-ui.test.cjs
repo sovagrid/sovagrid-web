@@ -51,7 +51,7 @@ test('mobile inventory renders safe text, resource usage and source access state
   assert.match(card.children[3].textContent, /CPU 1.5% · RAM 2.0 КБ/);
   assert.match(podman.children[1].textContent, /Локальный сокет недоступен/);
   assert.ok(readWebSource('index.html', 'utf8').includes('id="containersList"'));
-  assert.match(readWebSource('styles.css', 'utf8'), /@media\(max-width:760px\)\{\.container-engines\{grid-template-columns:1fr/);
+  assert.match(readWebSource('styles.css', 'utf8'), /@media\s*\(max-width:\s*760px\)\s*\{\s*\.container-engines\s*\{\s*grid-template-columns:\s*1fr/);
 });
 
 test('offline or old snapshots are clearly marked stale; absent feature is explained', () => {

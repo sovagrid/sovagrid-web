@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -97,8 +97,8 @@ test('add-server dialog has guided SSH path and separate manual Agent registrati
   assert.match(html, /id="serverSetupRecovery"/);
   assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
-  assert.match(html, /styles\.css\?v=46/);
-  assert.match(shell, /styles\.css\?v=46/);
+  assertHTMLShellAsset('styles.css');
+
 });
 
 test('manual Agent tab remains available and closing the dialog discards SSH credentials', async () => {

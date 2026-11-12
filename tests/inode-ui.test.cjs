@@ -185,5 +185,5 @@ test('inode form is included in the container and scoped offline shell', () => {
   assertPackagedAsset('inode.js');
   assert.match(readWebSource('index.html', 'utf8'), /inode\.js\?v=1/);
   assert.match(readWebSource('sw.js', 'utf8'), /inode\.js\?v=1/);
-  assert.match(readWebSource('sw.js', 'utf8'), /\$\{CACHE_PREFIX\}v94/);
+  assert.match(readWebSource('sw.js', 'utf8'), /\$\{CACHE_PREFIX\}v95/);
 });

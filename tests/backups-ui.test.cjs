@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -333,7 +333,7 @@ test('offline shell includes only public backup UI assets', () => {
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(shell, /backups\.js\?v=2/);
   assert.match(shell, /backups-restore\.js\?v=1/);
-  assert.match(shell, /backups\.css\?v=2/);
+  assertHTMLShellAsset('backups.css');
   assert.doesNotMatch(shell, /\/api\/v1\/backups/);
   assertPackagedAsset('backups.js');
   assertPackagedAsset('backups-restore.js');

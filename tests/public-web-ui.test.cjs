@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertHTMLShellAsset, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -234,10 +234,10 @@ test('public UI assets are packaged but API and request data remain outside the 
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="publicWebPanel"[^>]*data-global-admin-only/);
   assert.match(html, /public-web\.js\?v=2/);
-  assert.match(html, /public-web\.css\?v=2/);
+  assertHTMLShellAsset('public-web.css');
   assertPackagedAsset('public-web.js');
   assertPackagedAsset('public-web.css');
   assert.match(shell, /public-web\.js\?v=2/);
-  assert.match(shell, /public-web\.css\?v=2/);
+
   assert.ok(!shell.includes('/api/v1/public-web'));
 });
