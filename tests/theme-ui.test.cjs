@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -31,7 +31,7 @@ test('saved theme is restored on load and selector changes synchronize every con
   const h = themeHarness('light', true);
   assert.equal(h.document.documentElement.dataset.theme, 'light');
   assert.deepEqual(h.selects.map((item) => item.value), ['light', 'light', 'light']);
-  assert.equal(h.meta['theme-color'].value, '#f3f7f5');
+  assert.equal(h.meta['theme-color'].value, '#edf2f4');
   h.choose('dark');
   assert.deepEqual(h.writes, [['sovagrid.theme', 'dark']]);
   assert.deepEqual(h.selects.map((item) => item.value), ['dark', 'dark', 'dark']);
@@ -55,5 +55,5 @@ test('unexpected stored value falls back to system and CSS keeps the native medi
   const h = themeHarness('unexpected', false);
   assert.equal(h.document.documentElement.dataset.themeChoice, 'system');
   assert.equal(h.document.documentElement.dataset.theme, 'light');
-  assert.match(readWebSource('theme.css', 'utf8'), /@media \(prefers-color-scheme: light\)[\s\S]*?:root\[data-theme-choice="system"\] \{ color-scheme: light; \}/);
+  assert.match(readWebSource('theme.css', 'utf8'), /@media \(prefers-color-scheme: light\)[\s\S]*?:root\[data-theme-choice="system"\]\s*\{\s*color-scheme:\s*light;\s*\}/);
 });

@@ -1,35 +1,41 @@
 <!doctype html>
-<!-- SPDX-License-Identifier: AGPL-3.0-only
+<!-- SPDX-License-Identifier: MIT
      Copyright (C) 2026 Jigokuraku01
-     Additional author attribution terms: see ATTRIBUTION.md. -->
+     -->
 <html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a1119">
+  <meta name="theme-color" content="#131b20">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'self'">
   <title>SovaGrid — управление серверами</title>
-  <script src="assets/js/core/theme.js?v=1"></script>
+  <script src="assets/js/core/theme.js?v=3"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/sovagrid.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/sovagrid/monitoring/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="SovaGrid">
-  <link rel="stylesheet" href="assets/css/features/install.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/install.css?v=3">
   <script src="assets/js/features/install/install.js?v=3" defer></script>
   <link rel="stylesheet" href="vendor/xterm.css?v=1">
-  <link rel="stylesheet" href="assets/css/core/styles.css?v=46">
-  <link rel="stylesheet" href="assets/css/core/theme.css?v=6">
-  <link rel="stylesheet" href="assets/css/features/users.css?v=2">
-  <link rel="stylesheet" href="assets/css/features/backups.css?v=2">
-  <link rel="stylesheet" href="assets/css/features/host-backups.css?v=3">
-  <link rel="stylesheet" href="assets/css/features/updates.css?v=1">
-  <link rel="stylesheet" href="assets/css/features/external-agent-update.css?v=1">
-  <link rel="stylesheet" href="assets/css/features/public-web.css?v=2">
-  <link rel="stylesheet" href="assets/css/features/vpn-jump.css?v=1">
-  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=1">
-  <link rel="stylesheet" href="assets/css/features/agent-features.css?v=2">
+  <link rel="stylesheet" href="assets/css/core/styles.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/workspace.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/settings.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/terminal.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/telemetry.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/provisioning.css?v=3">
+  <link rel="stylesheet" href="assets/css/core/theme.css?v=8">
+  <link rel="stylesheet" href="assets/css/features/users.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/backups.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/host-backups.css?v=5">
+  <link rel="stylesheet" href="assets/css/features/updates.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/external-agent-update.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/public-web.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/vpn-jump.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/agent-features.css?v=4">
   <script src="vendor/xterm.js?v=1" defer></script>
   <script src="vendor/addon-fit.js?v=2" defer></script>
   <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
@@ -38,20 +44,20 @@
   <script src="assets/js/features/terminal/state.js?v=1" defer></script>
   <script src="assets/js/core/http.js?v=1" defer></script>
   <script src="assets/js/features/session/session.js?v=1" defer></script>
-  <script src="assets/js/core/workspace.js?v=1" defer></script>
-  <script src="assets/js/features/monitoring/overview.js?v=1" defer></script>
+  <script src="assets/js/core/workspace.js?v=3" defer></script>
+  <script src="assets/js/features/monitoring/overview.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
   <script src="assets/js/core/selection.js?v=1" defer></script>
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
   <script src="assets/js/features/vpn/sealed-profile.js?v=1" defer></script>
   <script src="assets/js/features/commands/history.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/terminal.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/terminal.js?v=3" defer></script>
   <script src="assets/js/features/events/activity.js?v=1" defer></script>
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
   <script src="assets/js/features/servers/setup.js?v=1" defer></script>
-  <script src="assets/js/app/bootstrap.js?v=1" defer></script>
+  <script src="assets/js/app/bootstrap.js?v=2" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=3" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=4" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=1" defer></script>
@@ -60,28 +66,28 @@
   <script src="assets/js/features/backups/backups-restore.js?v=1" defer></script>
   <script src="assets/js/features/backups/host-backups.js?v=4" defer></script>
   <script src="assets/js/features/backups/host-restore.js?v=1" defer></script>
-  <link rel="stylesheet" href="assets/css/features/host-restore.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/host-restore.css?v=3">
   <script src="assets/js/features/updates/updates.js?v=2" defer></script>
   <script src="assets/js/features/updates/external-agent-update.js?v=1" defer></script>
   <script src="assets/js/features/access/access.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/checks.js?v=5" defer></script>
-  <link rel="stylesheet" href="assets/css/features/checks.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/checks.css?v=5">
   <script src="assets/js/features/files/files.js?v=4" defer></script>
   <script src="assets/js/features/vpn/amnezia/model.js?v=1" defer></script>
-  <script src="assets/js/features/vpn/amnezia/clients.js?v=1" defer></script>
+  <script src="assets/js/features/vpn/amnezia/clients.js?v=2" defer></script>
   <script src="assets/js/features/vpn/amnezia/setup.js?v=1" defer></script>
   <script src="assets/js/features/vpn/amnezia/source.js?v=1" defer></script>
   <script src="assets/js/features/vpn/amnezia/wireguard.js?v=1" defer></script>
   <script src="assets/js/features/vpn/amnezia/provision.js?v=1" defer></script>
   <script src="assets/js/features/vpn/amnezia/enrollment.js?v=1" defer></script>
-  <script src="assets/js/features/vpn/amnezia/bindings.js?v=1" defer></script>
+  <script src="assets/js/features/vpn/amnezia/bindings.js?v=2" defer></script>
   <script src="assets/js/features/vpn/vpn-jump.js?v=2" defer></script>
   <script src="assets/js/features/processes/process-inventory.js?v=1" defer></script>
   <script src="assets/js/features/containers/container-logs.js?v=1" defer></script>
   <script src="assets/js/features/containers/container-control.js?v=1" defer></script>
   <script src="assets/js/features/containers/container-alerts.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/filesystem-alerts.js?v=1" defer></script>
-  <link rel="stylesheet" href="assets/css/features/filesystem-alerts.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/filesystem-alerts.css?v=3">
   <script src="assets/js/features/services/service-control.js?v=2" defer></script>
   <script src="assets/js/features/telegram/telegram.js?v=4" defer></script>
   <script src="assets/js/features/monitoring/monitoring.js?v=3" defer></script>
@@ -92,15 +98,13 @@
   <script src="assets/js/features/monitoring/maintenance.js?v=2" defer></script>
 </head>
 <body>
-  <div class="ambient ambient-one" aria-hidden="true"></div>
-  <div class="ambient ambient-two" aria-hidden="true"></div>
 
   <main id="loginView" class="login-layout">
     <section class="login-card" aria-labelledby="loginTitle">
       <div class="brand-mark" aria-hidden="true"><span class="brand-eye"></span><span class="brand-eye"></span></div>
       <label class="theme-picker theme-picker-login" for="loginThemeSelect">Тема интерфейса <select id="loginThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
-      <p class="eyebrow">Пульт управления инфраструктурой</p>
-      <h1 id="loginTitle">Добро пожаловать в <span>SovaGrid</span></h1>
+      <p class="eyebrow">SovaGrid</p>
+      <h1 id="loginTitle">Подключение к серверу</h1>
       <p class="login-intro">Подключитесь к Linux-серверу по SSH или войдите в панель этого сервера.</p>
       <p id="loginNotice" class="login-notice" role="status" hidden></p>
       <div class="login-modes" role="tablist" aria-label="Способ подключения">
@@ -175,39 +179,54 @@
       <p class="security-note">Пароль и сеанс не сохраняются в браузере. Для удалённого доступа используйте HTTPS.</p>
     </section>
     <aside class="login-aside" aria-label="Возможности">
-      <div class="orbit orbit-large" aria-hidden="true"></div>
-      <div class="orbit orbit-small" aria-hidden="true"></div>
       <div class="aside-content">
-        <span class="live-pill"><span class="pulse-dot"></span> Система под контролем</span>
-        <h2>Видеть главное.<br><em>Действовать вовремя.</em></h2>
-        <p>Нагрузка, память, диски, события и команды в одной панели. Для постоянной SSH-сессии есть отдельные приложения для телефона и компьютера.</p>
+        <p class="eyebrow">Доступ и наблюдение</p>
+        <h2>Ваши серверы<br>под рукой</h2>
+        <p>Нагрузка, диски и события — перед глазами. Команды, терминал и VPN — в той же панели, на компьютере и телефоне.</p>
+        <div class="connection-visual">
+          <svg viewBox="0 0 480 160" fill="none" stroke="currentColor" stroke-width="1.5" aria-label="Подключение устройства по SSH к своему серверу" role="img">
+            <rect x="24" y="28" width="64" height="80" rx="8"/>
+            <path d="M24 88h64M48 98h16"/>
+            <path class="connection-line" d="M104 68h68m-6-5 6 5-6 5M264 68h88m-6-5 6 5-6 5"/>
+            <rect class="connection-protocol" x="184" y="48" width="64" height="40" rx="8"/>
+            <text x="216" y="73" text-anchor="middle" stroke="none" fill="currentColor" font-size="14">SSH</text>
+            <rect x="368" y="28" width="88" height="32" rx="6"/>
+            <rect x="368" y="72" width="88" height="32" rx="6"/>
+            <path d="M380 44h4m8 0h48M380 88h4m8 0h48"/>
+            <g stroke="none" fill="currentColor" font-size="12" text-anchor="middle">
+              <text x="56" y="138">Устройство</text>
+              <text x="412" y="138">Ваш сервер</text>
+            </g>
+          </svg>
+        </div>
         <div class="aside-metrics" aria-hidden="true">
-          <div><strong>24/7</strong><span>мониторинг</span></div>
+          <div><strong>Метрики</strong><span>состояние сервера</span></div>
           <div><strong>SSH</strong><span>доступ</span></div>
-          <div><strong>TG</strong><span>оповещения</span></div>
+          <div><strong>Telegram</strong><span>оповещения</span></div>
         </div>
       </div>
     </aside>
   </main>
 
   <div id="appView" class="app-layout" hidden>
-    <aside class="sidebar">
+    <aside id="appSidebar" class="sidebar" data-nav-open="false">
       <div class="sidebar-brand"><div class="brand-mark small" aria-hidden="true"><span class="brand-eye"></span><span class="brand-eye"></span></div><span>SovaGrid</span></div>
-      <nav class="workspace-nav" aria-label="Разделы панели">
-        <button class="workspace-link" data-view="start" type="button"><span aria-hidden="true">✦</span> Начало</button>
-        <button class="workspace-link" data-view="overview" type="button" aria-current="page"><span aria-hidden="true">◫</span> Обзор</button>
-        <button class="workspace-link" data-view="commands" type="button"><span aria-hidden="true">›_</span> Команды</button>
-        <button class="workspace-link" data-view="journal" type="button"><span aria-hidden="true">≣</span> Логи</button>
-        <button class="workspace-link" data-view="files" type="button"><span aria-hidden="true">▤</span> Файлы</button>
-        <button class="workspace-link" data-view="incidents" type="button"><span aria-hidden="true">◇</span> События <span id="navIncidentCount" class="nav-count">0</span></button>
-        <button class="workspace-link" data-view="vpn" type="button"><span aria-hidden="true">◈</span> VPN</button>
-        <button class="workspace-link" data-view="telegram" type="button"><span aria-hidden="true">✈</span> Telegram</button>
-        <button class="workspace-link" data-view="audit" type="button"><span aria-hidden="true">≡</span> Журнал</button>
-        <button class="workspace-link" data-view="settings" type="button"><span aria-hidden="true">⚙</span> Настройки</button>
+      <button id="navToggle" class="navigation-toggle" type="button" aria-expanded="false" aria-controls="workspaceNavigation"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Разделы</span></button>
+      <nav id="workspaceNavigation" class="workspace-nav" aria-label="Разделы панели">
+        <button class="workspace-link" data-view="start" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></span> Начало</button>
+        <button class="workspace-link" data-view="overview" type="button" aria-current="page"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Обзор</button>
+        <button class="workspace-link" data-view="commands" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 5 6-5 6m8 0h8"/></svg></span> Команды</button>
+        <button class="workspace-link" data-view="journal" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h12M8 9h12M8 14h12M8 19h12M4 4h.01M4 9h.01M4 14h.01M4 19h.01"/></svg></span> Логи</button>
+        <button class="workspace-link" data-view="files" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg></span> Файлы</button>
+        <button class="workspace-link" data-view="incidents" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span> События <span id="navIncidentCount" class="nav-count">0</span></button>
+        <button class="workspace-link" data-view="vpn" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7ZM9 12l2 2 4-4"/></svg></span> VPN</button>
+        <button class="workspace-link" data-view="telegram" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 18-7-7 18-4-7Zm7 4L21 3"/></svg></span> Telegram</button>
+        <button class="workspace-link" data-view="audit" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span> Журнал</button>
+        <button class="workspace-link" data-view="settings" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span> Настройки</button>
       </nav>
-      <div class="sidebar-heading">СЕРВЕРЫ <span id="serverCount">0</span></div>
+      <div class="sidebar-heading">Серверы <span id="serverCount">0</span></div>
       <nav id="serverList" class="server-list" aria-label="Серверы"></nav>
-      <button id="addServerButton" data-global-admin-only class="add-server-button" type="button"><span aria-hidden="true">＋</span> Добавить сервер</button>
+      <button id="addServerButton" data-global-admin-only class="add-server-button" type="button" aria-label="Добавить сервер"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> <span class="add-server-label">Добавить сервер</span></button>
       <div class="sidebar-bottom">
         <p id="sessionIdentity" class="session-identity"></p>
         <div class="hub-indicator"><span class="pulse-dot"></span><span>Центр мониторинга<br><small>Подключён</small></span></div>
@@ -218,8 +237,8 @@
 
     <div class="main-column">
       <header class="topbar">
-        <div><p id="viewEyebrow" class="eyebrow">Обзор инфраструктуры</p><h1 id="viewTitle">Панель управления</h1></div>
-        <div class="topbar-actions"><button class="secondary-button install-open" data-install-open type="button">Сделать приложением</button><label class="theme-picker theme-picker-top" for="topThemeSelect">Тема <select id="topThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><span id="refreshTime" class="refresh-time"></span><button id="refreshButton" class="icon-button" title="Обновить" aria-label="Обновить">↻</button></div>
+        <div><p id="viewEyebrow" class="eyebrow">Выбранный сервер</p><h1 id="viewTitle">Обзор</h1></div>
+        <div class="topbar-actions"><button class="secondary-button install-open" data-install-open type="button">Сделать приложением</button><label class="theme-picker theme-picker-top" for="topThemeSelect">Тема <select id="topThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><span id="refreshTime" class="refresh-time"></span><button id="refreshButton" class="icon-button" title="Обновить" aria-label="Обновить"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
       </header>
 
       <div id="globalError" class="banner-error" role="alert" hidden></div>
@@ -227,7 +246,7 @@
       <p id="accessNotice" class="access-notice" role="status" hidden></p>
 
       <div id="emptyState" class="empty-state" hidden>
-        <div class="empty-icon" aria-hidden="true">◎</div>
+        <div class="empty-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg></div>
         <h2>Добавьте первый сервер</h2>
         <p>Создайте сервер здесь, затем установите агент SovaGrid на Linux-сервер, чтобы получать метрики и оповещения.</p>
         <button id="emptyAddButton" data-global-admin-only class="primary-button" type="button">Добавить сервер</button>
@@ -235,14 +254,14 @@
 
       <main id="startView" data-view-panel="start" hidden>
         <section class="hero-card start-hero" aria-labelledby="startHeading">
-          <div><div class="hero-kicker"><span class="section-tag">ПЕРВЫЕ ШАГИ</span><span id="startHubBadge" class="status-badge">Hub на связи</span></div><h2 id="startHeading">С чего начать</h2><p id="startIntro">Проверьте подключение сервера и настройте нужные функции прямо в панели.</p></div>
-          <div class="hero-symbol" aria-hidden="true">✦</div>
+          <div><div class="hero-kicker"><span class="section-tag">Первые шаги</span><span id="startHubBadge" class="status-badge">Hub на связи</span></div><h2 id="startHeading">С чего начать</h2><p id="startIntro">Проверьте подключение сервера и настройте нужные функции прямо в панели.</p></div>
+
         </section>
         <section class="start-callout" aria-labelledby="startNextHeading">
-          <div><p class="eyebrow">СЛЕДУЮЩИЙ ШАГ</p><h2 id="startNextHeading">Подключите первый сервер</h2><p id="startNextText">Создайте запись Linux-сервера и установите Agent на эту машину.</p></div>
+          <div><p class="eyebrow">Следующий шаг</p><h2 id="startNextHeading">Подключите первый сервер</h2><p id="startNextText">Создайте запись Linux-сервера и установите Agent на эту машину.</p></div>
           <button id="startPrimaryButton" class="primary-button" type="button">Добавить сервер</button>
         </section>
-        <div class="section-heading start-section-heading"><div><p class="eyebrow">ВОЗМОЖНОСТИ</p><h2>Настройка и проверка</h2></div></div>
+        <div class="section-heading start-section-heading"><div><p class="eyebrow">Возможности</p><h2>Настройка и проверка</h2></div></div>
         <div class="start-grid">
           <section class="panel start-card" aria-labelledby="startServersHeading"><div class="start-card-heading"><h3 id="startServersHeading">Linux-серверы</h3><span id="startServersBadge" class="status-badge waiting">Нет серверов</span></div><p id="startServersText">Добавьте сервер и дождитесь первого отчёта Agent.</p><button id="startServersAction" class="secondary-button" type="button" data-start-action="add">Добавить сервер</button></section>
           <section class="panel start-card" aria-labelledby="startTelegramHeading"><div class="start-card-heading"><h3 id="startTelegramHeading">Telegram</h3><span id="startTelegramBadge" class="status-badge waiting">Проверяем</span></div><p id="startTelegramText">Вставьте токен BotFather в разделе Telegram, затем выдайте людям роли.</p><button class="secondary-button" type="button" data-start-action="telegram">Настроить бота</button></section>
@@ -255,9 +274,9 @@
       </main>
 
       <main id="journalView" data-view-panel="journal" hidden>
-        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">SYSTEMD</span><span id="journalStatus" class="status-badge waiting">Проверяем доступ</span></div><h2 id="journalServerName">Выберите сервер</h2><p>Журналы только тех служб, которые явно разрешены на выбранном Agent.</p></div><div class="hero-symbol" aria-hidden="true">≣</div></section>
+        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">systemd</span><span id="journalStatus" class="status-badge waiting">Проверяем доступ</span></div><h2 id="journalServerName">Выберите сервер</h2><p>Журналы только тех служб, которые явно разрешены на выбранном Agent.</p></div></section>
         <section class="panel journal-panel" aria-labelledby="journalHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ДИАГНОСТИКА СЛУЖБ</p><h2 id="journalHeading">Последние записи</h2></div></div>
+          <div class="panel-heading"><div><p class="eyebrow">Диагностика служб</p><h2 id="journalHeading">Последние записи</h2></div></div>
           <p class="panel-intro">Выберите службу и число строк. Перед чтением панель попросит подтверждение. Поиск ограничен последними 24 часами, максимум 100 строками, 8 КБ вывода и 5 секундами работы Agent.</p>
           <div class="journal-controls"><div><label for="journalUnit">Служба</label><select id="journalUnit" disabled></select></div><div><label for="journalLines">Строк</label><select id="journalLines"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option></select></div><button id="journalPrepare" class="primary-button" type="button" disabled>Показать журнал</button><button id="journalAutoStart" class="secondary-button" type="button" disabled>Автообновлять последние строки</button><button id="journalAutoStop" class="secondary-button" type="button" disabled>Остановить</button></div>
           <p class="field-help">Автообновление заменяет текущий снимок не чаще чем раз в 30 секунд и завершается через пять минут. Это повторное чтение последних строк: при ротации журнала или более чем 100 новых строках между снимками ранние записи могут не попасть на экран.</p>
@@ -271,39 +290,15 @@
 
       <main id="serverDetail" data-view-panel="overview" hidden>
         <section class="hero-card" aria-label="Выбранный сервер">
-          <div><div class="hero-kicker"><span class="section-tag">СЕРВЕР</span><span id="serverStatus" class="status-badge">—</span></div><h2 id="serverName">—</h2><p id="lastSeen">Данные ещё не поступали</p></div>
-          <div class="hero-symbol" aria-hidden="true">◉</div>
-        </section>
-
-        <section class="panel maintenance-panel" aria-labelledby="maintenanceHeading">
-          <div class="panel-heading"><div><p class="eyebrow">УВЕДОМЛЕНИЯ</p><h2 id="maintenanceHeading">Окно обслуживания</h2></div><span id="maintenanceBadge" class="status-badge waiting">Не активно</span></div>
-          <p class="panel-intro">Для плановых работ временно приостановите Telegram-оповещения выбранного сервера. Метрики и инциденты останутся видимыми. Если проблема сохранится после окна, уведомление придёт тогда.</p>
-          <div id="maintenanceActive" class="maintenance-active" hidden><strong id="maintenanceActiveUntil"></strong><p id="maintenanceActiveReason"></p><p id="maintenanceActiveId" class="maintenance-id"></p><button id="maintenanceEnd" data-admin-only class="secondary-button" type="button">Завершить досрочно</button></div>
-          <form id="maintenanceForm">
-            <div class="maintenance-fields"><div><label for="maintenanceDuration">Длительность</label><select id="maintenanceDuration"><option value="1800">30 минут</option><option value="7200">2 часа</option><option value="86400">1 день</option></select></div><div><label for="maintenanceReason">Причина</label><input id="maintenanceReason" type="text" maxlength="200" placeholder="Например, обновление Ubuntu" autocomplete="off" required></div></div>
-            <button id="maintenanceStart" class="primary-button" type="submit">Начать обслуживание</button>
-          </form>
-          <p id="maintenanceError" class="form-error" role="alert" hidden></p><p id="maintenanceMessage" class="maintenance-message" role="status" hidden></p>
-          <details class="maintenance-history"><summary>История обслуживания</summary><div id="maintenanceHistory" class="maintenance-history-list"><p class="field-help">Загружаем историю…</p></div></details>
-        </section>
-
-        <section class="panel checks-panel" aria-labelledby="checksHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ДОСТУПНОСТЬ СЕРВИСОВ</p><h2 id="checksHeading">Сетевые проверки</h2></div><span id="checksCount" class="count-pill">—</span></div>
-          <p class="panel-intro">Проверяйте сайт или TCP-порт с выбранного сервера. HTTPS также показывает срок действия проверенного сертификата. Результаты доступны всем ролям панели.</p>
-          <p id="checksWorker" class="field-help" role="status"></p>
-          <div class="checks-actions"><button id="checksAdd" data-admin-only class="primary-button" type="button" disabled>Добавить проверку</button><button id="checksReload" class="secondary-button" type="button">Обновить результаты</button></div>
-          <p id="checksError" class="form-error" role="alert" hidden></p><p id="checksMessage" class="checks-message" role="status" hidden></p>
-          <div id="checksList" class="checks-list" aria-live="polite"></div>
-          <p class="field-help">Без заданных целей соединения не выполняются. Подтверждённые сбои и настроенный срок HTTPS-сертификата могут отправлять уведомления через подключённого Telegram-бота. Потеря связи с Agent показывает давность результата, а не подтверждённый отказ сервиса.</p>
-        </section>
-
-        <section class="metrics-section" aria-labelledby="metricsHeading">
-          <div class="section-heading"><div><p class="eyebrow">В реальном времени</p><h2 id="metricsHeading">Состояние системы</h2></div><span class="section-caption">Автообновление каждые 15 секунд</span></div>
-          <div class="metrics-grid">
-            <article class="metric-card"><div class="metric-label"><span class="metric-icon cpu">◷</span> Процессор</div><strong id="cpuValue">—</strong><div class="meter"><span id="cpuBar"></span></div><p>Текущая загрузка CPU</p></article>
-            <article class="metric-card"><div class="metric-label"><span class="metric-icon memory">▦</span> Память</div><strong id="memoryValue">—</strong><div class="meter"><span id="memoryBar"></span></div><p id="memoryDetail">Использование RAM</p></article>
-            <article class="metric-card"><div class="metric-label"><span class="metric-icon disk">◫</span> Диск</div><strong id="diskValue">—</strong><div class="meter"><span id="diskBar"></span></div><p id="diskDetail">Заполненность корневого раздела</p></article>
-            <article class="metric-card"><div class="metric-label"><span class="metric-icon uptime">⌁</span> Время работы</div><strong id="uptimeValue">—</strong><div class="meter subtle"><span id="uptimeBar"></span></div><p>С последней перезагрузки</p></article>
+          <div><div class="hero-kicker"><span class="section-tag">Сервер</span><span id="serverStatus" class="status-badge">—</span></div><h2 id="serverName">—</h2><p id="lastSeen">Данные ещё не поступали</p></div>
+          <div id="heroTelemetry" class="hero-telemetry" data-freshness="waiting" aria-label="Краткая сводка нагрузки">
+            <p id="heroTelemetryNote" class="hero-telemetry-note">Ожидание первого отчёта</p>
+            <div class="hero-stats">
+              <div class="hero-stat"><span>CPU</span><strong id="cpuValue">—</strong><div class="hero-stat-meter" aria-hidden="true"><span id="cpuBar"></span></div></div>
+              <div class="hero-stat"><span>RAM</span><strong id="memoryValue">—</strong><div class="hero-stat-meter" aria-hidden="true"><span id="memoryBar"></span></div></div>
+              <div class="hero-stat"><span>Диск</span><strong id="diskValue">—</strong><div class="hero-stat-meter" aria-hidden="true"><span id="diskBar"></span></div></div>
+              <div class="hero-stat hero-stat-uptime"><span>Время работы</span><strong id="uptimeValue">—</strong></div>
+            </div>
           </div>
         </section>
 
@@ -315,7 +310,7 @@
           </section>
           <section class="panel details-panel" aria-labelledby="detailsHeading">
             <div class="panel-heading"><div><p class="eyebrow">Дополнительно</p><h2 id="detailsHeading">Сводка</h2></div></div>
-            <dl class="detail-list"><div><dt>ID сервера</dt><dd id="serverIdDetail">—</dd></div><div><dt>Средняя нагрузка · 1 мин</dt><dd id="loadValue">—</dd></div><div><dt>Сетевая активность · RX</dt><dd id="networkRx">—</dd></div><div><dt>Сетевая активность · TX</dt><dd id="networkTx">—</dd></div><div><dt>Последний отчёт</dt><dd id="sampleTime">—</dd></div></dl>
+            <dl class="detail-list"><div><dt>ID сервера</dt><dd id="serverIdDetail">—</dd></div><div><dt>Память</dt><dd id="memoryDetail">—</dd></div><div><dt>Корневой раздел</dt><dd id="diskDetail">—</dd></div><div><dt>Средняя нагрузка · 1 мин</dt><dd id="loadValue">—</dd></div><div><dt>Сетевая активность · RX</dt><dd id="networkRx">—</dd></div><div><dt>Сетевая активность · TX</dt><dd id="networkTx">—</dd></div><div><dt>Последний отчёт</dt><dd id="sampleTime">—</dd></div></dl>
           </section>
         </div>
 
@@ -348,7 +343,7 @@
         </section>
 
         <section class="panel filesystem-alerts-panel" aria-labelledby="filesystemAlertsHeading">
-          <div class="panel-heading"><div><p class="eyebrow">МЕСТО И INODE</p><h2 id="filesystemAlertsHeading">Оповещения по дискам</h2></div><span id="filesystemAlertsCount" class="count-pill">—</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Место и inode</p><h2 id="filesystemAlertsHeading">Оповещения по дискам</h2></div><span id="filesystemAlertsCount" class="count-pill">—</span></div>
           <p id="filesystemAlertsSource" class="field-help" role="status">Получаем состояние файловых систем.</p>
           <div class="filesystem-alert-actions" data-admin-only><button id="filesystemAlertsAdd" class="secondary-button" type="button" disabled>Добавить правило</button><button id="filesystemAlertsHold" class="secondary-button" type="button" disabled>Время подтверждения</button></div>
           <p id="filesystemAlertsError" class="form-error" role="alert" hidden></p>
@@ -367,7 +362,7 @@
         </section>
 
         <section class="panel process-panel action-control-panel" aria-labelledby="processInventoryHeading" data-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">ПО ЗАПРОСУ</p><h2 id="processInventoryHeading">Список процессов</h2></div><span class="section-caption">Имя · PID · RSS</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">По запросу</p><h2 id="processInventoryHeading">Список процессов</h2></div><span class="section-caption">Имя · PID · RSS</span></div>
           <p class="panel-intro">Читаются только короткое имя и память процесса. Аргументы команд, окружение и пути не собираются. Список может измениться во время просмотра.</p>
           <form id="processInventoryForm" class="vpn-control-form"><label for="processInventoryFilter">Фильтр по имени (необязательно)</label><input id="processInventoryFilter" maxlength="16" autocomplete="off" spellcheck="false" placeholder="python"><button id="processInventoryStart" type="submit" class="secondary-button">Получить список</button></form>
           <p id="processInventoryError" class="form-error" role="alert" hidden></p>
@@ -377,12 +372,12 @@
         </section>
 
         <section class="panel container-panel" aria-labelledby="containersHeading">
-          <div class="panel-heading"><div><p class="eyebrow">DOCKER И PODMAN</p><h2 id="containersHeading">Контейнеры</h2></div><span id="containersCount" class="count-pill">—</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Docker и Podman</p><h2 id="containersHeading">Контейнеры</h2></div><span id="containersCount" class="count-pill">—</span></div>
           <p id="containersFreshness" class="container-freshness" role="status">Ожидаем данные Agent.</p>
           <div id="containersList" class="container-engines" aria-live="polite"></div>
           <p class="field-help">Снимок содержит только имена, образы, состояние и доступные показатели. Сбор включается отдельно на сервере; окружение контейнеров не передаётся.</p>
           <section id="containerLogsPanel" class="container-logs-panel" aria-labelledby="containerLogsHeading" data-admin-only hidden>
-            <div class="panel-heading"><div><p class="eyebrow">ПО ЗАПРОСУ · АДМИНИСТРАТОР</p><h3 id="containerLogsHeading">Журнал контейнера</h3></div><span class="section-caption">До 100 строк · без постоянного хранения</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">По запросу · администратор</p><h3 id="containerLogsHeading">Журнал контейнера</h3></div><span class="section-caption">До 100 строк · без постоянного хранения</span></div>
             <p id="containerLogsHint" class="field-help">Выберите работающий сервер с включённым инвентарём контейнеров.</p>
             <form id="containerLogsForm" class="container-logs-form">
               <div><label for="containerLogsTarget">Контейнер</label><select id="containerLogsTarget" disabled></select></div>
@@ -395,7 +390,7 @@
             <pre id="containerLogsOutput" class="container-logs-output" aria-label="Последние строки журнала контейнера"></pre>
           </section>
           <section id="containerActionPanel" class="container-logs-panel" aria-labelledby="containerActionHeading" data-admin-only hidden>
-            <div class="panel-heading"><div><p class="eyebrow">ОТДЕЛЬНОЕ РАЗРЕШЕНИЕ · АДМИНИСТРАТОР</p><h3 id="containerActionHeading">Действия с контейнером</h3></div><span id="containerActionBadge" class="status-badge waiting">Не проверено</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">Отдельное разрешение · администратор</p><h3 id="containerActionHeading">Действия с контейнером</h3></div><span id="containerActionBadge" class="status-badge waiting">Не проверено</span></div>
             <p id="containerActionHint" class="field-help">Выберите Docker-контейнер из полного снимка работающего Agent.</p>
             <form id="containerActionForm" class="vpn-control-form"><label for="containerActionTarget">Docker-контейнер</label><select id="containerActionTarget" disabled></select><button id="containerActionCheck" type="submit" class="secondary-button" disabled>Проверить состояние</button></form>
             <p id="containerActionStatus" class="field-help" role="status">Контейнер ещё не проверен.</p>
@@ -404,7 +399,7 @@
             <p id="containerActionError" class="form-error" role="alert" hidden></p>
           </section>
           <section id="containerAlertsPanel" class="container-logs-panel" aria-labelledby="containerAlertsHeading">
-            <div class="panel-heading"><div><p class="eyebrow">ОПОВЕЩЕНИЯ ПО КОНТЕЙНЕРАМ</p><h3 id="containerAlertsHeading">Следить за Docker</h3></div><span id="containerAlertsCount" class="count-pill">—</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">Оповещения по контейнерам</p><h3 id="containerAlertsHeading">Следить за Docker</h3></div><span id="containerAlertsCount" class="count-pill">—</span></div>
             <p id="containerAlertsSource" class="field-help" role="status">Получаем правила мониторинга.</p>
             <div class="container-alert-actions" data-admin-only><button id="containerAlertsAdd" class="secondary-button" type="button" disabled>Добавить контейнер</button><button id="containerAlertsHold" class="secondary-button" type="button" disabled>Время подтверждения</button></div>
             <p id="containerAlertsError" class="form-error" role="alert" hidden></p>
@@ -452,12 +447,35 @@
         </dialog>
 
         <section class="panel incidents-panel" aria-labelledby="incidentsHeading"><div class="panel-heading"><div><p class="eyebrow">События</p><h2 id="incidentsHeading">Оповещения</h2></div><span id="incidentCount" class="count-pill">0</span></div><div id="incidentsList" class="incidents-list"></div></section>
+        <section class="panel maintenance-panel" aria-labelledby="maintenanceHeading">
+          <div class="panel-heading"><div><p class="eyebrow">Уведомления</p><h2 id="maintenanceHeading">Окно обслуживания</h2></div><span id="maintenanceBadge" class="status-badge waiting">Не активно</span></div>
+          <p class="panel-intro">Для плановых работ временно приостановите Telegram-оповещения выбранного сервера. Метрики и инциденты останутся видимыми. Если проблема сохранится после окна, уведомление придёт тогда.</p>
+          <div id="maintenanceActive" class="maintenance-active" hidden><strong id="maintenanceActiveUntil"></strong><p id="maintenanceActiveReason"></p><p id="maintenanceActiveId" class="maintenance-id"></p><button id="maintenanceEnd" data-admin-only class="secondary-button" type="button">Завершить досрочно</button></div>
+          <form id="maintenanceForm">
+            <div class="maintenance-fields"><div><label for="maintenanceDuration">Длительность</label><select id="maintenanceDuration"><option value="1800">30 минут</option><option value="7200">2 часа</option><option value="86400">1 день</option></select></div><div><label for="maintenanceReason">Причина</label><input id="maintenanceReason" type="text" maxlength="200" placeholder="Например, обновление Ubuntu" autocomplete="off" required></div></div>
+            <button id="maintenanceStart" class="primary-button" type="submit">Начать обслуживание</button>
+          </form>
+          <p id="maintenanceError" class="form-error" role="alert" hidden></p><p id="maintenanceMessage" class="maintenance-message" role="status" hidden></p>
+          <details class="maintenance-history"><summary>История обслуживания</summary><div id="maintenanceHistory" class="maintenance-history-list"><p class="field-help">Загружаем историю…</p></div></details>
+        </section>
+
+        <section class="panel checks-panel" aria-labelledby="checksHeading">
+          <div class="panel-heading"><div><p class="eyebrow">Доступность сервисов</p><h2 id="checksHeading">Сетевые проверки</h2></div><span id="checksCount" class="count-pill">—</span></div>
+          <p class="panel-intro">Проверяйте сайт или TCP-порт с выбранного сервера. HTTPS также показывает срок действия проверенного сертификата. Результаты доступны всем ролям панели.</p>
+          <p id="checksWorker" class="field-help" role="status"></p>
+          <div class="checks-actions"><button id="checksAdd" data-admin-only class="primary-button" type="button" disabled>Добавить проверку</button><button id="checksReload" class="secondary-button" type="button">Обновить результаты</button></div>
+          <p id="checksError" class="form-error" role="alert" hidden></p><p id="checksMessage" class="checks-message" role="status" hidden></p>
+          <div id="checksList" class="checks-list" aria-live="polite"></div>
+          <p class="field-help">Без заданных целей соединения не выполняются. Подтверждённые сбои и настроенный срок HTTPS-сертификата могут отправлять уведомления через подключённого Telegram-бота. Потеря связи с Agent показывает давность результата, а не подтверждённый отказ сервиса.</p>
+        </section>
+
+
       </main>
 
       <main id="commandsView" data-view-panel="commands" hidden>
-        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">ОПЕРАЦИИ</span><span id="commandServerStatus" class="status-badge">—</span></div><h2 id="commandServerName">—</h2><p>Команды ставятся в очередь и выполняются агентом от пользователя <code>sovagrid</code> без прав root.</p></div><div class="hero-symbol" aria-hidden="true">›_</div></section>
+        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">Операции</span><span id="commandServerStatus" class="status-badge">—</span></div><h2 id="commandServerName">—</h2><p>Команды ставятся в очередь и выполняются агентом от пользователя <code>sovagrid</code> без прав root.</p></div></section>
         <section class="panel terminal-panel" aria-labelledby="terminalHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ИНТЕРАКТИВНАЯ СЕССИЯ</p><h2 id="terminalHeading">Терминал</h2></div><span id="terminalStatusBadge" class="status-badge waiting">Отключён</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Интерактивная сессия</p><h2 id="terminalHeading">Терминал</h2></div><span id="terminalStatusBadge" class="status-badge waiting">Отключён</span></div>
           <div class="terminal-tab-bar"><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div><button id="terminalAddTabButton" class="terminal-add-tab" type="button" aria-label="Добавить вкладку терминала" title="Открыть вкладку для выбранного сервера">+ Вкладка</button></div>
           <p id="terminalTarget" class="panel-intro">Выберите сервер и откройте отдельную терминальную сессию.</p>
           <div class="terminal-controls"><button id="terminalStartButton" class="primary-button" type="button">Открыть терминал</button><button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Восстановить связь</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Закрыть сессию</button><button id="terminalAgentFeaturesButton" class="secondary-button" type="button" data-agent-features-entry data-global-admin-only hidden>Настроить Agent по SSH</button></div>
@@ -484,7 +502,7 @@
           <section class="panel quick-panel" aria-labelledby="quickHeading"><div class="panel-heading"><div><p class="eyebrow">Готовые проверки</p><h2 id="quickHeading">Диагностика</h2></div></div><p>Выберите проверку, затем подтвердите её перед выполнением.</p><div class="quick-command-list"><button type="button" data-command="uptime">Время работы <span>uptime</span></button><button type="button" data-command="df -h">Место на дисках <span>df -h</span></button><button type="button" data-command="free -h">Память <span>free -h</span></button><button type="button" data-command="systemctl --failed --no-pager">Сбойные службы <span>systemctl --failed</span></button><button type="button" data-command="ps -eo pid,stat,%cpu,%mem,comm --sort=-%cpu | head -n 16">Активные процессы <span>ps -eo …</span></button></div></section>
         </div>
         <section class="panel jobs-panel action-control-panel" aria-labelledby="serviceControlHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ОТДЕЛЬНЫЕ РАЗРЕШЕНИЯ</p><h2 id="serviceControlHeading">Системные службы</h2></div><span id="serviceControlBadge" class="status-badge waiting">Не проверено</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Отдельные разрешения</p><h2 id="serviceControlHeading">Системные службы</h2></div><span id="serviceControlBadge" class="status-badge waiting">Не проверено</span></div>
           <p class="panel-intro">Проверьте службу, затем выберите действие. Локальный Agent должен отдельно разрешать эту службу и каждое действие через root-брокер.</p>
           <form id="serviceControlForm" class="vpn-control-form"><label for="serviceControlUnit">Имя службы systemd</label><input id="serviceControlUnit" list="serviceControlSuggestions" maxlength="96" placeholder="nginx.service" autocomplete="off" spellcheck="false" required><datalist id="serviceControlSuggestions"></datalist><button id="serviceControlCheck" type="submit" class="secondary-button">Проверить состояние</button></form>
           <p id="serviceControlStatus" class="field-help" role="status">Служба ещё не проверена.</p>
@@ -497,10 +515,10 @@
       </main>
 
       <main id="filesView" data-view-panel="files" hidden>
-        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">ФАЙЛЫ СЕРВЕРА</span><span id="filesStatus" class="status-badge waiting">Не подключено</span></div><h2 id="filesServerName">Выберите сервер</h2><p>Просмотр, текстовый редактор и передача файлов только в каталогах, явно разрешённых на Agent.</p></div><div class="hero-symbol" aria-hidden="true">▤</div></section>
+        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">Файлы сервера</span><span id="filesStatus" class="status-badge waiting">Не подключено</span></div><h2 id="filesServerName">Выберите сервер</h2><p>Просмотр, текстовый редактор и передача файлов только в каталогах, явно разрешённых на Agent.</p></div></section>
         <div class="files-layout">
           <section class="panel files-browser" aria-labelledby="filesBrowseHeading">
-            <div class="panel-heading"><div><p class="eyebrow">НАВИГАЦИЯ</p><h2 id="filesBrowseHeading">Каталоги</h2></div><button id="filesRefresh" class="secondary-button" type="button">Обновить</button></div>
+            <div class="panel-heading"><div><p class="eyebrow">Навигация</p><h2 id="filesBrowseHeading">Каталоги</h2></div><button id="filesRefresh" class="secondary-button" type="button">Обновить</button></div>
             <label for="filesRoot">Разрешённый каталог</label><select id="filesRoot" aria-describedby="filesHelp"></select>
             <p id="filesHelp" class="field-help">Файлы доступны только в папках, разрешённых владельцем сервера.</p>
             <p class="field-help"><button id="filesAgentFeaturesButton" class="secondary-button" type="button" data-agent-features-entry data-global-admin-only hidden>Настроить Agent по SSH</button></p>
@@ -510,7 +528,7 @@
             <p id="filesError" class="form-error" role="alert" hidden></p><div id="filesEntries" class="files-entries" aria-live="polite"></div>
           </section>
           <section class="panel files-editor" aria-labelledby="filesEditorHeading">
-            <div class="panel-heading"><div><p class="eyebrow">ТЕКСТОВЫЙ РЕДАКТОР</p><h2 id="filesEditorHeading">Редактор</h2></div><span id="filesEditorState" class="status-badge waiting">Файл не открыт</span></div>
+            <div class="panel-heading"><div><p class="eyebrow">Текстовый редактор</p><h2 id="filesEditorHeading">Редактор</h2></div><span id="filesEditorState" class="status-badge waiting">Файл не открыт</span></div>
             <p id="filesCurrentFile" class="panel-intro">Откройте текстовый файл из списка.</p>
             <textarea id="filesText" spellcheck="false" aria-label="Содержимое файла" disabled></textarea>
             <div class="files-editor-actions"><span id="filesSize">До 8 КБ UTF-8</span><button id="filesDiscard" class="secondary-button" type="button" disabled>Отменить правки</button><button id="filesSave" class="primary-button" type="button" disabled>Сохранить</button></div>
@@ -560,8 +578,8 @@
           </details>
         </section>
         <section class="hero-card vpn-hero" aria-label="Состояние VPN">
-          <div><div class="hero-kicker"><span class="section-tag">СЕТЕВЫЕ СЕРВИСЫ</span><span id="vpnSourceBadge" class="status-badge vpn-status-unavailable">Нет данных</span></div><h2>Amnezia VPN</h2><p id="vpnSourceLocation">Источник: сервер не выбран</p><p id="vpnSourceText">Получаем состояние сервисов...</p><small id="vpnSnapshotTime">Снимок ещё не получен</small></div>
-          <div class="hero-symbol" aria-hidden="true">◈</div>
+          <div><div class="hero-kicker"><span class="section-tag">Сетевые сервисы</span><span id="vpnSourceBadge" class="status-badge vpn-status-unavailable">Нет данных</span></div><h2>Amnezia VPN</h2><p id="vpnSourceLocation">Источник: сервер не выбран</p><p id="vpnSourceText">Получаем состояние сервисов...</p><small id="vpnSnapshotTime">Снимок ещё не получен</small></div>
+
         </section>
         <section class="vpn-summary-grid" aria-label="Сводка VPN">
           <article><span>Обнаружено сервисов</span><strong id="vpnTotal">—</strong></article>
@@ -619,7 +637,7 @@
           <div id="amneziaSetupEnrollment" class="amnezia-settings" role="status" aria-live="polite" hidden><h3>Существующий VPN-контейнер</h3><p id="amneziaSetupEnrollmentSummary"></p><details><summary>Проверенные идентификаторы контейнера</summary><code id="amneziaSetupEnrollmentPins"></code></details><p class="field-help">Сравните данные контейнера и введите пароль или ключ SSH ещё раз. Перед подключением SovaGrid повторно проверит контейнер и конфигурацию.</p><button id="amneziaSetupEnroll" class="primary-button" type="button">Подключить контейнер</button></div>
         </section>
         <section class="panel vpn-control-panel" aria-labelledby="amneziaControlHeading" data-vpn-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">ОПЦИОНАЛЬНОЕ УПРАВЛЕНИЕ</p><h2 id="amneziaControlHeading">Профили Amnezia и WireGuard</h2></div><span id="amneziaControlBadge" class="status-badge vpn-status-unavailable">Нет доступа</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Опциональное управление</p><h2 id="amneziaControlHeading">Профили Amnezia и WireGuard</h2></div><span id="amneziaControlBadge" class="status-badge vpn-status-unavailable">Нет доступа</span></div>
           <label for="amneziaTarget">Тип установленного контейнера</label><select id="amneziaTarget"><option value="awg2">AmneziaWG 3.1 (awg2)</option><option value="wireguard">WireGuard</option></select>
           <p id="amneziaControlText" class="panel-intro">Выберите сервер для операций ниже и проверьте состояние локального брокера. Он подключается отдельно на сервере и по умолчанию выключен.</p>
           <div class="amnezia-status-row"><button id="amneziaCheck" class="secondary-button" type="button">Проверить управление</button><button id="amneziaSettingsPreview" class="secondary-button" type="button">Посмотреть настройки сервера</button><span id="amneziaObserved" class="field-help"></span></div>
@@ -732,10 +750,10 @@
 
       <main id="auditView" data-view-panel="audit" hidden><section class="panel audit-panel"><div class="panel-heading"><div><p class="eyebrow">Безопасность</p><h2>Журнал действий</h2></div><span id="auditCount" class="count-pill">0</span></div><p class="panel-intro">Последние действия с серверами и заданиями. Текст команд в журнале не показывается.</p><div id="auditList" class="audit-list"></div></section></main>
       <main id="settingsView" data-view-panel="settings" hidden>
-        <section class="hero-card settings-hero"><div><div class="hero-kicker"><span class="section-tag">НАСТРОЙКИ</span></div><h2>Мониторинг и доступ</h2><p>Настройте оповещения и пароль прямо в панели.</p></div><div class="hero-symbol" aria-hidden="true">⚙</div></section>
-        <section class="panel settings-panel theme-settings" aria-labelledby="themeSettingsHeading"><div class="panel-heading"><div><p class="eyebrow">ВНЕШНИЙ ВИД</p><h2 id="themeSettingsHeading">Тема панели</h2></div></div><label class="theme-picker" for="settingsThemeSelect">Отображение <select id="settingsThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><p class="field-help">Выбор сохраняется только на этом устройстве. В режиме «Как в системе» панель меняется вместе с темой устройства.</p></section>
+        <section class="hero-card settings-hero"><div><div class="hero-kicker"><span class="section-tag">Настройки</span></div><h2>Мониторинг и доступ</h2><p>Настройте оповещения и пароль прямо в панели.</p></div></section>
+        <section class="panel settings-panel theme-settings" aria-labelledby="themeSettingsHeading"><div class="panel-heading"><div><p class="eyebrow">Внешний вид</p><h2 id="themeSettingsHeading">Тема панели</h2></div></div><label class="theme-picker" for="settingsThemeSelect">Отображение <select id="settingsThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><p class="field-help">Выбор сохраняется только на этом устройстве. В режиме «Как в системе» панель меняется вместе с темой устройства.</p></section>
         <section id="localWebPanel" class="panel settings-panel local-web-panel" aria-labelledby="localWebHeading" data-global-admin-only hidden>
-          <div class="panel-heading"><div><p class="eyebrow">ЛОКАЛЬНЫЙ АДРЕС</p><h2 id="localWebHeading">Путь панели через SSH</h2></div><span id="localWebBadge" class="status-badge waiting">Проверяем</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Локальный адрес</p><h2 id="localWebHeading">Путь панели через SSH</h2></div><span id="localWebBadge" class="status-badge waiting">Проверяем</span></div>
           <p class="panel-intro">Настройка для серверов за NAT без публичного HTTPS. Меняет путь на локальном Web; порт сервера в Интернет не открывается. Откройте панель через SSH-туннель на этом устройстве.</p>
           <p id="localWebCurrent" class="public-web-current" role="status">Проверяем путь…</p>
           <p id="localWebDiscovery" class="field-help" role="status">Определяем путь через Hub…</p>
@@ -750,7 +768,7 @@
           <section id="localWebRecovery" class="public-web-recovery" aria-labelledby="localWebRecoveryHeading" hidden><h3 id="localWebRecoveryHeading">Проверяем новый путь</h3><p id="localWebRecoveryText" role="status"></p><div class="public-web-actions"><button id="localWebRetry" class="secondary-button" type="button">Проверить состояние</button><button id="localWebRepeat" class="secondary-button" type="button" hidden>Повторить тот же запрос</button><a id="localWebRecoveryLink" class="public-web-link" target="_blank" rel="noopener noreferrer">Открыть предложенный путь</a></div><p class="field-help">ID запроса и путь хранятся на этом устройстве до результата. Сеанс, пароль и SSH-ключ не сохраняются. После перехода понадобится войти снова.</p></section>
         </section>
         <section id="publicWebPanel" class="panel settings-panel public-web-panel" aria-labelledby="publicWebHeading" data-global-admin-only hidden>
-          <div class="panel-heading"><div><p class="eyebrow">АДРЕС ПАНЕЛИ</p><h2 id="publicWebHeading">Доступ с телефона по HTTPS</h2></div><span id="publicWebBadge" class="status-badge waiting">Проверяем</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Адрес панели</p><h2 id="publicWebHeading">Доступ с телефона по HTTPS</h2></div><span id="publicWebBadge" class="status-badge waiting">Проверяем</span></div>
           <p class="panel-intro">Выберите публичный IP или домен, путь панели и поведение главной страницы. Локальный доступ через SSH остаётся доступен. Если выше включён отдельный локальный маршрут, сначала отключите его подтверждаемой кнопкой: путь и правило / перейдут в черновик HTTPS.</p>
           <p id="publicWebCurrent" class="public-web-current" role="status">Проверяем действующий адрес…</p>
           <a id="publicWebCurrentLink" class="public-web-link" target="_blank" rel="noopener noreferrer" hidden>Открыть действующую панель</a>
@@ -771,7 +789,7 @@
           <section id="publicWebRecovery" class="public-web-recovery" aria-labelledby="publicWebRecoveryHeading" hidden><h3 id="publicWebRecoveryHeading">Проверяем результат изменения</h3><p id="publicWebRecoveryText" role="status"></p><div class="public-web-actions"><button id="publicWebRetry" class="secondary-button" type="button">Проверить состояние</button><button id="publicWebRepeat" class="secondary-button" type="button" hidden>Повторить тот же запрос</button><a id="publicWebRecoveryLink" class="public-web-link" target="_blank" rel="noopener noreferrer">Открыть предложенный адрес</a></div><p class="field-help">Восстановление использует сохранённый на этом устройстве ID запроса. Пароль и токен сеанса в адрес или хранилище не записываются. После перехода потребуется снова войти.</p></section>
         </section>
         <section class="panel settings-panel monitoring-panel" aria-labelledby="monitoringHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ОПОВЕЩЕНИЯ</p><h2 id="monitoringHeading">Когда сообщать о проблеме</h2></div></div>
+          <div class="panel-heading"><div><p class="eyebrow">Оповещения</p><h2 id="monitoringHeading">Когда сообщать о проблеме</h2></div></div>
           <p class="panel-intro">Задайте уровень и время, в течение которого проблема должна сохраняться. Новые пороги применяются при следующем измерении, а время без связи — при ближайшей проверке.</p>
           <form id="monitoringForm" autocomplete="off">
             <div class="monitoring-fields">
@@ -790,7 +808,7 @@
           </form>
         </section>
         <section class="panel settings-panel monitoring-panel" aria-labelledby="inodeHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ФАЙЛОВАЯ СИСТЕМА</p><h2 id="inodeHeading">Оповещение о свободных inode</h2></div></div>
+          <div class="panel-heading"><div><p class="eyebrow">Файловая система</p><h2 id="inodeHeading">Оповещение о свободных inode</h2></div></div>
           <p class="panel-intro">Inode — записи для файлов и каталогов. Даже при свободном месте на диске их нехватка может мешать создавать файлы. Правило действует для корневой файловой системы на всех серверах.</p>
           <p id="inodeStatus" class="field-help" role="status">Загружаем правило…</p>
           <form id="inodeForm" autocomplete="off">
@@ -805,7 +823,7 @@
           </form>
         </section>
         <section class="panel settings-panel" aria-labelledby="settingsPasswordHeading">
-          <div class="panel-heading"><div><p class="eyebrow">БЕЗОПАСНОСТЬ</p><h2 id="settingsPasswordHeading">Сменить пароль</h2></div></div>
+          <div class="panel-heading"><div><p class="eyebrow">Безопасность</p><h2 id="settingsPasswordHeading">Сменить пароль</h2></div></div>
           <p class="panel-intro">После смены пароля завершатся ваши сеансы. Ваши открытые терминалы закроются, а задания в очереди отменятся. Затем войдите с новым паролем.</p>
           <form id="changePasswordForm" autocomplete="on">
             <label for="currentAdminPassword">Текущий пароль</label><input id="currentAdminPassword" type="password" autocomplete="current-password" required maxlength="1024">
@@ -817,7 +835,7 @@
           </form>
         </section>
         <section class="panel settings-panel users-panel" aria-labelledby="usersHeading" data-global-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">СОВМЕСТНАЯ РАБОТА</p><h2 id="usersHeading">Пользователи панели</h2></div><span id="usersCount" class="count-pill">—</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Совместная работа</p><h2 id="usersHeading">Пользователи панели</h2></div><span id="usersCount" class="count-pill">—</span></div>
           <p class="panel-intro">Создайте отдельный вход для каждого человека и выберите, что ему разрешено. Эти учётные записи относятся к панели; SSH и Telegram имеют свои доступы.</p>
           <div class="user-role-guide">
             <article><h3>Наблюдатель</h3><p>Состояние серверов, графики, события и сводка VPN.</p></article>
@@ -830,7 +848,7 @@
           <div id="usersList" class="users-list" aria-live="polite"></div>
         </section>
         <section id="releaseFeedPanel" class="panel settings-panel release-feed-panel" aria-labelledby="releaseFeedHeading" data-global-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">ОБНОВЛЕНИЯ</p><h2 id="releaseFeedHeading">Обновления этого сервера</h2></div><span id="releaseFeedBadge" class="status-badge waiting" role="status">Проверяем</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Обновления</p><h2 id="releaseFeedHeading">Обновления этого сервера</h2></div><span id="releaseFeedBadge" class="status-badge waiting" role="status">Проверяем</span></div>
           <p class="panel-intro">SovaGrid может проверять подписанные выпуски для полного сервера и поддерживаемого режима «только Hub». Включение сначала проверит подпись, совместимость и состояние установки. При обновлении только Hub внешний Agent и SSH-туннели сохраняются; сам внешний Agent обновляется отдельным подтверждаемым действием.</p>
           <p id="releaseFeedSummary" class="field-help" role="status" aria-live="polite">Загружаем состояние подписки.</p>
           <dl class="release-feed-facts"><div><dt>Последний выпуск из ленты</dt><dd id="releaseFeedVersion">—</dd></div><div><dt>Ключ подписи</dt><dd id="releaseFeedKey">—</dd></div><div><dt>Последняя проверка</dt><dd id="releaseFeedLastSeen">—</dd></div></dl>
@@ -841,7 +859,7 @@
           <p id="releaseFeedError" class="form-error" role="alert" hidden></p>
         </section>
         <section id="externalAgentUpdatePanel" class="panel settings-panel external-agent-update-panel" aria-labelledby="externalAgentUpdateHeading" data-global-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">ОТДЕЛЬНЫЙ AGENT</p><h2 id="externalAgentUpdateHeading">Обновление внешнего Agent</h2></div><span id="externalAgentUpdateBadge" class="status-badge waiting" role="status">Проверяем</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Отдельный agent</p><h2 id="externalAgentUpdateHeading">Обновление внешнего Agent</h2></div><span id="externalAgentUpdateBadge" class="status-badge waiting" role="status">Проверяем</span></div>
           <p class="panel-intro">Для сервера, где собственный Hub работает рядом с Agent другого Hub. Перед обновлением SovaGrid проверит исходный Hub, остановку старого Agent и точный состав пакета. Туннель и исходный Hub останутся на месте.</p>
           <p id="externalAgentUpdateSummary" class="field-help" role="status" aria-live="polite">Проверяем состояние Agent.</p>
           <details class="external-agent-update-technical"><summary>Проверенные отпечатки текущей установки</summary><p>Hub: <code id="externalAgentUpdateHubHash">—</code></p><p>Внешний Agent: <code id="externalAgentUpdateAgentHash">—</code></p></details>
@@ -854,14 +872,14 @@
           <p id="externalAgentUpdateNotice" class="field-help" role="status" aria-live="polite"></p><p id="externalAgentUpdateError" class="form-error" role="alert" hidden></p>
         </section>
         <section class="panel settings-panel backups-panel" aria-labelledby="backupsHeading" data-global-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">СОХРАННОСТЬ ДАННЫХ</p><h2 id="backupsHeading">Резервные копии Hub</h2></div><span id="backupsCount" class="count-pill">—</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Сохранность данных</p><h2 id="backupsHeading">Резервные копии Hub</h2></div><span id="backupsCount" class="count-pill">—</span></div>
           <p class="panel-intro">Копия содержит базу Hub и, если он настроен, токен Telegram-бота. Содержимое и сам токен здесь не показываются. VPN-ключи, Agent и сертификаты хоста в эту копию не входят.</p>
           <div class="backups-actions"><button id="backupsReload" class="secondary-button" type="button">Обновить список</button><button id="backupsCreate" class="primary-button" type="button" disabled>Создать копию</button></div>
           <p id="backupsStatus" class="field-help" role="status" aria-live="polite">Проверяем доступ к копиям.</p>
           <p id="backupsError" class="form-error" role="alert" hidden></p>
           <div id="backupsList" class="backups-list" aria-live="polite"></div>
           <button id="backupsMore" class="secondary-button" type="button" hidden>Показать ещё</button>
-          <div class="backups-restore-heading"><div><p class="eyebrow">ВОССТАНОВЛЕНИЕ</p><h3>История и состояние</h3></div><button id="backupsRestoresReload" class="secondary-button" type="button">Проверить историю</button></div>
+          <div class="backups-restore-heading"><div><p class="eyebrow">Восстановление</p><h3>История и состояние</h3></div><button id="backupsRestoresReload" class="secondary-button" type="button">Проверить историю</button></div>
           <p id="backupsRestoreStatus" class="field-help" role="status" aria-live="polite">История восстановлений хранится на сервере.</p>
           <p id="backupsRestoreError" class="form-error" role="alert" hidden></p>
           <div id="backupsRestoreActive" class="backups-restore-active" hidden></div>
@@ -869,7 +887,7 @@
           <button id="backupsRestoresMore" class="secondary-button" type="button" hidden>Показать ещё</button>
         </section>
         <section class="panel settings-panel host-backups-panel" aria-labelledby="hostBackupHeading" data-global-admin-only>
-          <div class="panel-heading"><div><p class="eyebrow">СОХРАННОСТЬ УЗЛА</p><h2 id="hostBackupHeading">Копии всего сервера</h2></div><span id="hostBackupCount" class="count-pill">—</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Сохранность узла</p><h2 id="hostBackupHeading">Копии всего сервера</h2></div><span id="hostBackupCount" class="count-pill">—</span></div>
           <p class="panel-intro">Создайте архив настроек и данных SovaGrid на сервере, где открыт этот Hub. Во время снимка службы и панель временно остановятся. Для переноса на другой хост создайте копию с точными образами контейнеров; после проверки скачайте все пять файлов: архив, манифест хоста, образы, манифест образов и квитанцию. Файлы содержат секреты сервера.</p>
           <p id="hostBackupPlan" class="field-help">Проверяем план хоста.</p>
           <div class="backups-actions"><button id="hostBackupReload" class="secondary-button" type="button">Обновить</button><button id="hostBackupCreate" class="primary-button" type="button" disabled>Создать копию хоста…</button><button id="hostBackupPortableCreate" class="secondary-button" type="button" disabled>Создать переносимую копию…</button></div>
@@ -880,14 +898,14 @@
           <div id="hostBackupDownloadPending" class="host-portable-pending" role="status" aria-live="polite" hidden></div>
           <div id="hostBackupActive" class="backups-restore-active" hidden></div>
           <div id="hostBackupPortableFiles" class="host-portable-downloads" hidden></div>
-          <div class="backups-restore-heading"><div><p class="eyebrow">АРХИВЫ</p><h3>Копии хоста</h3></div></div>
+          <div class="backups-restore-heading"><div><p class="eyebrow">Архивы</p><h3>Копии хоста</h3></div></div>
           <div id="hostBackupArchives" class="backups-list" aria-live="polite"></div>
-          <div class="backups-restore-heading"><div><p class="eyebrow">ЖУРНАЛ</p><h3>Операции копирования</h3></div></div>
+          <div class="backups-restore-heading"><div><p class="eyebrow">Журнал</p><h3>Операции копирования</h3></div></div>
           <div id="hostBackupOperations" class="backups-list" aria-live="polite"></div>
         </section>
       </main>
       <main id="telegramView" data-view-panel="telegram" hidden>
-        <section class="hero-card telegram-hero" aria-label="Состояние Telegram"><div><div class="hero-kicker"><span class="section-tag">УВЕДОМЛЕНИЯ И КОМАНДЫ</span><span id="telegramBadge" class="status-badge waiting" role="status">Проверяем</span></div><h2>Telegram-бот</h2><p id="telegramStatusText">Загружаем состояние бота.</p></div><div class="hero-symbol" aria-hidden="true">✈</div></section>
+        <section class="hero-card telegram-hero" aria-label="Состояние Telegram"><div><div class="hero-kicker"><span class="section-tag">Уведомления и команды</span><span id="telegramBadge" class="status-badge waiting" role="status">Проверяем</span></div><h2>Telegram-бот</h2><p id="telegramStatusText">Загружаем состояние бота.</p></div></section>
         <p id="telegramError" class="form-error" role="alert" hidden></p>
         <section class="panel telegram-panel" aria-labelledby="telegramTokenHeading">
           <div class="panel-heading"><div><p class="eyebrow">BOTFATHER</p><h2 id="telegramTokenHeading">Токен бота</h2></div><span id="telegramTokenState" class="status-badge waiting" role="status">Не настроен</span></div>
@@ -896,7 +914,7 @@
           <p id="telegramLastSuccess" class="field-help"></p>
         </section>
         <section class="panel telegram-panel" aria-labelledby="telegramRequestsHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ПОДКЛЮЧЕНИЕ</p><h2 id="telegramRequestsHeading">Запросы доступа</h2></div><span id="telegramRequestCount" class="count-pill">0</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Подключение</p><h2 id="telegramRequestsHeading">Запросы доступа</h2></div><span id="telegramRequestCount" class="count-pill">0</span></div>
           <p class="panel-intro">Попросите человека открыть вашего бота в Telegram и нажать «Начать» или отправить <code>/connect</code>. Его запрос появится здесь; выберите роль и подтвердите доступ.</p>
           <p class="field-help">Наблюдатель видит состояние и тревоги. Оператор также подтверждает тревоги. Администратор может запускать команды после подтверждения в боте.</p>
           <p id="telegramRequestHint" class="field-help"></p>
@@ -905,7 +923,7 @@
           <div id="telegramRequests" class="telegram-bindings" aria-live="polite"></div>
         </section>
         <section class="panel telegram-panel" aria-labelledby="telegramBindingsHeading">
-          <div class="panel-heading"><div><p class="eyebrow">ДОСТУП</p><h2 id="telegramBindingsHeading">Роли пользователей</h2></div><span id="telegramBindingCount" class="count-pill">0</span></div>
+          <div class="panel-heading"><div><p class="eyebrow">Доступ</p><h2 id="telegramBindingsHeading">Роли пользователей</h2></div><span id="telegramBindingCount" class="count-pill">0</span></div>
           <div id="telegramBindings" class="telegram-bindings" aria-live="polite"></div>
           <details class="telegram-manual"><summary>Добавить вручную по ID</summary><p class="field-help">Если пользователь не может отправить запрос, попросите его написать боту <code>/whoami</code> и сообщить вам ID из ответа. Работают только личные чаты.</p>
             <form id="telegramBindingForm" class="telegram-binding-form"><div class="telegram-form-field"><label for="telegramUserId">User ID личного чата</label><input id="telegramUserId" type="text" inputmode="numeric" pattern="[0-9]+" autocomplete="off" aria-describedby="telegramBindingHint telegramBindingError" placeholder="123456789" required></div><div class="telegram-form-field"><label for="telegramRole">Роль</label><select id="telegramRole"><option value="viewer">Наблюдатель — статус и тревоги</option><option value="operator">Оператор — плюс подтверждение тревог</option><option value="admin">Администратор — плюс команды с подтверждением</option></select></div><p id="telegramBindingHint" class="field-help">В личном чате ID пользователя совпадает с ID чата.</p><p id="telegramBindingError" class="form-error" role="alert" hidden></p><button id="telegramSaveBinding" class="primary-button" type="submit">Добавить или изменить роль</button></form>
@@ -1054,9 +1072,9 @@
   <dialog id="backupsRestoreDialog" class="modal" aria-labelledby="backupsRestoreHeading"><div class="modal-heading"><p class="eyebrow">Восстановление Hub</p><h2 id="backupsRestoreHeading">Восстановить выбранную копию?</h2></div><p id="backupsRestoreSummary"></p><p class="command-warning">Hub временно остановится. Перед заменой данных будет сделана страховочная копия. После запуска потребуется войти в панель заново. Если Hub не запустится, исправление доступно через SovaGrid Connect по SSH.</p><p id="backupsRestoreDialogError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="backupsRestoreCancel" class="secondary-button" type="button">Отмена</button><button id="backupsRestoreConfirm" class="primary-button" type="button">Остановить Hub и восстановить</button></div></dialog>
   <dialog id="backupsRecoverDialog" class="modal" aria-labelledby="backupsRecoverHeading"><div class="modal-heading"><p class="eyebrow">Исправление</p><h2 id="backupsRecoverHeading">Проверить прерванное восстановление?</h2></div><p id="backupsRecoverSummary"></p><p class="command-warning">Сервер сверит сохранённый план и данные. Если безопасно, он вернёт прежнюю базу или завершит восстановление. При неясном состоянии Hub останется остановлен; потребуется SovaGrid Connect по SSH.</p><p id="backupsRecoverDialogError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="backupsRecoverCancel" class="secondary-button" type="button">Отмена</button><button id="backupsRecoverConfirm" class="primary-button" type="button">Проверить и исправить</button></div></dialog>
   <dialog id="backupsForgetDialog" class="modal" aria-labelledby="backupsForgetHeading"><div class="modal-heading"><p class="eyebrow">Локальный запрос</p><h2 id="backupsForgetHeading">Убрать запись с этого устройства?</h2></div><p id="backupsForgetSummary"></p><p class="command-warning">Это удалит только сохранённый в браузере UUID. Снимки и журнал на сервере не изменятся. Перед новым восстановлением убедитесь, что прежнее не идёт; сервер отклонит параллельную операцию.</p><div class="modal-actions"><button id="backupsForgetCancel" class="secondary-button" type="button">Оставить запрос</button><button id="backupsForgetConfirm" class="primary-button" type="button">Убрать локальную запись</button></div></dialog>
-  <dialog id="hostBackupCreateDialog" class="modal" aria-labelledby="hostBackupCreateHeading"><div class="modal-heading"><p class="eyebrow">КОПИЯ ХОСТА</p><h2 id="hostBackupCreateHeading">Временно остановить службы?</h2></div><p id="hostBackupCreateSummary"></p><p class="command-warning">Hub и Web могут не отвечать несколько минут; текущий сеанс может завершиться. Запрос продолжится на сервере. Если панель не вернётся, проверьте этот же ID через SovaGrid Connect по SSH.</p><p id="hostBackupCreateError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="hostBackupCreateCancel" class="secondary-button" type="button">Отмена</button><button id="hostBackupCreateConfirm" class="primary-button" type="button">Остановить и создать копию</button></div></dialog>
-  <dialog id="hostBackupRecoverDialog" class="modal" aria-labelledby="hostBackupRecoverHeading"><div class="modal-heading"><p class="eyebrow">КОПИЯ ХОСТА</p><h2 id="hostBackupRecoverHeading">Восстановить службы?</h2></div><p id="hostBackupRecoverSummary"></p><p class="command-warning">Пока предыдущий worker работает, сервер отклонит запрос. Повторное создание архива не выполняется. Если Hub остановлен, исправление возможно через Connect по SSH.</p><p id="hostBackupRecoverError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="hostBackupRecoverCancel" class="secondary-button" type="button">Отмена</button><button id="hostBackupRecoverConfirm" class="primary-button" type="button">Восстановить службы</button></div></dialog>
-  <dialog id="hostBackupDownloadRetryDialog" class="modal" aria-labelledby="hostBackupDownloadRetryHeading"><div class="modal-heading"><p class="eyebrow">СКАЧИВАНИЕ КОПИИ</p><h2 id="hostBackupDownloadRetryHeading">Повторить попытку?</h2></div><p id="hostBackupDownloadRetrySummary"></p><div class="modal-actions"><button id="hostBackupDownloadRetryCancel" class="secondary-button" type="button">Продолжить ожидание</button><button id="hostBackupDownloadRetryConfirm" class="primary-button" type="button">Прежняя загрузка остановлена</button></div></dialog>
+  <dialog id="hostBackupCreateDialog" class="modal" aria-labelledby="hostBackupCreateHeading"><div class="modal-heading"><p class="eyebrow">Копия хоста</p><h2 id="hostBackupCreateHeading">Временно остановить службы?</h2></div><p id="hostBackupCreateSummary"></p><p class="command-warning">Hub и Web могут не отвечать несколько минут; текущий сеанс может завершиться. Запрос продолжится на сервере. Если панель не вернётся, проверьте этот же ID через SovaGrid Connect по SSH.</p><p id="hostBackupCreateError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="hostBackupCreateCancel" class="secondary-button" type="button">Отмена</button><button id="hostBackupCreateConfirm" class="primary-button" type="button">Остановить и создать копию</button></div></dialog>
+  <dialog id="hostBackupRecoverDialog" class="modal" aria-labelledby="hostBackupRecoverHeading"><div class="modal-heading"><p class="eyebrow">Копия хоста</p><h2 id="hostBackupRecoverHeading">Восстановить службы?</h2></div><p id="hostBackupRecoverSummary"></p><p class="command-warning">Пока предыдущий worker работает, сервер отклонит запрос. Повторное создание архива не выполняется. Если Hub остановлен, исправление возможно через Connect по SSH.</p><p id="hostBackupRecoverError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="hostBackupRecoverCancel" class="secondary-button" type="button">Отмена</button><button id="hostBackupRecoverConfirm" class="primary-button" type="button">Восстановить службы</button></div></dialog>
+  <dialog id="hostBackupDownloadRetryDialog" class="modal" aria-labelledby="hostBackupDownloadRetryHeading"><div class="modal-heading"><p class="eyebrow">Скачивание копии</p><h2 id="hostBackupDownloadRetryHeading">Повторить попытку?</h2></div><p id="hostBackupDownloadRetrySummary"></p><div class="modal-actions"><button id="hostBackupDownloadRetryCancel" class="secondary-button" type="button">Продолжить ожидание</button><button id="hostBackupDownloadRetryConfirm" class="primary-button" type="button">Прежняя загрузка остановлена</button></div></dialog>
   <dialog id="amneziaDialog" class="modal vpn-action-confirm"><div class="modal-heading"><p class="eyebrow">Подтверждение VPN</p><h2 id="amneziaDialogTitle">Операция с профилем</h2></div><p id="amneziaDialogSummary"></p><p id="amneziaDialogServer"></p><div id="amneziaRevokeConfirmation" hidden><label for="amneziaRevokeName">Введите имя клиента для отзыва</label><input id="amneziaRevokeName" autocomplete="off" spellcheck="false"></div><p id="amneziaDialogError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="amneziaDialogCancel" class="secondary-button" type="button">Отмена</button><button id="amneziaDialogConfirm" class="primary-button" type="button">Выполнить</button></div></dialog>
   <dialog id="amneziaSetupDialog" class="modal vpn-action-confirm"><div class="modal-heading"><p class="eyebrow">Подтверждение настройки</p><h2 id="amneziaSetupDialogTitle">Настроить VPN</h2></div><p id="amneziaSetupDialogSummary"></p><label id="amneziaSetupMaintenanceLabel" hidden><input id="amneziaSetupMaintenance" type="checkbox"> У меня есть окно обслуживания: подключение клиентов может прерваться</label><p class="field-help">SovaGrid повторно сверит состояние перед действием. Если оно изменилось, действие будет остановлено.</p><div class="modal-actions"><button id="amneziaSetupDialogCancel" class="secondary-button" type="button">Отмена</button><button id="amneziaSetupDialogConfirm" class="primary-button" type="button">Подтвердить</button></div></dialog>
   <dialog id="wgControlDialog" class="modal vpn-action-confirm" aria-labelledby="wgControlDialogTitle"><div class="modal-heading"><p class="eyebrow">Подтверждение WireGuard</p><h2 id="wgControlDialogTitle">Установить брокер?</h2></div><p id="wgControlDialogSummary"></p><p class="field-help">Сервер повторно проверит SSH-ключ и состояние. Если ответ потеряется, сначала откройте новый предпросмотр.</p><div class="modal-actions"><button id="wgControlDialogCancel" class="secondary-button" type="button">Отмена</button><button id="wgControlDialogConfirm" class="primary-button" type="button">Подтвердить</button></div></dialog>
@@ -1069,7 +1087,7 @@
   <dialog id="journalConfirmDialog" class="modal"><div class="modal-heading"><p class="eyebrow">Подтверждение</p><h2>Прочитать журнал службы?</h2></div><p id="journalConfirmSummary"></p><p class="command-warning">Для кнопки «Логи» текст доступен только этому сеансу до пяти минут и не записывается в базу Hub. Произвольные команды сохраняют свой вывод в истории заданий.</p><p id="journalConfirmError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="journalCancel" class="secondary-button" type="button">Отмена</button><button id="journalConfirm" class="primary-button" type="button">Прочитать</button></div></dialog>
   <dialog id="maintenanceConfirmDialog" class="modal" aria-labelledby="maintenanceConfirmHeading"><div class="modal-heading"><p class="eyebrow">Окно обслуживания</p><h2 id="maintenanceConfirmHeading">Подтвердите действие</h2></div><p id="maintenanceConfirmServer"></p><p id="maintenanceConfirmSummary"></p><p id="maintenanceConfirmWindow" class="maintenance-id"></p><p class="command-warning">Инциденты и метрики остаются в панели. После завершения окна действующие инциденты могут вызвать Telegram-уведомление.</p><p id="maintenanceConfirmError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="maintenanceCancel" class="secondary-button" type="button">Отмена</button><button id="maintenanceConfirm" class="primary-button" type="button">Подтвердить</button></div></dialog>
   <dialog id="checkDialog" class="modal check-dialog" aria-labelledby="checkDialogHeading">
-    <form id="checkForm"><div class="modal-heading"><p class="eyebrow">ПРОВЕРКА С ВЫБРАННОГО СЕРВЕРА</p><h2 id="checkDialogHeading">Новая проверка</h2></div>
+    <form id="checkForm"><div class="modal-heading"><p class="eyebrow">Проверка с выбранного сервера</p><h2 id="checkDialogHeading">Новая проверка</h2></div>
       <p id="checkDialogTarget" class="field-help"></p>
       <div id="checkFields">
         <label for="checkName">Название</label><input id="checkName" type="text" maxlength="80" required autocomplete="off" placeholder="Например, основной сайт">
@@ -1089,7 +1107,7 @@
   <dialog id="filesSaveDialog" class="modal"><div class="modal-heading"><p class="eyebrow">Подтверждение записи</p><h2>Сохранить файл?</h2></div><p id="filesSaveTarget"></p><p id="filesSaveSize"></p><p id="filesSaveError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="filesSaveCancel" class="secondary-button" type="button">Отмена</button><button id="filesSaveConfirm" class="primary-button" type="button">Сохранить</button></div></dialog>
   <dialog id="accessDialog" class="modal access-dialog" aria-labelledby="accessDialogHeading">
     <form id="accessDialogForm" autocomplete="off">
-      <div class="modal-heading"><p class="eyebrow">ДОСТУП К СЕРВЕРАМ</p><h2 id="accessDialogHeading">Серверы пользователя</h2></div>
+      <div class="modal-heading"><p class="eyebrow">Доступ к серверам</p><h2 id="accessDialogHeading">Серверы пользователя</h2></div>
       <p id="accessDialogTarget" class="user-dialog-target"></p>
       <p id="accessDialogHelp" class="field-help">Общая роль пользователя ограничивает права на каждом сервере. Изменение доступа отменит ожидающие команды и закроет открытые соединения этого пользователя.</p>
       <label for="accessMode">Какие серверы доступны</label>
@@ -1102,7 +1120,7 @@
   </dialog>
   <dialog id="userDialog" class="modal user-dialog" aria-labelledby="userDialogHeading">
     <form id="userDialogForm" autocomplete="off">
-      <div class="modal-heading"><p class="eyebrow">ДОСТУП К ПАНЕЛИ</p><h2 id="userDialogHeading">Новый пользователь</h2></div>
+      <div class="modal-heading"><p class="eyebrow">Доступ к панели</p><h2 id="userDialogHeading">Новый пользователь</h2></div>
       <p id="userDialogTarget" class="user-dialog-target"></p>
       <div id="userUsernameField"><label for="userUsername">Логин</label><input id="userUsername" name="new-sovagrid-username" autocomplete="off" maxlength="80" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div id="userRoleField"><label for="userRole">Роль</label><select id="userRole"><option value="viewer">Наблюдатель — просмотр</option><option value="operator">Оператор — просмотр и подтверждение событий</option><option value="admin">Администратор — полное управление</option></select></div>
@@ -1114,9 +1132,9 @@
     </form>
   </dialog>
   <dialog id="filesTransferDialog" class="modal"><div class="modal-heading"><p class="eyebrow">Передача файла</p><h2 id="filesTransferHeading">Подтвердите передачу</h2></div><p id="filesTransferTarget"></p><p id="filesTransferDescription"></p><p class="command-warning">Файл проходит только через память Hub и Agent. Доступ ограничен разрешённым каталогом и вашим сеансом.</p><p id="filesTransferError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="filesTransferBack" class="secondary-button" type="button">Отмена</button><button id="filesTransferConfirm" class="primary-button" type="button">Продолжить</button></div></dialog>
-  <dialog id="localWebApplyDialog" class="modal" aria-labelledby="localWebApplyHeading"><div class="modal-heading"><p class="eyebrow">ЛОКАЛЬНЫЙ ПУТЬ</p><h2 id="localWebApplyHeading">Применить путь панели?</h2></div><p id="localWebApplySummary"></p><p class="command-warning">Локальный Web может перезапуститься. Туннель SSH сохранится; после перехода на новый путь потребуется снова войти. Ответ может пропасть, поэтому панель сохранит ID запроса для проверки.</p><p id="localWebApplyError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="localWebApplyCancel" class="secondary-button" type="button">Отмена</button><button id="localWebApplyConfirm" class="primary-button" type="button">Применить путь</button></div></dialog>
-  <dialog id="localWebDisableDialog" class="modal" aria-labelledby="localWebDisableHeading"><div class="modal-heading"><p class="eyebrow">ПЕРЕХОД К HTTPS</p><h2 id="localWebDisableHeading">Отключить локальную настройку?</h2></div><p id="localWebDisableSummary"></p><p class="command-warning">Специальный локальный путь будет снят; останется адрес <code>/sovagrid/monitoring/</code> через тот же SSH-туннель. Путь и правило для / сохранятся на этом устройстве как черновик для публичного HTTPS. Для публичного сайта значение «Не занимать /» обычно даёт 404 на корне, даже если локальный корень раньше открывал панель. Затем можно настроить IP или домен в соседнем разделе.</p><p id="localWebDisableError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="localWebDisableCancel" class="secondary-button" type="button">Оставить локальную настройку</button><button id="localWebDisableConfirm" class="primary-button" type="button">Отключить и перейти</button></div></dialog>
-  <dialog id="publicWebApplyDialog" class="modal" aria-labelledby="publicWebApplyHeading"><div class="modal-heading"><p class="eyebrow">ПУБЛИЧНЫЙ АДРЕС</p><h2 id="publicWebApplyHeading">Применить новый адрес?</h2></div><p id="publicWebApplySummary"></p><p class="command-warning">Web может перезапуститься на несколько минут. После перехода на новый адрес понадобится снова войти; данные входа не передаются через ссылку. При потере ответа панель проверит состояние запроса.</p><p id="publicWebApplyError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="publicWebApplyCancel" class="secondary-button" type="button">Отмена</button><button id="publicWebApplyConfirm" class="primary-button" type="button">Применить адрес</button></div></dialog>
+  <dialog id="localWebApplyDialog" class="modal" aria-labelledby="localWebApplyHeading"><div class="modal-heading"><p class="eyebrow">Локальный путь</p><h2 id="localWebApplyHeading">Применить путь панели?</h2></div><p id="localWebApplySummary"></p><p class="command-warning">Локальный Web может перезапуститься. Туннель SSH сохранится; после перехода на новый путь потребуется снова войти. Ответ может пропасть, поэтому панель сохранит ID запроса для проверки.</p><p id="localWebApplyError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="localWebApplyCancel" class="secondary-button" type="button">Отмена</button><button id="localWebApplyConfirm" class="primary-button" type="button">Применить путь</button></div></dialog>
+  <dialog id="localWebDisableDialog" class="modal" aria-labelledby="localWebDisableHeading"><div class="modal-heading"><p class="eyebrow">Переход к https</p><h2 id="localWebDisableHeading">Отключить локальную настройку?</h2></div><p id="localWebDisableSummary"></p><p class="command-warning">Специальный локальный путь будет снят; останется адрес <code>/sovagrid/monitoring/</code> через тот же SSH-туннель. Путь и правило для / сохранятся на этом устройстве как черновик для публичного HTTPS. Для публичного сайта значение «Не занимать /» обычно даёт 404 на корне, даже если локальный корень раньше открывал панель. Затем можно настроить IP или домен в соседнем разделе.</p><p id="localWebDisableError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="localWebDisableCancel" class="secondary-button" type="button">Оставить локальную настройку</button><button id="localWebDisableConfirm" class="primary-button" type="button">Отключить и перейти</button></div></dialog>
+  <dialog id="publicWebApplyDialog" class="modal" aria-labelledby="publicWebApplyHeading"><div class="modal-heading"><p class="eyebrow">Публичный адрес</p><h2 id="publicWebApplyHeading">Применить новый адрес?</h2></div><p id="publicWebApplySummary"></p><p class="command-warning">Web может перезапуститься на несколько минут. После перехода на новый адрес понадобится снова войти; данные входа не передаются через ссылку. При потере ответа панель проверит состояние запроса.</p><p id="publicWebApplyError" class="form-error" role="alert" hidden></p><div class="modal-actions"><button id="publicWebApplyCancel" class="secondary-button" type="button">Отмена</button><button id="publicWebApplyConfirm" class="primary-button" type="button">Применить адрес</button></div></dialog>
   <dialog id="installDialog" class="install-dialog" aria-labelledby="installTitle" aria-describedby="installDescription">
     <div class="install-dialog-header"><img src="icons/icon-192.png" width="52" height="52" alt=""><div><h2 id="installTitle">SovaGrid — как приложение</h2><p id="installDescription">Та же панель, отдельная иконка. Установку подтверждаете вы в браузере или меню устройства.</p></div><button id="installClose" class="install-close" type="button" aria-label="Закрыть установку">×</button></div>
     <p>Приложение будет открывать этот адрес:</p>
@@ -1131,7 +1149,7 @@
     <div class="install-actions"><button id="installDone" class="secondary-button" type="button">Понятно</button><button id="installConfirm" class="primary-button" type="button" hidden>Установить</button></div>
   </dialog>
   <dialog id="hostRestoreDialog" class="modal host-restore-modal" aria-labelledby="hostRestoreHeading">
-    <div class="modal-heading"><p class="eyebrow">ПЕРЕНОС НА ЧИСТЫЙ UBUNTU</p><h2 id="hostRestoreHeading">Восстановить сервер</h2></div>
+    <div class="modal-heading"><p class="eyebrow">Перенос на чистый ubuntu</p><h2 id="hostRestoreHeading">Восстановить сервер</h2></div>
     <p id="hostRestoreSource" class="field-help"></p>
     <label for="hostRestoreHistory">Сохранённая операция</label><select id="hostRestoreHistory"><option value="">Новая операция</option></select>
     <div class="host-restore-import"><label for="hostRestoreOperationId">Или ID более ранней операции</label><input id="hostRestoreOperationId" type="text" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="hostRestoreOpenOperation" type="button" class="secondary-button">Открыть по ID</button></div>

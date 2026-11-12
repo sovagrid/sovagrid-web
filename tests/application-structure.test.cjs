@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,7 +13,7 @@ test('HTML loads each extracted application part once and in its declared order'
   const worker = readWebSource('sw.js', 'utf8');
   const shell = new Set(JSON.parse(worker.match(/const SHELL = (\[[^;]+?\])\.map\(/s)[1]));
   const scripts = [...html.matchAll(/<script src="([^"]+)"([^>]*)>/g)]
-    .map((match) => ({ file: match[1].split('?')[0], attributes: match[2] }));
+    .map((match) => ({ file: match[1].split('?')[0], url: match[1], attributes: match[2] }));
   for (const name of ['app.js', 'amnezia.js']) {
     let previous = -1;
     for (const file of entrypoints[name]) {
@@ -22,13 +22,32 @@ test('HTML loads each extracted application part once and in its declared order'
       const index = scripts.findIndex((script) => script.file === file);
       assert.ok(index > previous, `${file} must preserve execution order`);
       assert.match(matches[0].attributes, /\bdefer\b/);
-      assert.ok(shell.has('/' + file + '?v=1'), `${file} must be present offline`);
+      assert.ok(shell.has('/' + matches[0].url), `${file} must be present offline`);
       previous = index;
     }
     assert.equal(fs.existsSync(path.join(ROOT, name)), false, 'no duplicate monolithic runtime source');
   }
   assert.equal(scripts[0].file, entrypoints.assets['theme.js']);
   assert.doesNotMatch(scripts[0].attributes, /\bdefer\b/, 'device theme resolves before first paint');
+});
+
+test('stylesheet parts preserve their cascade order and ship in the offline shell', () => {
+  const html = readWebSource('index.html', 'utf8');
+  const worker = readWebSource('sw.js', 'utf8');
+  const shell = new Set(JSON.parse(worker.match(/const SHELL = (\[[^;]+?\])\.map\(/s)[1]));
+  const styles = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]);
+  let previous = -1;
+  for (const file of entrypoints['styles.css']) {
+    const matches = styles.filter((url) => url.split('?')[0] === file);
+    assert.equal(matches.length, 1, `${file} must load exactly once`);
+    const index = styles.indexOf(matches[0]);
+    assert.ok(index > previous, `${file} must preserve the stylesheet cascade`);
+    previous = index;
+  }
+  for (const url of styles) {
+    assert.ok(shell.has('/' + url), `${url} must be available offline`);
+    assert.ok(fs.statSync(path.join(ROOT, url.split('?')[0])).isFile(), `${url} must exist`);
+  }
 });
 
 test('separate classic scripts initialize the same shared application context', () => {

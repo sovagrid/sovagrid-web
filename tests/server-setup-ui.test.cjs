@@ -95,8 +95,8 @@ test('add-server dialog has guided SSH path and separate manual Agent registrati
   assert.match(html, /Проверить состояние без изменений/);
   assert.match(html, /id="serverSetupInstallPanel"/);
   assert.match(html, /id="serverSetupRecovery"/);
-  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
-  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
+  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=2/);
+  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=2/);
   assertHTMLShellAsset('styles.css');
 
 });

@@ -66,13 +66,13 @@ test('process table and new asset versions are included in the offline shell', (
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="topProcessesTable"[^>]*hidden/);
   assertHTMLShellAsset('styles.css');
-  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
+  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=2/);
   assert.match(shell, /sovagrid-shell:\$\{encodeURIComponent\(BASE\)\}:/);
-  assert.match(shell, /\$\{CACHE_PREFIX\}v95/);
+  assert.match(shell, /\$\{CACHE_PREFIX\}v96/);
   assert.match(html, /checks\.js\?v=5/);
   assert.match(shell, /checks\.js\?v=5/);
 
-  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
+  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=2/);
   assert.match(shell, /container-alerts\.js\?v=1/);
   assert.match(shell, /journal\.js\?v=2/);
 });

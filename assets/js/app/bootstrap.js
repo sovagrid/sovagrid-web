@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 "use strict";
 
 $("logoutButton").addEventListener("click", () => {
@@ -10,6 +10,14 @@ $("logoutButton").addEventListener("click", () => {
     return;
   }
   logout();
+});
+$("navToggle")?.addEventListener("click", () => {
+  setNavigationExpanded($("navToggle").getAttribute("aria-expanded") !== "true");
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || $("navToggle")?.getAttribute?.("aria-expanded") !== "true") return;
+  setNavigationExpanded(false);
+  $("navToggle")?.focus?.();
 });
 $("refreshButton").addEventListener("click", refresh);
 $("addServerButton").addEventListener("click", openAddServer);
@@ -52,7 +60,7 @@ $("serverSetupApplyButton").addEventListener("click", () => { void serverSetupAp
 $("serverSetupCleanupButton").addEventListener("click", () => { void serverSetupCleanup(); });
 $("serverSetupInterruptButton").addEventListener("click", () => { void serverSetupInterrupt(); });
 $("addServerForm").addEventListener("submit", addServer);
-document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => setView(button.dataset.view)));
+document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => { setNavigationExpanded(false); setView(button.dataset.view); }));
 document.querySelectorAll("[data-command]").forEach((button) => button.addEventListener("click", () => { setView("commands"); $("commandInput").value = button.dataset.command; $("commandInput").focus(); }));
 $("commandPermissionButton").addEventListener("click", toggleCommands);
 $("commandForm").addEventListener("submit", prepareCommand);

@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 "use strict";
 
 function percent(value) { const n = number(value); return n === null ? "—" : `${Math.round(clamp(n))}%`; }
@@ -32,6 +32,18 @@ function setMeter(name, value) {
   $(`${name}Value`).textContent = percent(value);
 }
 
+function renderServerSummary(server) {
+  const latest = server.latest || {};
+  const summary = $("heroTelemetry");
+  if (!summary) return;
+  summary.setAttribute("data-freshness", server.online ? "live" : server.last_seen ? "stale" : "waiting");
+  $("heroTelemetryNote").textContent = server.online ? "Последний отчёт Agent"
+    : server.last_seen ? "По последнему отчёту · нет связи" : "Ожидание первого отчёта";
+  setMeter("cpu", latest.cpu_percent);
+  setMeter("memory", latest.memory_percent);
+  setMeter("disk", number(latest.disk_total_bytes) === 0 ? null : latest.disk_percent);
+}
+
 function renderServer(server) {
   if (!server) return;
   $("serverName").textContent = String(server.name || `Сервер ${server.id}`);
@@ -41,11 +53,8 @@ function renderServer(server) {
   $("lastSeen").textContent = server.last_seen ? `Последний сигнал: ${timestamp(server.last_seen)}` : "Агент ещё не прислал данные";
   $("serverIdDetail").textContent = String(server.id ?? "—");
   const latest = server.latest || {};
-  setMeter("cpu", latest.cpu_percent);
-  setMeter("memory", latest.memory_percent);
-  setMeter("disk", number(latest.disk_total_bytes) === 0 ? null : latest.disk_percent);
+  renderServerSummary(server);
   $("uptimeValue").textContent = duration(latest.uptime_seconds);
-  $("uptimeBar").style.width = latest.uptime_seconds ? "100%" : "0%";
   $("memoryDetail").textContent = latest.memory_total_bytes ? `Всего ${bytes(latest.memory_total_bytes)}` : "Использование RAM";
   $("diskDetail").textContent = number(latest.disk_total_bytes) === 0 ? "Метрика корневого раздела недоступна" : latest.disk_total_bytes ? `Всего ${bytes(latest.disk_total_bytes)}` : "Заполненность корневого раздела";
   $("loadValue").textContent = number(latest.load1) === null ? "—" : Number(latest.load1).toFixed(2);

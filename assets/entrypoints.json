@@ -62,7 +62,6 @@
     "users.js": "assets/js/features/access/users.js",
     "vpn-jump.js": "assets/js/features/vpn/vpn-jump.js",
     "theme.css": "assets/css/core/theme.css",
-    "styles.css": "assets/css/core/styles.css",
     "filesystem-alerts.css": "assets/css/features/filesystem-alerts.css",
     "host-backups.css": "assets/css/features/host-backups.css",
     "vpn-jump.css": "assets/css/features/vpn-jump.css",
@@ -77,5 +76,14 @@
     "users.css": "assets/css/features/users.css",
     "checks.css": "assets/css/features/checks.css",
     "host-restore.css": "assets/css/features/host-restore.css"
-  }
+  },
+  "styles.css": [
+    "assets/css/core/styles.css",
+    "assets/css/features/workspace.css",
+    "assets/css/features/vpn.css",
+    "assets/css/features/settings.css",
+    "assets/css/features/terminal.css",
+    "assets/css/features/telemetry.css",
+    "assets/css/features/provisioning.css"
+  ]
 }

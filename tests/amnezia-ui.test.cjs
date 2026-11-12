@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
@@ -691,8 +691,8 @@ test('Amnezia profile selects a free IPv4 automatically unless manual mode is ch
 test('container image includes Amnezia script and service worker caches its version', () => {
   assertPackagedAsset('app.js');
   assertPackagedAsset('amnezia.js');
-  assert.match(readWebSource('index.html', 'utf8'), /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
-  assert.match(readWebSource('sw.js', 'utf8'), /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
+  assert.match(readWebSource('index.html', 'utf8'), /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=2/);
+  assert.match(readWebSource('sw.js', 'utf8'), /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=2/);
 });
 
 test('WireGuard container selection binds status, action, and profile AAD to target', async () => {

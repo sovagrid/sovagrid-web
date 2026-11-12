@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 "use strict";
 
 async function refresh() {
@@ -208,7 +208,7 @@ function renderSidebar() {
 
 const viewLabels = {
   start: ["Настройка системы", "Начало работы"],
-  overview: ["Обзор инфраструктуры", "Панель управления"],
+  overview: ["Выбранный сервер", "Обзор"],
   commands: ["Операции с сервером", "Команды"],
   journal: ["Диагностика служб", "Журналы systemd"],
   files: ["Файлы сервера", "Файлы"],
@@ -218,6 +218,11 @@ const viewLabels = {
   telegram: ["Уведомления и роли", "Telegram-бот"],
   settings: ["Учётная запись", "Настройки"],
 };
+
+function setNavigationExpanded(expanded) {
+  $("navToggle")?.setAttribute?.("aria-expanded", String(Boolean(expanded)));
+  $("appSidebar")?.setAttribute?.("data-nav-open", String(Boolean(expanded)));
+}
 
 function renderWorkspace() {
   applyHubPermissions();
