@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const { webcrypto } = require('node:crypto');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -32,7 +32,7 @@ function harness({ secure = true, crypto = webcrypto } = {}) {
     setTimeout() {}, confirm: () => true,
     addEventListener(kind, listener) { pageEvents.set(kind, listener); },
   });
-  vm.runInContext(fs.readFileSync('ssh-keygen.js', 'utf8'), context);
+  vm.runInContext(readWebSource('ssh-keygen.js', 'utf8'), context);
   const click = async (id) => {
     const handler = element(id).listeners.get('click');
     assert.ok(handler, `${id} has a click handler`);

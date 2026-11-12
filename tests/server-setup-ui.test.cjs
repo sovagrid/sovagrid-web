@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -74,7 +74,7 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
         json: async () => reply, text: async () => JSON.stringify(reply) };
     },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = base; state.token = TOKEN;
   state.user = { username: 'admin', role, enabled: true };
@@ -86,8 +86,8 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
 }
 
 test('add-server dialog has guided SSH path and separate manual Agent registration', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="serverSetupSshTab"/);
   assert.match(html, /id="serverSetupAgentTab"/);
   assert.match(html, /id="serverSetupTrust"/);
@@ -95,8 +95,8 @@ test('add-server dialog has guided SSH path and separate manual Agent registrati
   assert.match(html, /Проверить состояние без изменений/);
   assert.match(html, /id="serverSetupInstallPanel"/);
   assert.match(html, /id="serverSetupRecovery"/);
-  assert.match(html, /app\.js\?v=57/);
-  assert.match(shell, /app\.js\?v=57/);
+  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
+  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(html, /styles\.css\?v=46/);
   assert.match(shell, /styles\.css\?v=46/);
 });

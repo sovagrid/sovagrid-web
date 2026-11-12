@@ -1,17 +1,18 @@
+const { readWebSource } = require('./helpers/web-source.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 function imageSources() {
-  const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
+  const dockerfile = readWebSource('Dockerfile', 'utf8');
   return new Set(dockerfile.split('\n').filter((line) => line.startsWith('COPY '))
     .flatMap((line) => line.slice(5).trim().split(/\s+/).slice(0, -1)));
 }
 
 function shellAssets() {
-  const html = fs.readFileSync('index.html', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
   const references = [...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
-  const worker = fs.readFileSync('sw.js', 'utf8');
+  const worker = readWebSource('sw.js', 'utf8');
   const shell = worker.match(/const SHELL = (\[[^;]+?\])\.map\(/s);
   assert.ok(shell, 'service worker must declare its shell assets');
   return [...references, ...JSON.parse(shell[1])]

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -23,7 +23,7 @@ test('VPN view labels stale data and clears old services when the source fails',
     document: { getElementById: get, createElement: element, querySelectorAll: () => [], addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { protocol: 'file:' },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   context.renderVpn({ source_status: 'stale', collected_at: 1790000000, services: [{
     name: 'amnezia-awg', service: 'AmneziaWG', state: 'running', health: 'healthy',
     published_ports: [{ port: 51820, protocol: 'udp' }],
@@ -56,7 +56,7 @@ test('managed WireGuard and Amnezia status render independently', () => {
     document: { getElementById: get, createElement: element, querySelectorAll: () => [], addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { protocol: 'file:' },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const instance = { name: 'phone-vpn', interface: 'sg12345678901', port: 51821,
     subnet: '10.49.0.0/24', client_count: 2, state: 'active' };
   context.renderVpn({ source_status: 'error', services: [],
@@ -93,7 +93,7 @@ test('Amnezia protocol details expose interface failure and aggregate traffic on
     document: { getElementById: get, createElement: element, querySelectorAll: () => [], addEventListener() {} },
     localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { protocol: 'file:' },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   context.renderVpn({ source_status: 'ok', services: [], amnezia_details: {
     source_status: 'ok', services: [
       { name: 'amnezia-awg2', status: 'ready', configured_clients: 2, runtime_clients: 2,

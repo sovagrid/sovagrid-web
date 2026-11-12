@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -54,14 +54,14 @@ function harness({ page = 'https://hub.example/sovagrid/monitoring/', role = 'ad
       return { ok: true, status: 200, json: async () => reply(body.features, path.endsWith('/apply') ? 'applied' : 'preview') };
     },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = new URL(page).origin; state.token = 't'.repeat(43);
   state.user = { username: 'owner', role, enabled: true };
   state.access = { mode: 'all', unrestricted_admin: unrestricted, revision: 1 };
   state.servers = [{ id: SERVER, name: 'Agent A', online: true, remote_commands_enabled: false }]; state.selectedId = SERVER;
   context.refresh = async () => {};
-  vm.runInContext(fs.readFileSync('agent-features.js', 'utf8'), context);
+  vm.runInContext(readWebSource('agent-features.js', 'utf8'), context);
   const trusted = async () => {
     await context.agentFeaturesOpen(SERVER);
     element('serverSetupHost').value = 'agent.example'; element('serverSetupPort').value = '22';

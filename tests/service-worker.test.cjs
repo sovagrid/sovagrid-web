@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
@@ -21,7 +22,7 @@ function worker(base = '/sovagrid/monitoring/', oldKeys = [
       addEventListener(type, callback) { events[type] = callback; } },
     caches: { open: async () => cache, keys: async () => oldKeys,
       delete: async (key) => removed.push(key) } });
-  vm.runInContext(fs.readFileSync('sw.js', 'utf8'), context);
+  vm.runInContext(readWebSource('sw.js', 'utf8'), context);
   async function event(type, request) {
     let response; const pending = [];
     events[type]({ request, respondWith(value) { response = value; }, waitUntil(value) { pending.push(value); } });
@@ -41,11 +42,11 @@ test('service worker precaches only scoped public assets and preserves other pat
     const path = url.pathname.slice('/sovagrid/monitoring/'.length);
     assert.ok(fs.statSync(path || 'index.html').isFile());
   }
-  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/install.js?v=3')));
-  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/host-backups.js?v=4')));
-  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/host-restore.js?v=1')));
-  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/host-restore.css?v=1')));
-  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/host-backups.css?v=3')));
+  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/assets/js/features/install/install.js?v=3')));
+  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/assets/js/features/backups/host-backups.js?v=4')));
+  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/assets/js/features/backups/host-restore.js?v=1')));
+  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/assets/css/features/host-restore.css?v=1')));
+  assert.ok(w.added.some((request) => request.url.endsWith('/sovagrid/monitoring/assets/css/features/host-backups.css?v=3')));
   assert.ok(w.added.some((request) => request.url.endsWith('/icons/maskable-512.png')));
 });
 
@@ -60,14 +61,14 @@ test('HTML fallback for a missing script aborts installation without caching the
   };
   await assert.rejects(w.event('install'), /Incomplete SovaGrid app shell/);
   assert.equal(w.added.length, 0);
-  assert.deepEqual(w.removed, ['sovagrid-shell:%2Fsovagrid%2Fmonitoring%2F:v93']);
+  assert.deepEqual(w.removed, ['sovagrid-shell:%2Fsovagrid%2Fmonitoring%2F:v94']);
 });
 
 test('HTML fallback for a script never replaces the cached JavaScript on refresh', async () => {
   const w = worker();
   w.context.fetch = async () => ({ status: 200, redirected: false,
     headers: new Headers({ 'Content-Type': 'text/html; charset=utf-8' }), clone() { return this; } });
-  await w.event('fetch', new Request('https://panel.example/sovagrid/monitoring/filesystem-alerts.js?v=1'));
+  await w.event('fetch', new Request('https://panel.example/sovagrid/monitoring/assets/js/features/monitoring/filesystem-alerts.js?v=1'));
   assert.equal(w.puts.length, 0);
 });
 
@@ -82,7 +83,7 @@ test('API, credentials, unknown URL parameters and private downloads never enter
     assert.equal(await w.event('fetch', new Request('https://panel.example' + path, { method, headers })), undefined);
   }
   assert.equal(w.puts.length, 0);
-  await w.event('fetch', new Request('https://panel.example/sovagrid/monitoring/install.js?v=3'));
+  await w.event('fetch', new Request('https://panel.example/sovagrid/monitoring/assets/js/features/install/install.js?v=3'));
   assert.equal(w.puts.length, 1);
 });
 
@@ -106,7 +107,7 @@ test('root worker cleans only old SovaGrid root caches', async () => {
 });
 
 test('a custom panel path registers the stable worker and retires only the legacy root worker', async () => {
-  const app = fs.readFileSync('app.js', 'utf8');
+  const app = readWebSource('app.js', 'utf8');
   const script = app.slice(app.lastIndexOf('if ("serviceWorker" in navigator'));
   const removed = [];
   const legacy = { scope: 'https://panel.example/',

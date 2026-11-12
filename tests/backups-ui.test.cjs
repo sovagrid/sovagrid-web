@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -46,9 +46,9 @@ function harness(localStore = new Map()) {
       setItem: (key, value) => localStore.set(key, value), removeItem: (key) => localStore.delete(key) },
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('backups.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('backups-restore.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('backups.js', 'utf8'), context);
+  vm.runInContext(readWebSource('backups-restore.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('backupsClient', context);
   const restoreClient = vm.runInContext('restoresClient', context);
@@ -330,11 +330,12 @@ test('two absent status checks plus refreshed history permit only explicit local
 });
 
 test('offline shell includes only public backup UI assets', () => {
-  const shell = fs.readFileSync('sw.js', 'utf8');
-  const container = fs.readFileSync('Dockerfile', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(shell, /backups\.js\?v=2/);
   assert.match(shell, /backups-restore\.js\?v=1/);
   assert.match(shell, /backups\.css\?v=2/);
   assert.doesNotMatch(shell, /\/api\/v1\/backups/);
-  assert.match(container, /backups\.js backups-restore\.js backups\.css/);
+  assertPackagedAsset('backups.js');
+  assertPackagedAsset('backups-restore.js');
+  assertPackagedAsset('backups.css');
 });

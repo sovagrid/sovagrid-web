@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -36,8 +36,8 @@ function harness(fetchHook = () => { throw new Error('unexpected fetch'); }) {
     navigator: {}, location: new URL('https://hub.example'),
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('maintenance.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('maintenance.js', 'utf8'), context);
   vm.runInContext('refresh = async () => {}', context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('maintenanceClient', context);
@@ -70,8 +70,8 @@ test('active window and history render as text while incidents remain part of ov
   assert.equal(h.element('maintenanceForm').hidden, true);
   assert.equal(h.element('maintenanceActiveReason').textContent, '<img src=x onerror=alert(1)>');
   assert.equal(h.element('maintenanceHistory').children[0].children[2].textContent, window.reason);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /id="eventsList"/);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /Инциденты и метрики остаются в панели/);
+  assert.match(readWebSource('index.html', 'utf8'), /id="eventsList"/);
+  assert.match(readWebSource('index.html', 'utf8'), /Инциденты и метрики остаются в панели/);
 });
 
 test('start requires a reason and confirms exact server, duration and schema before POST', async () => {
@@ -203,13 +203,13 @@ test('409 requires refreshed state and a late GET cannot populate a new session'
 });
 
 test('container and offline shell include maintenance in system, light and dark panel', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /maintenance\.js/);
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
+  assertPackagedAsset('maintenance.js');
   assert.match(html, /maintenance\.js\?v=2/);
   assert.match(shell, /maintenance\.js\?v=2/);
-  assert.match(fs.readFileSync('theme.css', 'utf8'), /\.maintenance-active \{ background: var\(--sg-warn-bg\)/);
-  assert.match(fs.readFileSync('styles.css', 'utf8'), /@media\(max-width:600px\)\{\.maintenance-panel/);
+  assert.match(readWebSource('theme.css', 'utf8'), /\.maintenance-active \{ background: var\(--sg-warn-bg\)/);
+  assert.match(readWebSource('styles.css', 'utf8'), /@media\(max-width:600px\)\{\.maintenance-panel/);
 });
 
 test('operator sees maintenance history without changing or ending it', async () => {

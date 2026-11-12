@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -27,7 +27,7 @@ test('check incidents use the saved safe name in overview and event list', () =>
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: {}, location: new URL('https://hub.example'),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const incident = { id: 'one', server_id: 'server', kind: 'check:sample',
     subject: '<img src=x onerror=alert(1)>', state: 'resolved',
     opened_at: 1_000_000, resolved_at: 1_000_120, updated_at: 1_000_120 };
@@ -55,7 +55,7 @@ test('TLS incidents show days and threshold without percent or stale recovery va
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: {}, location: new URL('https://hub.example'),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const incidents = [{ id: 'one', server_id: 'server', kind: 'tls:sample',
     subject: '<img src=x onerror=alert(1)>', state: 'firing', current_value: -2.25, threshold: 14,
     opened_at: 1_000_000, updated_at: 1_000_120 },

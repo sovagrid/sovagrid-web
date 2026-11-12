@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -40,8 +40,8 @@ function harness() {
       setItem(...args) { stored.push(args); }, removeItem() {} },
     location: { protocol: 'file:' }, fetch: (...args) => fetchHook(...args),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('telegram.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('telegram.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('telegramClient', context);
   state.base = 'https://hub.example'; state.token = 'admin-session'; state.view = 'telegram';
@@ -340,9 +340,9 @@ test('logout clears typed BotFather token and ignores stale settings response', 
 });
 
 test('container and service worker include Telegram UI script', () => {
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /COPY[^\n]+telegram\.js/);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /telegram\.js\?v=4/);
-  assert.match(fs.readFileSync('sw.js', 'utf8'), /telegram\.js\?v=4/);
+  assertPackagedAsset('telegram.js');
+  assert.match(readWebSource('index.html', 'utf8'), /telegram\.js\?v=4/);
+  assert.match(readWebSource('sw.js', 'utf8'), /telegram\.js\?v=4/);
 });
 
 

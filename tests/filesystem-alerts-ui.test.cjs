@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -39,7 +39,7 @@ function harness() {
     fetch: async (url, options) => { calls.push({ url, options }); return hook(url, options); },
   });
   for (const source of ['app.js', 'filesystem-alerts.js'])
-    vm.runInContext(fs.readFileSync(source, 'utf8'), context);
+    vm.runInContext(readWebSource(source, 'utf8'), context);
   const state = vm.runInContext('state', context);
   const server = { id: 'server-1', online: true, access_role: 'admin', latest: { details: {} } };
   Object.assign(state, { token: 'session', base: 'https://hub.example', selectedId: server.id,
@@ -124,5 +124,5 @@ test('untrusted mountpoint and incident subject are rendered as text', async () 
   assert.equal(h.element('filesystemAlertsList').children[0].children[0].children[0].textContent, name);
   assert.match(vm.runInContext('incidentLabel({kind:"filesystem:space:"+"a".repeat(64),subject:"' +
     name + '"})', h.context), /<script>unsafe<\/script>/);
-  assert.equal(fs.readFileSync('filesystem-alerts.js', 'utf8').includes('.innerHTML'), false);
+  assert.equal(readWebSource('filesystem-alerts.js', 'utf8').includes('.innerHTML'), false);
 });

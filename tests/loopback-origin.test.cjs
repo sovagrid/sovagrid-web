@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -27,7 +27,7 @@ function harness(saved, origin = 'http://127.0.0.1:49152') {
     location: new URL(origin), navigator: {},
     fetch: async () => ({ ok: true, text: async () => JSON.stringify({ token: 'session' }) }),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   context.refresh = async () => {};
   return { context, element, storage };
 }

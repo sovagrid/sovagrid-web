@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -105,8 +105,8 @@ function harness(localStore = new Map()) {
       removeItem: (key) => localStore.delete(key) },
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('host-backups.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('host-backups.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('hostBackupClient', context);
   Object.assign(state, { token: 'session-1', base: 'https://hub.example',

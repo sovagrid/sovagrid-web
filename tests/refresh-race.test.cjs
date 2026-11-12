@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 
 const elements = new Map();
@@ -18,7 +18,7 @@ const context = vm.createContext({
   navigator: {}, location: { protocol: 'file:' },
   fetch: (...args) => fetchHook(...args),
 });
-vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+vm.runInContext(readWebSource('app.js', 'utf8'), context);
 const state = vm.runInContext('state', context);
 const rendered = [];
 context.renderSidebar = () => {};

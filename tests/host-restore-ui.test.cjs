@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ../ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require("node:assert/strict");
 const { createHash, webcrypto } = require("node:crypto");
 const fs = require("node:fs");
@@ -69,7 +70,7 @@ function setup() {
     localStorage: { getItem: (key) => storage.get(key) || null, setItem: (key, value) => storage.set(key, value),
       removeItem: (key) => storage.delete(key) },
     document: { createElement: () => new Element() } });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../host-restore.js"), "utf8"), context);
+  vm.runInContext(readWebSource(path.join(__dirname, "../host-restore.js"), "utf8"), context);
   get("hostRestoreDialog").open = true;
   vm.runInContext("hostRestore.openedView = 'settings'", context);
   for (const prefix of ["hostRestoreTarget", "hostRestoreJump"]) {

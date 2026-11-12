@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -55,9 +55,9 @@ function harness(options = {}) {
       removeItem: (key) => storage.delete(key) },
     fetch: (url, init) => { calls.push({ url: String(url), init }); return fetchHook(String(url), init); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('public-web.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('local-web.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('public-web.js', 'utf8'), context);
+  vm.runInContext(readWebSource('local-web.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('localWebClient', context);
   state.base = location.origin; state.token = 'private-bearer'; state.view = 'settings';
@@ -277,12 +277,11 @@ test('viewer and HTTPS page cannot alter local route', async () => {
 });
 
 test('local UI shell contains only public assets, not API or operation state', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const docker = fs.readFileSync('Dockerfile', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="localWebPanel"[^>]*data-global-admin-only/);
   assert.match(html, /local-web\.js\?v=1/);
-  assert.match(docker, /COPY[^\n]+local-web\.js/);
+  assertPackagedAsset('local-web.js');
   assert.match(shell, /local-web\.js\?v=1/);
   assert.ok(!shell.includes('/api/v1/local-web'));
   assert.ok(!shell.includes('/api/v1/panel-location'));

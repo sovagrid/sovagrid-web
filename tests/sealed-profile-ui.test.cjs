@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { webcrypto, randomUUID } = require('node:crypto');
@@ -59,7 +59,7 @@ function harness({ secure = true, decryptGate = null, origin = null, androidBrid
     webkit: appleBridge ? { messageHandlers: { sovagridNativeProfile: appleBridge } } : undefined,
     fetch: (...args) => fetchHook(...args),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = 'https://hub.example'; state.token = 'session-A';
   state.servers = [{ id: 'server-A', name: 'Server A', online: true, remote_commands_enabled: true }];

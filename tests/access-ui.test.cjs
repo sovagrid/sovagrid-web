@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -40,8 +40,8 @@ function harness(fetchHook = () => response(200, { access: basePolicy })) {
     navigator: {}, location: new URL('https://hub.example'),
     fetch: async (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('access.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('access.js', 'utf8'), context);
   const state = vm.runInContext('state', context), client = vm.runInContext('accessClient', context);
   state.base = 'https://hub.example'; state.token = 'admin-session';
   state.user = { id: 'owner', username: 'owner', role: 'admin', legacy: false };
@@ -110,7 +110,7 @@ test('user grants editor loads, renders names as text and sends one exact CAS up
   const unsafe = h.element('accessServerRows').children.find((row) => row.children[0].textContent.startsWith('<img'));
   assert.equal(h.element('accessServerRows').children.length, 2);
   assert.equal(unsafe.children[0].textContent, '<img onerror=bad()>');
-  assert.equal(fs.readFileSync('access.js', 'utf8').includes('.innerHTML'), false);
+  assert.equal(readWebSource('access.js', 'utf8').includes('.innerHTML'), false);
   h.client.selects.get('server-a').value = 'operator';
   h.element('accessMode').value = 'selected';
   await h.context.accessSave({ preventDefault() {} });

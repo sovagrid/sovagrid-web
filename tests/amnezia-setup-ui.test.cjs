@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { webcrypto, randomUUID } = require('node:crypto');
@@ -60,8 +60,8 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
         json: async () => reply.__httpStatus ? reply.body : reply };
     },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('amnezia.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('amnezia.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = base; state.token = TOKEN; state.view = 'vpn';
   state.user = { username: 'admin', role: 'admin', enabled: true };
@@ -73,9 +73,9 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
 }
 
 test('VPN panel includes local and entered-host SSH setup with fresh PWA assets', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const styles = fs.readFileSync('styles.css', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const styles = readWebSource('styles.css', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="amneziaSetupPanel"[^>]+data-global-admin-only hidden/);
   assert.match(html, /id="amneziaSetupInspect"/);
   assert.match(html, /id="amneziaSetupTrust"/);
@@ -96,8 +96,8 @@ test('VPN panel includes local and entered-host SSH setup with fresh PWA assets'
   assert.match(html, /Показать состояние без изменений/);
   assert.doesNotMatch(html, /id="amneziaSetup(?:Host|Port)Input"/);
   assert.match(styles, /#amneziaSetupKeyFields\[hidden\]/);
-  assert.match(html, /amnezia\.js\?v=17/);
-  assert.match(shell, /amnezia\.js\?v=17/);
+  assert.match(html, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
+  assert.match(shell, /assets\/js\/features\/vpn\/amnezia\/bindings\.js\?v=1/);
   assert.match(html, /styles\.css\?v=46/);
   assert.match(shell, /styles\.css\?v=46/);
 });

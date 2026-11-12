@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -84,8 +84,8 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
       return { ok: true, status: 200, json: async () => reply };
     },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('direct-ssh.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('direct-ssh.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = base; state.token = TOKEN;
   state.user = { username: 'admin', role, enabled: true };
@@ -105,8 +105,8 @@ async function reviewed(h) {
 }
 
 test('direct terminal is offered after trusted host-key review and only to an unrestricted admin', async () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const sw = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const sw = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="serverSetupDirectTerminalButton"/);
   assert.match(html, /id="directSshScreen"/);
   assert.match(html, /direct-ssh\.js\?v=3/);

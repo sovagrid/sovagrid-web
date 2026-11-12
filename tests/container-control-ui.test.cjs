@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -48,7 +48,7 @@ function harness() {
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
   for (const file of ['app.js', 'container-control.js'])
-    vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+    vm.runInContext(readWebSource(file, 'utf8'), context);
   const state = vm.runInContext('state', context);
   const server = { id: 'server-1', name: 'Worker host', online: true,
     remote_commands_enabled: true, access_role: 'admin',
@@ -160,11 +160,10 @@ test('a changed inventory or hidden tab invalidates an earlier status proof', as
 });
 
 test('the container action source ships in the online and PWA shells', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
-  const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="containerActionPanel"[^>]+data-admin-only[^>]+hidden/);
   assert.match(html, /container-control\.js\?v=1/);
   assert.match(shell, /container-control\.js\?v=1/);
-  assert.match(dockerfile, /container-control\.js/);
+  assertPackagedAsset('container-control.js');
 });

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -52,8 +52,8 @@ function harness(options = {}) {
     navigator: {}, location: address,
     fetch: (url, init) => { calls.push({ url, init }); return fetchHook(url, init); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('public-web.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('public-web.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('publicWebClient', context);
   state.base = address.origin; state.token = 'bearer-secret'; state.view = 'settings';
@@ -230,14 +230,13 @@ test('viewer, cross-origin page and unavailable browser storage cannot apply', a
 });
 
 test('public UI assets are packaged but API and request data remain outside the offline shell', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const docker = fs.readFileSync('Dockerfile', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="publicWebPanel"[^>]*data-global-admin-only/);
   assert.match(html, /public-web\.js\?v=2/);
   assert.match(html, /public-web\.css\?v=2/);
-  assert.match(docker, /COPY[^\n]+public-web\.js/);
-  assert.match(docker, /COPY[^\n]+public-web\.css/);
+  assertPackagedAsset('public-web.js');
+  assertPackagedAsset('public-web.css');
   assert.match(shell, /public-web\.js\?v=2/);
   assert.match(shell, /public-web\.css\?v=2/);
   assert.ok(!shell.includes('/api/v1/public-web'));

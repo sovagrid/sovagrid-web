@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ../ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { createHash, webcrypto } = require('node:crypto');
@@ -67,7 +67,7 @@ test('VPN jump panel verifies both keys and one read-only status, then clears in
         jump_host: 'gateway.example', jump_port: 22, jump_host_key_fingerprint: PIN }) };
     },
   });
-  vm.runInContext(fs.readFileSync('vpn-jump.js', 'utf8'), context);
+  vm.runInContext(readWebSource('vpn-jump.js', 'utf8'), context);
   await get('vpnJumpInspect').listeners.click();
   assert.equal(get('vpnJumpFingerprint').textContent, PIN);
   assert.equal(get('vpnJumpInspectTarget').disabled, true);

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -31,8 +31,8 @@ function harness(fetchHook) {
     navigator: {}, location: new URL('https://hub.example'),
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('monitoring.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('monitoring.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   const client = vm.runInContext('monitoringClient', context);
   state.base = 'https://hub.example'; state.token = 'admin-session'; state.view = 'settings';
@@ -134,9 +134,10 @@ test('logout clears settings and a late response cannot fill a new session', asy
 });
 
 test('monitoring UI script is included in the container and offline shell', () => {
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /telegram\.js monitoring\.js/);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /monitoring\.js\?v=3/);
-  assert.match(fs.readFileSync('sw.js', 'utf8'), /monitoring\.js\?v=3/);
+  assertPackagedAsset('telegram.js');
+  assertPackagedAsset('monitoring.js');
+  assert.match(readWebSource('index.html', 'utf8'), /monitoring\.js\?v=3/);
+  assert.match(readWebSource('sw.js', 'utf8'), /monitoring\.js\?v=3/);
 });
 
 test('viewer can read thresholds but cannot edit or submit them', async () => {

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -21,7 +21,7 @@ function harness() {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     location: new URL('http://127.0.0.1:8766/'), navigator: {},
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   return { render: (clock, online = true) => context.renderClock(clock, online), element };
 }
 
@@ -59,5 +59,5 @@ test('stale report is labeled and timezone is added only as text', () => {
   assert.equal(h.element('clockZoneValue').textContent, '—');
   assert.equal(h.element('clockRtcOffsetValue').textContent, '−30 с · RTC позади');
   assert.match(h.element('clockWarning').textContent, /По последнему отчёту/);
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('id="clockWarning"'));
+  assert.ok(readWebSource('index.html', 'utf8').includes('id="clockWarning"'));
 });

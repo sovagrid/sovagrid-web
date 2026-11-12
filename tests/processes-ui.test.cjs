@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -24,7 +24,7 @@ function harness() {
     document: { getElementById: element, createElement: () => new Element(), querySelectorAll: () => [], addEventListener() {} },
     localStorage: { getItem: () => null }, navigator: {}, location: { protocol: 'file:' },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   return { context, element };
 }
 
@@ -62,17 +62,17 @@ test('empty, unsupported and offline states remove stale process rows', () => {
 });
 
 test('process table and new asset versions are included in the offline shell', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="topProcessesTable"[^>]*hidden/);
   assert.match(html, /styles\.css\?v=46/);
-  assert.match(html, /app\.js\?v=57/);
+  assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(shell, /sovagrid-shell:\$\{encodeURIComponent\(BASE\)\}:/);
-  assert.match(shell, /\$\{CACHE_PREFIX\}v93/);
+  assert.match(shell, /\$\{CACHE_PREFIX\}v94/);
   assert.match(html, /checks\.js\?v=5/);
   assert.match(shell, /checks\.js\?v=5/);
   assert.match(shell, /styles\.css\?v=46/);
-  assert.match(shell, /app\.js\?v=57/);
+  assert.match(shell, /assets\/js\/app\/bootstrap\.js\?v=1/);
   assert.match(shell, /container-alerts\.js\?v=1/);
   assert.match(shell, /journal\.js\?v=2/);
 });

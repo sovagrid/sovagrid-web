@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -34,7 +34,7 @@ function harness() {
     fetch: async (url, options) => { calls.push({ url, options }); return hook(url, options); },
   });
   for (const source of ['app.js', 'container-alerts.js'])
-    vm.runInContext(fs.readFileSync(source, 'utf8'), context);
+    vm.runInContext(readWebSource(source, 'utf8'), context);
   const state = vm.runInContext('state', context);
   const server = { id: 'server-1', online: true, access_role: 'admin', latest: { details: {
     containers: { version: 1, collected_at: Math.floor(Date.now() / 1000), engines: [
@@ -110,5 +110,5 @@ test('container incident shows its authorized subject and never inserts markup',
     state: 'firing', opened_at: 100, updated_at: 100 };
   const label = vm.runInContext(`incidentLabel(${JSON.stringify(incident)})`, h.context);
   assert.match(label, /Docker-контейнером «<script>unsafe<\/script>»/);
-  assert.equal(fs.readFileSync('container-alerts.js', 'utf8').includes('.innerHTML'), false);
+  assert.equal(readWebSource('container-alerts.js', 'utf8').includes('.innerHTML'), false);
 });

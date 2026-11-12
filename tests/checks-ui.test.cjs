@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { webcrypto } = require('node:crypto');
@@ -30,8 +30,8 @@ function harness(hook) {
       if (hook) { const value = await hook(url, options); if (value) return value; }
       return reply(200, url.endsWith('/config') ? { server_id: 'a', revision: 7, checks: [{ ...definition }] } : summary());
     } });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('checks.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('checks.js', 'utf8'), context);
   const state = vm.runInContext('state', context), client = vm.runInContext('checksClient', context);
   Object.assign(state, { token: 'session-a', base: 'https://hub.example', selectedId: 'a',
     servers: [{ id: 'a', access_role: 'admin' }], user: { role: 'admin' } });
@@ -50,7 +50,7 @@ test('results use text, show stale/TLS dates and never render a target', async (
   assert.equal(row.children[1].children[0].textContent, 'Данные устарели');
   assert.match(row.children[3].textContent, /Сертификат действителен до/);
   assert.equal(JSON.stringify(row).includes(definition.url), false);
-  assert.equal(fs.readFileSync('checks.js', 'utf8').includes('.innerHTML'), false);
+  assert.equal(readWebSource('checks.js', 'utf8').includes('.innerHTML'), false);
 });
 test('new HTTP check submits exact CAS list and public typed fields in JSON body', async () => {
   const h = harness(); await h.context.checksRefresh(); await h.context.checksOpen('create');
@@ -373,7 +373,9 @@ test('manual run binds current revision; old Hub is explained without breaking o
   assert.match(old.element('checksError').textContent, /Обновите Hub/); assert.equal(old.element('checksAdd').disabled, true);
 });
 test('container and offline shell include both check assets', () => {
-  for (const file of ['index.html', 'sw.js', 'Dockerfile']) {
-    const content = fs.readFileSync(file, 'utf8'); assert.match(content, /checks\.js/); assert.match(content, /checks\.css/);
+  assertPackagedAsset('checks.js');
+  assertPackagedAsset('checks.css');
+  for (const file of ['index.html', 'sw.js']) {
+    const content = readWebSource(file, 'utf8'); assert.match(content, /checks\.js/); assert.match(content, /checks\.css/);
   }
 });

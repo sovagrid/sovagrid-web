@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -20,7 +20,7 @@ function themeHarness(saved = null, dark = true) {
   const context = vm.createContext({ document, CustomEvent,
     localStorage: { getItem: () => saved, setItem: (key, value) => writes.push([key, value]) },
     matchMedia: () => media, addEventListener() {}, dispatchEvent: (event) => events.push(event) });
-  vm.runInContext(fs.readFileSync('theme.js', 'utf8'), context);
+  vm.runInContext(readWebSource('theme.js', 'utf8'), context);
   listeners.get('DOMContentLoaded')();
   return { context, document, selects, meta, media, events, writes,
     choose: (value) => listeners.get('change')({ target: { value, matches: (selector) => selector === '[data-theme-select]' } }),
@@ -55,5 +55,5 @@ test('unexpected stored value falls back to system and CSS keeps the native medi
   const h = themeHarness('unexpected', false);
   assert.equal(h.document.documentElement.dataset.themeChoice, 'system');
   assert.equal(h.document.documentElement.dataset.theme, 'light');
-  assert.match(fs.readFileSync('theme.css', 'utf8'), /@media \(prefers-color-scheme: light\)[\s\S]*?:root\[data-theme-choice="system"\] \{ color-scheme: light; \}/);
+  assert.match(readWebSource('theme.css', 'utf8'), /@media \(prefers-color-scheme: light\)[\s\S]*?:root\[data-theme-choice="system"\] \{ color-scheme: light; \}/);
 });

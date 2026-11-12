@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
 
@@ -59,8 +59,8 @@ function harness() {
     localStorage: { getItem: () => null }, navigator: {}, location: { protocol: 'file:' },
     fetch: (url, options) => { calls.push({ url, options }); return Promise.resolve(fetchHook(url, options)); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('external-agent-update.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('external-agent-update.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   Object.assign(state, { token: 'test-session', base: 'https://hub.example',
     user: { id: 'admin', username: 'admin', role: 'admin', enabled: true },
@@ -214,14 +214,15 @@ test('completed request is checked against the installed Agent manifest without 
 });
 
 test('assets are bundled and no credential input exists in update panel', () => {
-  const html = fs.readFileSync('index.html', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
   const section = html.match(/<section id="externalAgentUpdatePanel"[\s\S]*?<\/section>/)?.[0];
   assert.ok(section);
   assert.match(section, /data-global-admin-only/);
   assert.doesNotMatch(section, /type="password"/);
   assert.match(html, /external-agent-update\.js\?v=1/);
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /external-agent-update\.js external-agent-update\.css/);
-  const serviceWorker = fs.readFileSync('sw.js', 'utf8');
-  assert.match(serviceWorker, /"\/external-agent-update\.js\?v=1"/);
-  assert.match(serviceWorker, /"\/external-agent-update\.css\?v=1"/);
+  assertPackagedAsset('external-agent-update.js');
+  assertPackagedAsset('external-agent-update.css');
+  const serviceWorker = readWebSource('sw.js', 'utf8');
+  assert.match(serviceWorker, /"\/assets\/js\/features\/updates\/external-agent-update\.js\?v=1"/);
+  assert.match(serviceWorker, /"\/assets\/css\/features\/external-agent-update\.css\?v=1"/);
 });

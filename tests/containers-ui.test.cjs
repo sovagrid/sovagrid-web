@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -26,7 +26,7 @@ function harness() {
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     navigator: {}, location: new URL('https://hub.example'),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
   return { render: (data, online = true) => context.renderContainers(data, { online }), get };
 }
 
@@ -50,8 +50,8 @@ test('mobile inventory renders safe text, resource usage and source access state
   assert.equal(card.children[0].children[0].textContent, '<img src=x onerror=alert(1)>');
   assert.match(card.children[3].textContent, /CPU 1.5% · RAM 2.0 КБ/);
   assert.match(podman.children[1].textContent, /Локальный сокет недоступен/);
-  assert.ok(fs.readFileSync('index.html', 'utf8').includes('id="containersList"'));
-  assert.match(fs.readFileSync('styles.css', 'utf8'), /@media\(max-width:760px\)\{\.container-engines\{grid-template-columns:1fr/);
+  assert.ok(readWebSource('index.html', 'utf8').includes('id="containersList"'));
+  assert.match(readWebSource('styles.css', 'utf8'), /@media\(max-width:760px\)\{\.container-engines\{grid-template-columns:1fr/);
 });
 
 test('offline or old snapshots are clearly marked stale; absent feature is explained', () => {

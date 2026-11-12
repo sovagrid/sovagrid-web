@@ -31,7 +31,8 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Check browser scripts
         run: |
-          for script in app.js install.js users.js checks.js theme.js files.js amnezia.js telegram.js monitoring.js journal.js maintenance.js sw.js; do
+          shopt -s globstar
+          for script in sw.js assets/js/**/*.js; do
             node --check "$script"
           done
       - name: Run panel regression tests
@@ -43,7 +44,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: docker build --tag sovagrid-web:ci .
       - name: Verify packaged entry points
-        run: docker run --rm --network none --entrypoint /bin/sh sovagrid-web:ci -ec 'for file in index.html app.js install.js install.css manifest.webmanifest sw.js icons/icon-192.png icons/icon-512.png icons/maskable-192.png icons/maskable-512.png icons/apple-touch-icon.png users.js users.css checks.js checks.css theme.css legal.html LICENSE ATTRIBUTION.md NOTICE; do test -s "/srv/$file"; done'
+        run: docker run --rm --network none --entrypoint /bin/sh sovagrid-web:ci -ec 'for file in index.html assets/js/app/bootstrap.js assets/js/core/context.js assets/js/features/install/install.js assets/css/features/install.css manifest.webmanifest sw.js icons/icon-192.png icons/icon-512.png icons/maskable-192.png icons/maskable-512.png icons/apple-touch-icon.png assets/js/features/access/users.js assets/css/features/users.css assets/js/features/monitoring/checks.js assets/css/features/checks.css assets/css/core/theme.css legal.html LICENSE ATTRIBUTION.md NOTICE; do test -s "/srv/$file"; done'
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

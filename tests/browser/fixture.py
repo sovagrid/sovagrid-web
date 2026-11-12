@@ -131,7 +131,7 @@ def main():
                     prefix = self.APP_PREFIX if self.path.startswith(self.APP_PREFIX) else self.CUSTOM_PREFIX
                     self.path = '/' + self.path[len(prefix):]
                     super().do_GET()
-                elif self.path in ('/', '/index.html') or self.path.startswith(('/icons/', '/vendor/')):
+                elif self.path in ('/', '/index.html') or self.path.startswith(('/icons/', '/vendor/', '/assets/')):
                     super().do_GET()
                 elif self.path.count('/') == 1 and self.path.split('?', 1)[0].endswith(('.js', '.css', '.webmanifest', '.html')):
                     super().do_GET()

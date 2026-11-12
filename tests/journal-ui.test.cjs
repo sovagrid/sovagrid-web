@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const test = require('node:test');
@@ -37,8 +37,8 @@ function harness() {
     navigator: {}, location: { protocol: 'file:' },
     fetch: (...args) => fetchHook(...args),
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('journal.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('journal.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = 'https://hub.example';
   state.token = 'test-token';
@@ -129,10 +129,9 @@ test('ambiguous POST retries with one idempotency key and output remains text', 
 });
 
 test('container and offline shell carry the journal script', () => {
-  const dockerfile = fs.readFileSync('Dockerfile', 'utf8');
-  const html = fs.readFileSync('index.html', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
-  assert.match(dockerfile, /COPY[^\n]*journal\.js/);
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
+  assertPackagedAsset('journal.js');
   assert.match(html, /journal\.js\?v=2/);
   assert.match(shell, /journal\.js\?v=2/);
 });

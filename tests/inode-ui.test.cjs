@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -28,8 +28,8 @@ function harness(hook) {
       return response(200, { settings: settings() });
     },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('inode.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('inode.js', 'utf8'), context);
   const state = vm.runInContext('state', context), client = vm.runInContext('inodeClient', context);
   Object.assign(state, { token: 'session-a', base: 'https://hub.example', view: 'settings',
     user: { id: 'owner', username: 'owner', role: 'admin' },
@@ -181,8 +181,9 @@ test('missing or contradictory root counters are unknown; closed incidents do no
 });
 
 test('inode form is included in the container and scoped offline shell', () => {
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /monitoring\.js inode\.js/);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /inode\.js\?v=1/);
-  assert.match(fs.readFileSync('sw.js', 'utf8'), /inode\.js\?v=1/);
-  assert.match(fs.readFileSync('sw.js', 'utf8'), /\$\{CACHE_PREFIX\}v93/);
+  assertPackagedAsset('monitoring.js');
+  assertPackagedAsset('inode.js');
+  assert.match(readWebSource('index.html', 'utf8'), /inode\.js\?v=1/);
+  assert.match(readWebSource('sw.js', 'utf8'), /inode\.js\?v=1/);
+  assert.match(readWebSource('sw.js', 'utf8'), /\$\{CACHE_PREFIX\}v94/);
 });

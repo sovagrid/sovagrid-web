@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -24,7 +24,7 @@ function harness({ secure = true, url = 'https://panel.example/', agent = 'Chrom
     document: { getElementById: element, createElement: () => element(Symbol()), querySelectorAll: () => buttons },
     fetch() { throw Error('installation must not access APIs'); },
     localStorage: { setItem() { throw Error('installation must not persist'); } } });
-  vm.runInContext(fs.readFileSync('install.js', 'utf8'), context);
+  vm.runInContext(readWebSource('install.js', 'utf8'), context);
   return { element, buttons, mode, navigator, events,
     emit(type, value = {}) { return events.get(type)?.(value); },
     open() { buttons[0].handlers.click(); }, click() { return element('installConfirm').handlers.click(); } };
@@ -106,7 +106,7 @@ test('a custom panel path offers the permanent PWA launch route without URL secr
   assert.equal(h.element('installOrigin').textContent, 'https://panel.example/sovagrid/monitoring/');
   assert.equal(h.element('installStableLink').href, 'https://panel.example/sovagrid/monitoring/');
   assert.equal(h.element('installStableLink').hidden, false);
-  assert.match(fs.readFileSync('index.html', 'utf8'), /id="installStableHint"[^>]*>[^<]*постоянный адрес/);
+  assert.match(readWebSource('index.html', 'utf8'), /id="installStableHint"[^>]*>[^<]*постоянный адрес/);
   assert.doesNotMatch(h.element('installOrigin').textContent, /private-canary|password|token/);
   const stable = harness({ url: 'https://panel.example/sovagrid/monitoring/' });
   assert.equal(stable.element('installStableLink').hidden, true);
@@ -122,7 +122,7 @@ test('prompt failure uses a fixed helpful message and a new browser event can en
 });
 
 test('manifest and icons launch from the permanent route across custom panel paths', () => {
-  const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+  const manifest = JSON.parse(readWebSource('manifest.webmanifest', 'utf8'));
   assert.equal(manifest.id, '/');
   assert.equal(manifest.start_url, '/sovagrid/monitoring/');
   assert.equal(manifest.scope, '/');
@@ -134,14 +134,15 @@ test('manifest and icons launch from the permanent route across custom panel pat
     const icon = manifest.icons.find((entry) => entry.sizes === `${size}x${size}` && entry.purpose === purpose);
     assert.equal(icon.type, 'image/png');
     assert.ok(icon.src.startsWith('/sovagrid/monitoring/icons/'));
-    const png = fs.readFileSync(icon.src.slice('/sovagrid/monitoring/'.length));
+    const png = readWebSource(icon.src.slice('/sovagrid/monitoring/'.length));
     assert.equal(png.subarray(1, 4).toString(), 'PNG');
     assert.equal(png.readUInt32BE(16), size); assert.equal(png.readUInt32BE(20), size);
   }
-  const apple = fs.readFileSync('icons/apple-touch-icon.png');
+  const apple = readWebSource('icons/apple-touch-icon.png');
   assert.equal(apple.readUInt32BE(16), 180); assert.equal(apple.readUInt32BE(20), 180);
-  const html = fs.readFileSync('index.html', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
   assert.match(html, /rel="apple-touch-icon"[^>]+\/sovagrid\/monitoring\/icons\/apple-touch-icon.png/);
   assert.equal((html.match(/data-install-open/g) || []).length, 2);
-  assert.match(fs.readFileSync('Dockerfile', 'utf8'), /COPY install.js install.css/);
+  assertPackagedAsset('install.js');
+  assertPackagedAsset('install.css');
 });

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 
@@ -49,7 +49,7 @@ function harness({ fingerprint = FINGERPRINT, savedPin = null, responseStatus = 
     sovagridRedeemBrowserSSHGrant: async (grant, landing) => { redeemed.push(grant); landings.push(landing); },
     confirm: () => true,
   });
-  vm.runInContext(fs.readFileSync('browser-ssh.js', 'utf8'), context);
+  vm.runInContext(readWebSource('browser-ssh.js', 'utf8'), context);
   const dispatch = async (id, name, event = {}) => {
     const handler = element(id).listeners.get(name);
     assert.ok(handler, `${id}: ${name}`);
@@ -60,15 +60,14 @@ function harness({ fingerprint = FINGERPRINT, savedPin = null, responseStatus = 
 }
 
 test('SSH is the visible first option and the panel login remains reachable', async () => {
-  const html = fs.readFileSync('index.html', 'utf8');
-  const css = fs.readFileSync('styles.css', 'utf8');
-  const image = fs.readFileSync('Dockerfile', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
-  const caddy = fs.readFileSync('deploy/Caddyfile.container', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const css = readWebSource('styles.css', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
+  const caddy = readWebSource('deploy/Caddyfile.container', 'utf8');
   assert.match(html, /id="sshLoginMode"[^>]+aria-selected="true"/);
   assert.match(html, /id="hubLoginView"[^>]+hidden/);
   assert.match(html, /browser-ssh\.js\?v=4/);
-  assert.match(image, /COPY[^\n]*browser-ssh\.js/);
+  assertPackagedAsset('browser-ssh.js');
   assert.match(shell, /browser-ssh\.js\?v=4/);
   assert.match(html, /theme\.css\?v=6/);
   assert.match(shell, /theme\.css\?v=6/);

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { randomUUID } = require('node:crypto');
@@ -36,7 +36,7 @@ function harness() {
     fetch: (url, options) => { calls.push({ url, options }); return fetchHook(url, options); },
   });
   for (const file of ['app.js', 'process-inventory.js', 'service-control.js'])
-    vm.runInContext(fs.readFileSync(file, 'utf8'), context);
+    vm.runInContext(readWebSource(file, 'utf8'), context);
   const state = vm.runInContext('state', context);
   Object.assign(state, { token: 'session-1', base: 'https://hub.example', selectedId: 'server-A',
     servers: [{ id: 'server-A', name: 'Server A', online: true, remote_commands_enabled: true,

@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
+const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const vm = require('node:vm');
 const test = require('node:test');
 const { webcrypto } = require('node:crypto');
@@ -37,8 +37,8 @@ function harness(hook = async () => reply(200, { users: [admin, viewer] })) {
     navigator: {}, location: new URL('https://hub.example'),
     fetch: async (url, options) => { calls.push({ url, options }); return hook(url, options); },
   });
-  vm.runInContext(fs.readFileSync('app.js', 'utf8'), context);
-  vm.runInContext(fs.readFileSync('users.js', 'utf8'), context);
+  vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('users.js', 'utf8'), context);
   const state = vm.runInContext('state', context), client = vm.runInContext('usersClient', context);
   Object.assign(state, { token: 'session-a', base: 'https://hub.example', user: { ...admin }, view: 'settings' });
   return { context, state, client, element, calls, nav, adminElement };
@@ -59,7 +59,7 @@ test('user list uses text, describes roles, and new accounts default to viewer',
   assert.match(h.element('userPassword').value, /^[A-Za-z0-9_-]{24}$/);
   assert.equal(h.element('userPassword').type, 'text');
   assert.equal(h.element('userGeneratedConfirm').hidden, false);
-  assert.equal(fs.readFileSync('users.js', 'utf8').includes('.innerHTML'), false);
+  assert.equal(readWebSource('users.js', 'utf8').includes('.innerHTML'), false);
 });
 
 test('generated password must be saved before creating or resetting an account', async () => {
@@ -199,12 +199,12 @@ test('malformed identity is rejected; singleton legacy Hub remains compatible', 
 });
 
 test('container and offline shell include user administration assets', () => {
-  const html = fs.readFileSync('index.html', 'utf8'), docker = fs.readFileSync('Dockerfile', 'utf8');
-  const shell = fs.readFileSync('sw.js', 'utf8');
+  const html = readWebSource('index.html', 'utf8');
+  const shell = readWebSource('sw.js', 'utf8');
   for (const name of ['users.js', 'users.css']) {
-    assert.ok(html.includes(`${name}?v=2`)); assert.ok(shell.includes(`/${name}?v=2`)); assert.ok(docker.includes(name));
+    assert.ok(html.includes(`${name}?v=2`)); assert.ok(shell.includes(`/${name}?v=2`)); assertPackagedAsset(name);
   }
-  assert.ok(html.includes('access.js?v=1')); assert.ok(shell.includes('/access.js?v=1')); assert.ok(docker.includes('access.js'));
+  assert.ok(html.includes('access.js?v=1')); assert.ok(shell.includes('/access.js?v=1')); assertPackagedAsset('access.js');
   assert.match(html, /id="userDialog"[^>]*aria-labelledby="userDialogHeading"/);
   assert.match(html, /id="usersHeading"/);
 });
