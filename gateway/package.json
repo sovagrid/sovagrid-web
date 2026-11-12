@@ -2,7 +2,7 @@
   "name": "sovagrid-ssh-gateway",
   "version": "1.0.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "start": "node server.js",

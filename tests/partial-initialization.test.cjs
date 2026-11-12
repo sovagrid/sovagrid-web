@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');

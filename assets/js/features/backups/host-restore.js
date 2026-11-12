@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ATTRIBUTION.md. */
+ */
 "use strict";
 
 const HOST_RESTORE_PARTS = Object.freeze({ host_manifest: "Описание архива", host: "Архив сервера",

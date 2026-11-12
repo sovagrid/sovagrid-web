@@ -1,4 +1,4 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 <!-- Copyright (C) 2026 Jigokuraku01 -->
 
 Source admission requires Linux, /usr/bin/python3 3.10+ and a running systemd manager 247+ (running or degraded). OS identity/version metadata is optional and display-only; this does not claim every OS family was tested. The next bundle will carry this change; published server-v1.0.0 and the Ubuntu portable-backup contract are unchanged.

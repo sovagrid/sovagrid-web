@@ -1,6 +1,6 @@
-/* SPDX-License-Identifier: AGPL-3.0-only
+/* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
- * Additional author attribution terms: see ../../../ATTRIBUTION.md. */
+ */
 "use strict";
 
 import { amneziaIdentity, amneziaReviewRouteFields, exactAmneziaIdentity, safeAmneziaEnrollmentPreview, safeAmneziaPreview, safeControlResult, safeEnrollmentResult, sameSetupReview, validateAmneziaEnrollment, validateAmneziaPreview, validateAmneziaSetupAction } from "../protocol/amnezia.js";
