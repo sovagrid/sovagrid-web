@@ -250,6 +250,10 @@
 
 }
 
+.navigation-toggle {
+  display: none;
+}
+
 .workspace-nav {
   display: grid;
   gap: 4px;
@@ -318,6 +322,116 @@
   background: var(--sg-surface-soft);
   color: var(--sg-text);
   font-size: 0.75rem;
+}
+
+@media (max-width: 760px) {
+  #appSidebar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+  }
+
+  #appSidebar .sidebar-brand {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    padding: 0;
+  }
+
+  #appSidebar .navigation-toggle {
+    display: inline-flex;
+    grid-column: 2;
+    grid-row: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--sg-border-strong);
+    border-radius: 10px;
+    background: var(--sg-surface-soft);
+    color: var(--sg-text);
+    font-size: .875rem;
+  }
+
+  #appSidebar .navigation-toggle[aria-expanded="true"] {
+    border-color: var(--sg-accent-border);
+    background: var(--sg-accent-bg);
+    color: var(--sg-accent);
+  }
+
+  #appSidebar .server-list {
+    display: flex;
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+    overflow-x: auto;
+  }
+
+  #appSidebar .server-item {
+    min-height: 44px;
+  }
+
+  #appSidebar .add-server-button {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+  }
+
+  #appSidebar .add-server-label, #appSidebar .sidebar-heading {
+    display: none;
+  }
+
+  #appSidebar .workspace-nav {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 3;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin: 8px 0 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--sg-border);
+    border-bottom: 0;
+  }
+
+  #appSidebar[data-nav-open="true"] .workspace-nav {
+    display: grid;
+  }
+
+  #appSidebar .workspace-link {
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: .875rem;
+  }
+
+  #appSidebar .workspace-link > span:first-child {
+    display: grid;
+    width: 18px;
+  }
+
+  #appSidebar .sidebar-bottom {
+    display: none;
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin: 0;
+    padding: 8px 0 0;
+  }
+
+  #appSidebar[data-nav-open="true"] .sidebar-bottom {
+    display: flex;
+    justify-content: flex-end;
+  }
 }
 
 .operations-hero {
