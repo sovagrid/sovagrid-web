@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 
 const fingerprint = `SHA256:${'A'.repeat(43)}`;
 const containerId = 'a'.repeat(64);
@@ -59,7 +60,7 @@ test('Amnezia setup reviews and confirms each stage without storing SSH credenti
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await expect(page.locator('#amneziaSetupPanel')).toBeVisible();
 
   await page.locator('#amneziaSetupInspect').click();
@@ -170,7 +171,7 @@ test('Amnezia setup on an entered Ubuntu host pins its own key and binds every s
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await expect(page.locator('#amneziaSetupPanel')).toBeVisible();
   await page.locator('#amneziaSetupScopeRemote').check();
   await expect(page.locator('#amneziaSetupRemoteFields')).toBeVisible();
@@ -261,7 +262,7 @@ test('entered Ubuntu host prepares VPN code before Amnezia setup on desktop and 
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await page.locator('#amneziaSetupScopeRemote').check();
   await page.locator('#amneziaSetupRemoteHost').fill(host);
   await page.locator('#amneziaSetupRemotePort').fill(String(port));

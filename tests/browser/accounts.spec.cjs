@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openNavigation, openSection, logout } = require('./helpers/navigation.cjs');
 
 async function login(page, name = 'owner', password = `fixture-${name}-passphrase`) {
   await page.goto('/');
@@ -16,7 +17,7 @@ async function login(page, name = 'owner', password = `fixture-${name}-passphras
 }
 
 async function settings(page) {
-  await page.locator('[data-view="settings"]').click();
+  await openSection(page, 'settings');
   await expect(page.locator('#settingsView')).toBeVisible();
 }
 
@@ -68,11 +69,12 @@ test('administrator manages accounts through real forms and protects the last ad
   await page.locator('#userPassword').fill(password);
   await page.locator('#userDialogConfirm').click();
   await expect(page.locator('#userDialog')).not.toBeVisible();
-  await page.locator('#logoutButton').click();
+  await logout(page);
   await login(page, name, password);
   await expect(page.locator('#sessionIdentity')).toContainText('Оператор');
+  await openNavigation(page);
   await expect(page.locator('[data-view="commands"]')).not.toBeVisible();
-  await page.locator('#logoutButton').click();
+  await logout(page);
   await login(page);
   await settings(page);
   await row.getByRole('button', { name: `Удалить: ${name}`, exact: true }).click();
@@ -91,10 +93,11 @@ test('administrator manages accounts through real forms and protects the last ad
 test('viewer sees monitoring and own settings without administrator controls', async ({ page }, testInfo) => {
   await login(page, 'reader');
   await expect(page.locator('#accessNotice')).toContainText('наблюдателя');
+  await openNavigation(page);
   for (const view of ['commands', 'journal', 'files', 'telegram', 'audit', 'start']) {
     await expect(page.locator(`[data-view="${view}"]`)).not.toBeVisible();
   }
-  await page.locator('[data-view="incidents"]').click();
+  await openSection(page, 'incidents');
   await expect(page.locator('#eventsList')).toContainText('Высокая нагрузка CPU');
   await expect(page.locator('#eventsList').getByRole('button', { name: 'Подтвердить', exact: true })).toHaveCount(0);
   await settings(page);
@@ -110,8 +113,9 @@ test('viewer sees monitoring and own settings without administrator controls', a
 test('operator can acknowledge incidents while privileged views stay hidden', async ({ page }) => {
   await login(page, 'operator');
   await expect(page.locator('#sessionIdentity')).toContainText('Оператор');
-  await page.locator('[data-view="incidents"]').click();
+  await openSection(page, 'incidents');
   await expect(page.locator('#eventsList').getByRole('button', { name: 'Подтвердить', exact: true })).toBeVisible();
+  await openNavigation(page);
   await expect(page.locator('[data-view="commands"]')).not.toBeVisible();
   await expect(page.locator('#addServerButton')).not.toBeVisible();
 });

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 
@@ -59,7 +60,7 @@ test('phone and desktop download a verified portable image with one-use same-ori
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="settings"]').click();
+  await openSection(page, 'settings');
   await expect(page.locator('#hostBackupPortableCreate')).toBeEnabled();
   await page.locator('#hostBackupOperations').getByRole('button', { name: 'Проверить переносимую копию' }).click();
   await page.locator('#hostBackupActive').getByRole('button',
@@ -90,7 +91,7 @@ test('phone and desktop download a verified portable image with one-use same-ori
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="settings"]').click();
+  await openSection(page, 'settings');
   await expect(page.locator('#hostBackupDownloadPending')).toBeVisible();
   await page.locator('#hostBackupDownloadPending').getByRole('button',
     { name: 'Файл сохранён — продолжить' }).click();

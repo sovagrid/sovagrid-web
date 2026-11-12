@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { logout } = require('./helpers/navigation.cjs');
 
 async function login(page, name = 'owner') {
   await page.goto('/');
@@ -80,7 +81,7 @@ test('checks forms, history and TLS warning work on phone and desktop', async ({
   await expect(page.locator('#checkDialogTarget')).toContainText('История этой проверки будет удалена');
   await page.locator('#checkConfirm').click();
   await expect(row).toHaveCount(0);
-  await page.locator('#logoutButton').click();
+  await logout(page);
   await login(page, 'reader');
   await expect(page.locator('#checksAdd')).not.toBeVisible();
   await expect(page.locator('.checks-list button')).toHaveCount(0);

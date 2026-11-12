@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { logout } = require('./helpers/navigation.cjs');
 
 async function login(page, username) {
   await page.locator('#hubLoginMode').click();
@@ -32,7 +33,7 @@ test('install guidance is accessible before login and for every role in both pho
     await page.locator('#appView [data-install-open]').click();
     await expect(page.locator('#installDialog')).toBeVisible();
     await page.locator('#installDone').click();
-    await page.locator('#logoutButton').click();
+    await logout(page);
   }
   for (const theme of ['light', 'dark']) {
     await page.locator('#loginThemeSelect').selectOption(theme);

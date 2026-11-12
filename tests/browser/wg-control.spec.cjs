@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 
 test('entered Ubuntu host reviews plain WireGuard, confirms install, and recovers explicitly', async ({ page }) => {
   const fingerprint = `SHA256:${'A'.repeat(43)}`;
@@ -48,7 +49,7 @@ test('entered Ubuntu host reviews plain WireGuard, confirms install, and recover
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await page.locator('#amneziaSetupScopeRemote').check();
   await expect(page.locator('#wgControlPanel')).toBeVisible();
   await expect(page.locator('#wgControlPanel')).toContainText('Обычный WireGuard');

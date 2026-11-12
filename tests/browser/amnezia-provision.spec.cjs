@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 
 test('entered Ubuntu host prepares source and explicitly creates AmneziaWG 3.1', async ({ page }) => {
   const host = 'awg.example', port = 2202, fingerprint = `SHA256:${'A'.repeat(43)}`;
@@ -56,7 +57,7 @@ test('entered Ubuntu host prepares source and explicitly creates AmneziaWG 3.1',
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await page.locator('#amneziaSetupScopeRemote').check();
   await expect(page.locator('#amneziaProvisionPanel')).toBeVisible();
   await expect(page.locator('#amneziaProvisionPanel')).toContainText('AmneziaWG 3.1');

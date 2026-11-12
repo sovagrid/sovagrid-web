@@ -3,6 +3,7 @@
  */
 const { createHash } = require('node:crypto');
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 
 function hostKey(seed) {
   const type = Buffer.from('ssh-ed25519');
@@ -67,7 +68,7 @@ test('VPN ProxyJump reviews two keys, confirms WireGuard and rejects a changed r
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await page.locator('[data-view="vpn"]').click();
+  await openSection(page, 'vpn');
   await page.locator('#vpnJumpPanel summary').click();
 
   await page.locator('#vpnJumpHost').fill(jump.host);
