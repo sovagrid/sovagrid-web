@@ -198,8 +198,8 @@ function resetAllTerminals(closeRemote = false) {
 
 function terminalPalette() {
   return document.documentElement?.dataset?.theme === "light"
-    ? { background: "#eef4f1", foreground: "#18312d", cursor: "#17694c", selectionBackground: "#b9ddc9" }
-    : { background: "#07151a", foreground: "#d4ebdf", cursor: "#80e1af", selectionBackground: "#31564e" };
+    ? { background: "#f2f4f6", foreground: "#20252b", cursor: "#216f5f", selectionBackground: "#d7e6e0" }
+    : { background: "#15181a", foreground: "#edf0f2", cursor: "#83d5bf", selectionBackground: "#374b46" };
 }
 
 function createTerminalScreen(terminalClientForTab = terminalClient) {

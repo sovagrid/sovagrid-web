@@ -20,7 +20,7 @@
     document.documentElement.dataset.theme = resolved;
     document.documentElement.dataset.themeChoice = choice;
     const themeColor = document.querySelector('meta[name="theme-color"]');
-    themeColor?.setAttribute("content", resolved === "light" ? "#f3f7f5" : "#0a1119");
+    themeColor?.setAttribute("content", resolved === "light" ? "#f6f7f8" : "#141617");
     const colorScheme = document.querySelector('meta[name="color-scheme"]');
     colorScheme?.setAttribute("content", resolved);
     for (const select of document.querySelectorAll("[data-theme-select]")) select.value = choice;

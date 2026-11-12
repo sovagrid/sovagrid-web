@@ -1,29 +1,119 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
  * Copyright (C) 2026 Jigokuraku01
  * Additional author attribution terms: see ATTRIBUTION.md. */
-.host-backups-panel { margin-top: 18px; }
-.host-backups-panel #hostBackupPlan,
-.host-backups-panel #hostBackupStatus { display: block; margin: 12px 0; line-height: 1.5; }
-.host-backups-panel .backups-restore-active p { margin: 8px 0 12px; }
-.host-backups-panel .backups-restore-active .backup-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.host-backups-panel .backups-restore-active .backup-card-actions button { min-height: 40px; }
-#hostBackupCreateSummary, #hostBackupRecoverSummary { white-space: pre-line; overflow-wrap: anywhere; }
-.host-portable-downloads { margin: 14px 0 18px; padding: 14px; border: 1px solid var(--line, #64748b); border-radius: 12px; }
-.host-portable-pending { margin: 14px 0 18px; padding: 14px; border: 1px solid var(--accent, #2563eb); border-radius: 12px; }
-.host-portable-pending p { margin: 8px 0 12px; line-height: 1.5; overflow-wrap: anywhere; }
-.host-portable-pending .backup-card-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.host-portable-pending .backup-card-actions button { min-height: 40px; }
-.host-portable-downloads p { margin: 0 0 10px; line-height: 1.5; }
-.host-portable-downloads a { overflow-wrap: anywhere; }
-.host-portable-files { display: grid; gap: 10px; }
-.host-portable-file { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.host-portable-file span { font-weight: 600; }
-.host-portable-file .secondary-button { min-height: 40px; text-align: center; }
+.host-backups-panel {
+  margin-top: 16px;
+}
+
+.host-backups-panel #hostBackupPlan, .host-backups-panel #hostBackupStatus {
+  display: block;
+  margin: 12px 0;
+  line-height: 1.5;
+}
+
+.host-backups-panel .backups-restore-active p {
+  margin: 8px 0 12px;
+}
+
+.host-backups-panel .backups-restore-active .backup-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.host-backups-panel .backups-restore-active .backup-card-actions button {
+  min-height: 44px;
+}
+
+#hostBackupCreateSummary, #hostBackupRecoverSummary {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.host-portable-downloads {
+  margin: 16px 0 16px;
+  padding: 16px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: 12px;
+}
+
+.host-portable-pending {
+  margin: 16px 0 16px;
+  padding: 16px;
+  border: 1px solid var(--sg-accent);
+  border-radius: 12px;
+}
+
+.host-portable-pending p {
+  margin: 8px 0 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.host-portable-pending .backup-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.host-portable-pending .backup-card-actions button {
+  min-height: 44px;
+}
+
+.host-portable-downloads p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.host-portable-downloads a {
+  overflow-wrap: anywhere;
+}
+
+.host-portable-files {
+  display: grid;
+  gap: 8px;
+}
+
+.host-portable-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.host-portable-file span {
+  font-weight: 500;
+}
+
+.host-portable-file .secondary-button {
+  min-height: 44px;
+  text-align: center;
+}
+
 @media (max-width: 760px) {
-  .host-backups-panel .backups-restore-active .backup-card-actions { flex-direction: column; }
-  .host-backups-panel .backups-restore-active .backup-card-actions button { width: 100%; }
-  .host-portable-file { align-items: stretch; flex-direction: column; }
-  .host-portable-file .secondary-button { width: 100%; }
-  .host-portable-pending .backup-card-actions { flex-direction: column; }
-  .host-portable-pending .backup-card-actions button { width: 100%; }
+  .host-backups-panel .backups-restore-active .backup-card-actions {
+    flex-direction: column;
+  }
+
+  .host-backups-panel .backups-restore-active .backup-card-actions button {
+    width: 100%;
+  }
+
+  .host-portable-file {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .host-portable-file .secondary-button {
+    width: 100%;
+  }
+
+  .host-portable-pending .backup-card-actions {
+    flex-direction: column;
+  }
+
+  .host-portable-pending .backup-card-actions button {
+    width: 100%;
+  }
+
 }
