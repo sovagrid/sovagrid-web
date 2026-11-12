@@ -274,16 +274,23 @@ h1,h2,p {
 
 .login-aside {
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
-  align-items: center;
-  padding: 64px;
+  align-items: flex-start;
+  padding: 128px 64px 64px;
   background: var(--sg-page);
 }
 
 .aside-content {
-  position: relative;
+  position: sticky;
+  top: 128px;
   max-width: 520px;
+}
+
+.login-aside .eyebrow {
+  font-size: .8125rem;
+  line-height: 1.5;
+  margin: 0 0 16px;
 }
 
 .live-pill,.status-badge,.count-pill {

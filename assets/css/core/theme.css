@@ -103,6 +103,16 @@ html, body {
   color: var(--sg-text);
 }
 
+/* Native choice controls keep their own dimensions inside the shared forms. */
+:root input[type="checkbox"], :root input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
+  accent-color: var(--sg-accent);
+}
+
 body {
   background: var(--sg-page);
 }
