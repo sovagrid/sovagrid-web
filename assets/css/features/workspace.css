@@ -261,17 +261,18 @@
 .workspace-link {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   width: 100%;
-  min-height: 36px;
-  padding: 8px 12px;
+  min-height: 40px;
+  padding: 8px 16px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 10px;
   background: transparent;
   color: var(--sg-muted);
   text-align: left;
   font-size: 0.9375rem;
   font-weight: 500;
+  position: relative;
 }
 
 .workspace-link>span:first-child {
@@ -288,9 +289,20 @@
 }
 
 .workspace-link.active {
-  border-color: var(--sg-border);
-  background: var(--sg-surface-raised);
+  border-color: var(--sg-accent-border);
+  background: var(--sg-accent-bg);
   color: var(--sg-text);
+}
+
+.workspace-link.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--sg-accent);
 }
 
 .workspace-link.active>span:first-child {
@@ -341,9 +353,9 @@
 }
 
 .permission-row p,.quick-panel>p,.panel-intro {
-  font-size: 0.75rem;
+  font-size: .875rem;
   color: var(--sg-muted);
-  line-height: 1.55;
+  line-height: 1.6;
   margin: 8px 0 0;
 }
 

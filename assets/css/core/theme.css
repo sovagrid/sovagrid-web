@@ -3,107 +3,122 @@
  * Additional author attribution terms: see ATTRIBUTION.md. */
 /* Palette and rhythm adapted from unslop by Damir Sokolovsky
  * https://heydamir.design/unslop — CC BY 4.0.
- * Theme preference is resolved before first paint by core/theme.js. */
-:root[data-theme-choice="dark"] { color-scheme: dark; }
-:root[data-theme-choice="light"] { color-scheme: light; }
-:root[data-theme-choice="system"] { color-scheme: dark; }
-@media (prefers-color-scheme: light) {
-  :root[data-theme-choice="system"] { color-scheme: light; }
+ * The richer revision follows the user's requested SovaGrid visual direction. */
+:root[data-theme-choice="dark"] {
+  color-scheme: dark;
 }
+
+:root[data-theme-choice="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme-choice="system"] {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-theme-choice="system"] {
+    color-scheme: light;
+  }
+
+}
+
 :root {
-  --sg-page: #141617;
-  --sg-text: #edf0f2;
-  --sg-surface: #1b1e20;
-  --sg-surface-soft: #202427;
-  --sg-surface-raised: #292d31;
-  --sg-sidebar: #171a1c;
-  --sg-input: #181b1e;
-  --sg-border: #34393e;
-  --sg-border-strong: #505861;
-  --sg-muted: #b0b6be;
-  --sg-muted-soft: #989fa9;
-  --sg-accent: #83d5bf;
-  --sg-accent-bright: #a6e2d2;
-  --sg-accent-bg: #292d31;
-  --sg-accent-border: #505861;
-  --sg-on-accent: #172621;
-  --sg-primary: #e9edef;
-  --sg-primary-hover: #ffffff;
-  --sg-on-primary: #1b2023;
-  --sg-positive: #83d5bf;
-  --sg-positive-bg: #21362f;
-  --sg-hero-start: #1b1e20;
-  --sg-hero-end: #1b1e20;
-  --sg-code-bg: #15181a;
-  --sg-terminal-bg: #15181a;
+  --sg-page: #131b20;
+  --sg-text: #eff5f6;
+  --sg-surface: #1c282f;
+  --sg-surface-soft: #213139;
+  --sg-surface-raised: #293e47;
+  --sg-sidebar: #0c171d;
+  --sg-input: #16232a;
+  --sg-border: #344851;
+  --sg-border-strong: #58717c;
+  --sg-muted: #bac8cf;
+  --sg-muted-soft: #a5b8c2;
+  --sg-accent: #6bdcc6;
+  --sg-accent-bright: #91e7d5;
+  --sg-accent-bg: #22423f;
+  --sg-accent-border: #47756c;
+  --sg-on-accent: #0c2a24;
+  --sg-primary: #66ddc2;
+  --sg-primary-hover: #8be8d2;
+  --sg-on-primary: #0d2d26;
+  --sg-positive: #7edcc1;
+  --sg-positive-bg: #21483c;
+  --sg-hero-start: #14383c;
+  --sg-hero-end: #14383c;
+  --sg-code-bg: #111e24;
+  --sg-terminal-bg: #111e24;
   --sg-error: #ffaaa8;
   --sg-error-bg: #3c272a;
   --sg-warn-bg: #352e23;
   --sg-warn-text: #e8c28c;
-  --sg-brand: #292d31;
-  --sg-brand-eye: #edf0f2;
-  --sg-login-bg: #1b1e20;
-  --sg-login-border: #34393e;
+  --sg-brand: #66ddc2;
+  --sg-brand-eye: #0d2d26;
+  --sg-login-bg: #1c282f;
+  --sg-login-border: #344851;
   --sg-offline-bg: #3c272a;
   --sg-offline-text: #ffaaa8;
-  --sg-chart-grid: #34393e;
-  --sg-chart-area: #83d5bf18;
-  --sg-chart-line: #83d5bf;
+  --sg-chart-grid: #344851;
+  --sg-chart-area: #66ddc225;
+  --sg-chart-line: #66ddc2;
   --sg-modal-shadow: #00000000;
   --sg-modal-backdrop: #090b0dc4;
   --sg-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --sg-metric-feature: #1c3b38;
+  --sg-panel-shadow: #00000000;
 }
 
 :root[data-theme="light"] {
-  --sg-page: #f6f7f8;
-  --sg-text: #20252b;
+  --sg-page: #edf2f4;
+  --sg-text: #172d37;
   --sg-surface: #ffffff;
-  --sg-surface-soft: #f6f7f8;
-  --sg-surface-raised: #edf0f2;
-  --sg-sidebar: #f0f2f4;
+  --sg-surface-soft: #f2f6f7;
+  --sg-surface-raised: #e7eff1;
+  --sg-sidebar: #14252d;
   --sg-input: #ffffff;
-  --sg-border: #dce0e4;
-  --sg-border-strong: #aab2bc;
-  --sg-muted: #555e69;
-  --sg-muted-soft: #606a76;
-  --sg-accent: #216f5f;
-  --sg-accent-bright: #175c4e;
-  --sg-accent-bg: #edf0f2;
-  --sg-accent-border: #aab2bc;
+  --sg-border: #d0dce1;
+  --sg-border-strong: #91a7b2;
+  --sg-muted: #49616e;
+  --sg-muted-soft: #566d79;
+  --sg-accent: #0a7166;
+  --sg-accent-bright: #075c53;
+  --sg-accent-bg: #e0f1ec;
+  --sg-accent-border: #8eb8ad;
   --sg-on-accent: #ffffff;
-  --sg-primary: #263139;
-  --sg-primary-hover: #3a454e;
+  --sg-primary: #087c70;
+  --sg-primary-hover: #066358;
   --sg-on-primary: #ffffff;
-  --sg-positive: #216f5f;
-  --sg-positive-bg: #e7f2ed;
-  --sg-hero-start: #ffffff;
-  --sg-hero-end: #ffffff;
-  --sg-code-bg: #f2f4f6;
-  --sg-terminal-bg: #f2f4f6;
+  --sg-positive: #087461;
+  --sg-positive-bg: #e0f1e8;
+  --sg-hero-start: #15383f;
+  --sg-hero-end: #15383f;
+  --sg-code-bg: #edf3f5;
+  --sg-terminal-bg: #edf3f5;
   --sg-error: #a43036;
   --sg-error-bg: #fceef0;
   --sg-warn-bg: #faf0df;
   --sg-warn-text: #79521d;
-  --sg-brand: #263139;
+  --sg-brand: #087c70;
   --sg-brand-eye: #ffffff;
   --sg-login-bg: #ffffff;
-  --sg-login-border: #dce0e4;
+  --sg-login-border: #d0dce1;
   --sg-offline-bg: #fceef0;
   --sg-offline-text: #a43036;
-  --sg-chart-grid: #dce0e4;
-  --sg-chart-area: #216f5f16;
-  --sg-chart-line: #216f5f;
+  --sg-chart-grid: #d5e1e5;
+  --sg-chart-area: #087c701c;
+  --sg-chart-line: #087c70;
   --sg-modal-shadow: #18222c16;
   --sg-modal-backdrop: #14191f80;
+  --sg-metric-feature: #e2f1ec;
+  --sg-panel-shadow: #142d3a0c;
 }
 
-/* Shared component bindings for both device themes. */
 html, body {
   background: var(--sg-page);
   color: var(--sg-text);
 }
 
-/* Native choice controls keep their own dimensions inside the shared forms. */
 :root input[type="checkbox"], :root input[type="radio"] {
   width: 16px;
   height: 16px;
@@ -118,7 +133,7 @@ body {
 }
 
 .eyebrow, .section-tag {
-  color: var(--sg-muted);
+  color: var(--sg-accent);
 }
 
 .login-card h1 span, .login-aside h2 em {
@@ -258,7 +273,23 @@ body {
 
 .sidebar {
   background: var(--sg-sidebar);
-  border-color: var(--sg-border);
+  border-color: #304b57;
+  --sg-text: #eef5f7;
+  --sg-muted: #afc2cc;
+  --sg-muted-soft: #9aafbb;
+  --sg-surface: #14252d;
+  --sg-surface-soft: #1c333d;
+  --sg-surface-raised: #24404a;
+  --sg-border: #304b57;
+  --sg-border-strong: #4e7280;
+  --sg-accent: #76e1cd;
+  --sg-accent-bg: #1b4947;
+  --sg-accent-border: #3c7771;
+  --sg-positive: #83ddbe;
+  --sg-error: #ffb1ab;
+  --sg-brand: #66ddc2;
+  --sg-brand-eye: #0d2d26;
+  color: var(--sg-text);
 }
 
 .sidebar-heading, .sidebar-heading span, .server-item, .workspace-link, .text-button, .refresh-time, .section-caption {
@@ -299,8 +330,12 @@ body {
 
 .add-server-button {
   background: var(--sg-accent-bg);
-  color: var(--sg-accent);
+  color: var(--sg-text);
   border-color: var(--sg-accent-border);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .875rem;
 }
 
 .add-server-button:hover {
@@ -316,8 +351,24 @@ body {
 }
 
 .hero-card {
-  background: var(--sg-surface);
-  border-color: var(--sg-border);
+  background: var(--sg-hero-start);
+  border-color: #3a6068;
+  --sg-text: #f0f8f8;
+  --sg-muted: #bdd1d6;
+  --sg-accent: #81e5cd;
+  --sg-border: #3a6068;
+  --sg-offline-bg: #523539;
+  --sg-offline-text: #ffc4bf;
+  --sg-warn-bg: #4b3d2b;
+  --sg-warn-text: #f3d29e;
+  --sg-positive: #92e3c5;
+  --sg-positive-bg: #285345;
+  color: var(--sg-text);
+  min-height: 184px;
+  padding: 28px 32px;
+  gap: 32px;
+  flex-wrap: wrap;
+  border-radius: 20px;
 }
 
 .hero-card p, .vpn-hero small, .start-callout p:last-child {
@@ -332,6 +383,7 @@ body {
   background: var(--sg-surface);
   border-color: var(--sg-border);
   color: var(--sg-text);
+  box-shadow: 0 2px 6px var(--sg-panel-shadow);
 }
 
 .metric-label, .metric-card p, .panel-intro, .permission-row p, .quick-panel>p, .field-help, .no-incidents, .empty-state p, .start-card p, .start-footnote, .process-status {
