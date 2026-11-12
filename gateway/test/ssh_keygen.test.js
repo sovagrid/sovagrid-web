@@ -16,7 +16,7 @@ test("browser Ed25519 export is accepted by ssh2 and OpenSSH with the matching p
     crypto: webcrypto, btoa, TextEncoder, Uint8Array, isSecureContext: true,
     document: { getElementById: () => null },
   });
-  vm.runInContext(fs.readFileSync(new URL("../../ssh-keygen.js", import.meta.url), "utf8"), context);
+  vm.runInContext(fs.readFileSync(new URL("../../assets/js/features/keys/ssh-keygen.js", import.meta.url), "utf8"), context);
   const { publicKey, privateKey } = await context.sovagridSSHKeygen.generateKeyMaterial();
   assert.match(publicKey, /^ssh-ed25519 [A-Za-z0-9+/=]+ sovagrid-browser$/);
   assert.match(privateKey, /^-----BEGIN OPENSSH PRIVATE KEY-----\n/);
