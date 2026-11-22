@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import test from "node:test";
-import { createHandler, DirectTerminalSessions } from "../server.js";
+import { createHandler, DirectTerminalSessions, previewTargetInstall } from "../server.js";
 import { MAX_SSH_HOPS, withSshRouteSocket } from "../src/ssh/route.js";
 import { probeTargetReadOnly } from "../src/ssh/transport.js";
 
@@ -30,6 +30,36 @@ test("open a real ssh2 route through two pinned intermediaries and stop at a cha
     () => assert.fail("target must not be contacted after a mismatching relay key")), /HOST_KEY_CHANGED/);
   assert.deepEqual(trace, ["auth entry", "forward entry"]);
   assert.deepEqual(changedRoute.map((hop) => hop.password), ["", ""]);
+});
+
+test("Agent preflight reaches the target twice through the verified chain with independent credentials", { timeout: 12000 }, async (t) => {
+  const { trace, startNode } = fixture((cleanup) => t.after(cleanup));
+  const hubEndpoint = { host: "192.0.2.10", port: 2222 };
+  const target = await startNode("target", null, { targetKind: "missing", hubEndpoint });
+  const relay = await startNode("relay", target());
+  const entry = await startNode("entry", relay());
+  const knownRoute = () => ({ ...target(), hops: [entry(), relay()], name: "Test agent",
+    hub_host: hubEndpoint.host, hub_port: hubEndpoint.port, local_port: 8765 });
+  const input = knownRoute();
+  const summary = input.hops.map(({ host, port, fingerprint }) => ({ host, port, fingerprint }));
+  const reply = await previewTargetInstall(input);
+  assert.deepEqual(reply, {
+    protocol: 1, action: "install_preview", writes: false, scope: "entered_target",
+    host: HOST, port: target().port, name: "Test agent",
+    hub_endpoint: { ...hubEndpoint, local_port: 8765 }, target_kind: "missing",
+    hub_route: "reachable", preflight_passed: true, source_verification_required: true,
+    reverify_required: true, host_key_fingerprint: target().fingerprint, hops: summary,
+  });
+  const once = ["auth entry", "forward entry", "auth relay", "forward relay", "auth target", "operation"];
+  assert.deepEqual(trace, [...once, ...once]);
+  assert.deepEqual([input.password, ...input.hops.map((hop) => hop.password)], ["", "", ""]);
+
+  trace.length = 0;
+  const changed = knownRoute();
+  changed.hops[1].fingerprint = entry().fingerprint;
+  await assert.rejects(previewTargetInstall(changed), /HOST_KEY_CHANGED/);
+  assert.deepEqual(trace, ["auth entry", "forward entry"]);
+  assert.deepEqual([changed.password, ...changed.hops.map((hop) => hop.password)], ["", "", ""]);
 });
 
 test("Web verifies each key and opens a live terminal through two SSH jumps", { timeout: 12000 }, async (t) => {

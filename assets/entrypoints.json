@@ -27,6 +27,7 @@
     "assets/js/features/vpn/actions.js",
     "assets/js/features/servers/agent-features-contract.js",
     "assets/js/features/servers/setup.js",
+    "assets/js/features/servers/agent-enrollment.js",
     "assets/js/app/bootstrap.js"
   ],
   "amnezia.js": [

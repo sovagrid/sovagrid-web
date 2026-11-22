@@ -18,7 +18,11 @@ export const MAX_JUMP_BODY = 160 * 1024;
 
 export const MAX_ROUTE_BODY = 1200 * 1024;
 
+export const MAX_AGENT_ROUTE_FRAME = 1280 * 1024;
+
 export const MAX_SSH_HOPS = 16;
+
+export const MIN_AGENT_ROUTE_HOPS = 2;
 
 export const MAX_AGENT_REPLY = 32 * 1024;
 
@@ -70,7 +74,7 @@ export const DIRECT_RESPONSE_OUTPUT = 64 * 1024;
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-export const AGENT_ACTIONS = new Set(["prepare", "apply", "resume", "cleanup", "interrupt", "status", "list",
+export const AGENT_ACTIONS = new Set(["prepare", "apply", "resume", "cleanup", "interrupt", "status", "list", "capabilities",
   "agent-features-preview", "agent-features-apply",
   "managed-monitoring-preview", "managed-monitoring-apply",
   "vpn-source-preview", "vpn-source-apply", "vpn-source-recover",

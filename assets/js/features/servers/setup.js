@@ -22,7 +22,7 @@ async function addServer(event) {
 }
 
 const serverSetup = { seq: 0, busy: false, phase: null, controllers: new Set(), mode: "ssh",
-  reviewed: null, changedPin: false, kind: null, jobs: [], recovery: null, job: null, pollTimer: null };
+  reviewed: null, changedPin: false, kind: null, jobs: [], recovery: null, job: null, pollTimer: null, chainInstaller: null };
 const serverSetupFingerprintPattern = /^SHA256:[A-Za-z0-9+/]{43}$/;
 const serverSetupHostKeyBlobPattern = /^[A-Za-z0-9+/]+={0,2}$/;
 function serverSetupHostKeyBlobValid(value) {
@@ -98,8 +98,10 @@ function serverSetupRenderJobs() {
   if (pending.some((row) => row.request_id === previous)) select.value = previous;
   else { select.value = ""; serverSetup.recovery = null; }
   $("serverSetupRecovery").hidden = pending.length === 0;
-  $("serverSetupRecoveryChoice").textContent = serverSetup.recovery ?
-    `Выбрана «${serverSetup.recovery.name}». Введите тот же адрес и SSH-пользователя, затем сверьте ключ.` : "";
+  const selected = serverSetup.recovery;
+  $("serverSetupRecoveryChoice").textContent = !selected ? "" : selected.hop_count ?
+    `Выбрана «${selected.name}». Воссоздайте исходный маршрут из ${selected.hop_count} переходов и сверьте все ключи.` :
+    `Выбрана «${selected.name}». Введите тот же адрес и SSH-пользователя, затем сверьте ключ.`;
 }
 function serverSetupRenderJob() {
   const job = serverSetup.job;
@@ -111,6 +113,12 @@ function serverSetupRenderJob() {
   $("serverSetupJobHubFingerprint").textContent = job.hub_fingerprint || "—";
   $("serverSetupJobSource").textContent = job.source_commits?.["sovagrid-agent"]?.slice(0, 12) || "—";
   $("serverSetupJobId").textContent = job.request_id;
+  const routeRow = $("serverSetupJobRouteRow");
+  if (routeRow) {
+    routeRow.hidden = !job.hop_count;
+    $("serverSetupJobRoute").textContent = job.hop_count ?
+      globalThis.sovagridSshRoute?.summary() || String(job.hop_count) : "";
+  }
   $("serverSetupJobStatus").textContent = job.phase === "active" ?
     "Agent установлен и подключён. Сервер появится в списке после обновления панели." :
     job.cleanup_required ? "Установка требует проверки и очистки перед повторной попыткой." :
@@ -144,14 +152,17 @@ function serverSetupRender() {
     !serverSetup.reviewed || serverSetup.changedPin || !$("serverSetupTrust").checked;
   $("serverSetupStatusButton").textContent = serverSetup.phase === "status" ?
     "Проверяем состояние…" : "Проверить состояние для Agent";
-  $("serverSetupInstallPanel").hidden = !ssh || !serverSetup.reviewed || serverSetup.changedPin ||
+  const installRouteReady = globalThis.serverSetupInstallRouteReady?.() ?? false;
+  $("serverSetupInstallPanel").hidden = !installRouteReady || !ssh || !serverSetup.reviewed || serverSetup.changedPin ||
     !$("serverSetupTrust").checked || (!serverSetup.recovery && serverSetup.kind !== "missing") || Boolean(serverSetup.job);
   $("serverSetupInstallFields").hidden = Boolean(serverSetup.recovery);
   $("serverSetupInstallHeading").textContent = serverSetup.recovery ? "Возобновить установку" : "Установить Agent на этот сервер";
   $("serverSetupInstallIntro").textContent = serverSetup.recovery ?
-    "Введите SSH-данные заново. Будет проверена прежняя запись, ключ сервера и временный пакет. Agent не запустится до отдельного подтверждения." :
-    "Для установки снова введите SSH-пароль или выберите ключ выше. Сначала проверим связь без изменений, затем запишем временный пакет для отдельного подтверждения.";
-  $("serverSetupPrepareButton").disabled = serverSetup.busy || !serverSetupAllowed() || !serverSetup.reviewed ||
+    "Введите SSH-данные заново. Проверим прежнюю запись, ключи и временный пакет. Agent запустится после отдельного подтверждения." :
+    (serverSetup.reviewed?.hops ?
+      "Снова введите SSH-доступ к цели и каждому переходу. Проверим, видит ли целевой сервер Hub, и подготовим пакет Agent." :
+      "Для установки снова введите SSH-пароль или выберите ключ выше. Сначала проверим связь без изменений, затем запишем временный пакет для отдельного подтверждения.");
+  $("serverSetupPrepareButton").disabled = !installRouteReady || serverSetup.busy || !serverSetupAllowed() || !serverSetup.reviewed ||
     serverSetup.changedPin || !$("serverSetupTrust").checked;
   $("serverSetupPrepareButton").textContent = serverSetup.phase === "prepare" || serverSetup.phase === "resume" ?
     "Подготавливаем установку…" : serverSetup.recovery ? "Проверить и восстановить" : "3. Проверить связь и подготовить установку";
@@ -198,6 +209,7 @@ function serverSetupReset() {
   serverSetup.mode = "ssh";
   serverSetup.jobs = [];
   serverSetup.recovery = null;
+  serverSetup.chainInstaller = null;
   serverSetupRenderJobs();
   $("serverSetupHost").value = "";
   $("serverSetupPort").value = "22";
@@ -278,7 +290,10 @@ async function serverSetupApi(path, value, timeoutMs, seq) {
   try {
     if (value.hops) {
       const bytes = new TextEncoder().encode(body);
-      const withinLimit = bytes.byteLength <= globalThis.sovagridSshRoute?.maximumBytes();
+      const limit = globalThis.sovagridSshRoute?.maximumBytes();
+      const installRequest = path.endsWith("/target-install-preview") || /\/agent\/(prepare|resume)$/.test(path);
+      const maximum = installRequest ? Math.min(limit, serverSetup.chainInstaller?.max_body_bytes) : limit;
+      const withinLimit = bytes.byteLength <= maximum;
       bytes.fill(0);
       if (!withinLimit) throw new Error("ROUTE_TOO_LARGE");
     }
@@ -501,6 +516,7 @@ function serverSetupSelectRecovery() {
   $("serverSetupApplyConfirm").checked = false;
   serverSetupRenderJobs();
   serverSetupRender();
+  if (serverSetup.recovery?.hop_count) void serverSetupLoadChainInstaller();
 }
 function validServerPlatform(platform) {
   if (!platform || typeof platform !== "object" || Array.isArray(platform)) return false;
@@ -570,115 +586,6 @@ async function serverSetupReadCredentials(seq, reviewed, { rootOnly = true, clea
   } finally {
     if (clear) serverSetupClearSecrets();
     password = private_key = passphrase = "";
-  }
-}
-function serverSetupInstallFields() {
-  const name = $("serverSetupInstallName").value.trim();
-  const hub_host = $("serverSetupHubHost").value.trim();
-  const hub_port = Number($("serverSetupHubPort").value);
-  const local_port = Number($("serverSetupLocalPort").value);
-  if (!name || name.length > 80 || /[\r\n\x00-\x1f]/.test(name)) throw new Error("INVALID_NAME");
-  if (!hub_host || hub_host.length > 45 || !/^[0-9a-fA-F:.]+$/.test(hub_host) ||
-      !Number.isSafeInteger(hub_port) || hub_port < 1 || hub_port > 65535 ||
-      !Number.isSafeInteger(local_port) || local_port < 1024 || local_port > 65535)
-    throw new Error("INVALID_ENDPOINT");
-  return { name, hub_host, hub_port, local_port };
-}
-async function serverSetupPrepare() {
-  if (serverSetup.reviewed?.hops || globalThis.sovagridSshRoute?.enabled()) return;
-  const useJump = Boolean(globalThis.sovagridDirectSSH?.jumpEnabled?.());
-  if (serverSetup.busy || !serverSetupAllowed() || !serverSetup.reviewed ||
-      !$("serverSetupTrust").checked || serverSetup.changedPin || serverSetup.job) return;
-  const recovery = serverSetup.recovery;
-  if (!recovery && serverSetup.kind !== "missing") return;
-  let fields;
-  try { fields = recovery ? null : serverSetupInstallFields(); }
-  catch (error) {
-    serverSetupError(error.message === "INVALID_NAME" ? "Введите короткое название сервера." :
-      "Укажите IP и SSH-порт Hub, доступные новому серверу, и локальный порт Agent.");
-    return;
-  }
-  const reviewed = { ...serverSetup.reviewed };
-  const jump = useJump ? globalThis.sovagridDirectSSH?.reviewedJump?.() : null;
-  if ((useJump && (!jump || !reviewed.viaJump || reviewed.jumpHost !== jump.host ||
-      reviewed.jumpPort !== jump.port || reviewed.jumpFingerprint !== jump.fingerprint ||
-      !serverSetupHostKeyBlobValid(reviewed.host_key_blob))) ||
-      (!useJump && reviewed.viaJump)) {
-    serverSetupError("Маршрут SSH изменился. Сверьте ключи обоих серверов заново."); return;
-  }
-  const seq = ++serverSetup.seq;
-  const token = state.token;
-  serverSetup.busy = true;
-  serverSetup.phase = recovery ? "resume" : "prepare";
-  serverSetupClearError();
-  serverSetupRender();
-  let ssh, jumpCredentials;
-  try {
-    ssh = await serverSetupReadCredentials(seq, reviewed);
-    if (seq !== serverSetup.seq || state.token !== token) throw new Error("STALE_REQUEST");
-    if (jump) {
-      jumpCredentials = await globalThis.sovagridDirectSSH.installJumpCredentials(seq, jump);
-      if (seq !== serverSetup.seq || state.token !== token ||
-          globalThis.sovagridDirectSSH.reviewedJump()?.fingerprint !== jump.fingerprint ||
-          (serverSetupPin(reviewed.host, reviewed.port) &&
-            serverSetupPin(reviewed.host, reviewed.port) !== reviewed.fingerprint))
-        throw new Error("STALE_REQUEST");
-    }
-    if (recovery) {
-      const payload = { request_id: recovery.request_id, ...ssh,
-        ...(jump ? { host_key_blob: reviewed.host_key_blob, jump: { ...jumpCredentials } } : {}) };
-      const reply = await serverSetupApi("/api/v1/browser-ssh/agent/resume",
-        payload, 720000, seq);
-      if (seq !== serverSetup.seq || state.token !== token) return;
-      if (!serverSetupJobPreviewValid(reply) || reply.request_id !== recovery.request_id)
-        throw new Error("INVALID_RESPONSE");
-      serverSetup.job = reply;
-    } else {
-      const { host_key_blob: _blob, ...previewJump } = jumpCredentials || {};
-      const previewPayload = { ...ssh, ...fields,
-        ...(jump ? { jump: previewJump } : {}) };
-      const preview = await serverSetupApi("/api/v1/browser-ssh/target-install-preview",
-        previewPayload, 45000, seq);
-      if (seq !== serverSetup.seq || state.token !== token) return;
-      if (preview?.protocol !== 1 || preview.action !== "install_preview" ||
-          preview.host !== reviewed.host || preview.port !== reviewed.port ||
-          preview.host_key_fingerprint !== reviewed.fingerprint || preview.writes !== false ||
-          (jump && (preview.jump_host !== jump.host || preview.jump_port !== jump.port ||
-            preview.jump_host_key_fingerprint !== jump.fingerprint)))
-        throw new Error("INVALID_RESPONSE");
-      if (preview.target_kind !== "missing" || preview.hub_route !== "reachable" ||
-          preview.preflight_passed !== true)
-        throw new Error(preview.hub_route === "unreachable" ? "HUB_ROUTE_BLOCKED" : "TARGET_NOT_EMPTY");
-      const payload = { ...ssh, ...fields,
-        ...(jump ? { host_key_blob: reviewed.host_key_blob, jump: { ...jumpCredentials } } : {}) };
-      const reply = await serverSetupApi("/api/v1/browser-ssh/agent/prepare", payload, 720000, seq);
-      if (seq !== serverSetup.seq || state.token !== token) return;
-      if (!serverSetupJobPreviewValid(reply)) throw new Error("INVALID_RESPONSE");
-      serverSetup.job = reply;
-    }
-    $("serverSetupApplyConfirm").checked = false;
-    $("serverSetupResult").hidden = true;
-    await serverSetupLoadJobs();
-  } catch (error) {
-    if (seq === serverSetup.seq) {
-      if (error.message === "HOST_KEY_CHANGED") serverSetupInvalidate();
-      const guidance = error.message === "INVALID_USERNAME" ? "Введите пользователя SSH без пробелов." :
-        error.message === "ROOT_REQUIRED" ? "Для автоматической установки нужен SSH-вход пользователя root." :
-        error.message === "KEY_NOT_SAVED" ? "Сначала нажмите «Скачать приватный» и сохраните файл ключа." :
-        error.message === "INVALID_KEY" || error.message === "FILE_READ_FAILED" ? "Выберите читаемый приватный ключ до 64 КиБ и проверьте парольную фразу." :
-        error.message === "PASSWORD_INVALID" ? "Введите пароль SSH длиной до 1024 символов." :
-        error.message === "HUB_ROUTE_BLOCKED" ? "Новый сервер не может подключиться к SSH-порту Hub. Проверьте IP, порт и сеть." :
-        error.message === "TARGET_NOT_EMPTY" ? "На сервере найдена существующая или конфликтующая установка. Выберите её в списке восстановления либо проверьте вручную." :
-        serverSetupExplain(error);
-      serverSetupError(error.requestId ? `${guidance} ID: ${error.requestId}` : guidance);
-      void serverSetupLoadJobs();
-    }
-  } finally {
-    if (ssh) for (const key of ["password", "private_key", "passphrase"]) ssh[key] = "";
-    if (jumpCredentials) for (const key of ["password", "private_key", "passphrase"]) jumpCredentials[key] = "";
-    if (seq === serverSetup.seq) {
-      serverSetupClearSecrets(); serverSetup.busy = false; serverSetup.phase = null; serverSetupRender();
-    }
   }
 }
 async function serverSetupPollStatus(seq, requestId) {

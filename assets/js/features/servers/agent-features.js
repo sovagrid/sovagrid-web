@@ -67,7 +67,7 @@ function agentFeaturesAccessChanged() {
 }
 function agentFeaturesRoute() {
   const reviewed = serverSetup.reviewed;
-  if (!reviewed || serverSetup.changedPin || !afElement("serverSetupTrust").checked) return null;
+  if (!reviewed || reviewed.hops || serverSetup.changedPin || !afElement("serverSetupTrust").checked) return null;
   let target;
   try { target = serverSetupTarget(); } catch { return null; }
   if (target.host !== reviewed.host || target.port !== reviewed.port) return null;
@@ -95,7 +95,8 @@ function agentFeaturesRender() {
     element.hidden = !allowed;
     element.disabled = !selectedServer();
   }
-  afElement("serverSetupAgentFeaturesButton").hidden = !allowed || serverSetup.job?.phase !== "active";
+  afElement("serverSetupAgentFeaturesButton").hidden = !allowed || serverSetup.job?.phase !== "active" ||
+    Boolean(serverSetup.job.hop_count);
   afElement("agentFeaturesPanel").hidden = !agentFeatures.active;
   afElement("agentFeaturesTerminalHelp").hidden = true;
   if (!agentFeatures.active) return;
@@ -209,7 +210,7 @@ async function agentFeaturesLoadServers() {
   } finally { if (agentFeatures.active && session === agentFeatures.session) agentFeaturesRender(); }
 }
 async function agentFeaturesAfterEnrollment() {
-  if (serverSetup.job?.phase !== "active" || !agentFeaturesAllowed()) return;
+  if (serverSetup.job?.phase !== "active" || serverSetup.job.hop_count || !agentFeaturesAllowed()) return;
   const token = state.token;
   const serverId = serverSetup.job.server_id;
   let target = null;

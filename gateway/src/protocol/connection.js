@@ -4,7 +4,7 @@
 "use strict";
 
 import { exactFields } from "./common.js";
-import { FINGERPRINT, MAX_SSH_HOPS, USERNAME, VPN_CREDENTIAL_FIELDS } from "./constants.js";
+import { FINGERPRINT, MAX_SSH_HOPS, MIN_AGENT_ROUTE_HOPS, USERNAME, VPN_CREDENTIAL_FIELDS } from "./constants.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import net from "node:net";
 
@@ -141,16 +141,16 @@ export function validateTargetRouteStatus(value, { allowHops = false } = {}) {
 }
 
 export function validateTargetInstallPreview(value) {
-  const fields = ["host", "port", "username", "method", "fingerprint", "password",
-    "private_key", "passphrase", "name", "hub_host", "hub_port", "local_port"];
-  const withJump = Object.hasOwn(value ?? {}, "jump");
-  if (!value || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).length !== fields.length + Number(withJump) ||
-      fields.some((key) => !Object.hasOwn(value, key))) {
-    throw new Error("INVALID_INPUT");
-  }
-  const target = validateTargetStatus(Object.fromEntries(fields.slice(0, 8).map((key) => [key, value[key]])));
-  const jump = withJump ? validateTargetStatus(value.jump) : null;
+  const settings = validateTargetInstallSettings(value);
+  const fields = ["name", "hub_host", "hub_port", "local_port"];
+  const route = Object.fromEntries(Object.entries(value).filter(([key]) => !fields.includes(key)));
+  const { target, jump, hops } = validateTargetRouteStatus(route, { allowHops: true });
+  if (hops && hops.length < MIN_AGENT_ROUTE_HOPS) throw new Error("INVALID_INPUT");
+  return { ...target, ...(jump ? { jump } : {}), ...(hops ? { hops } : {}), ...settings };
+}
+
+export function validateTargetInstallSettings(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INVALID_INPUT");
   if (typeof value.name !== "string" || value.name.length < 1 || value.name.length > 80 ||
       value.name !== value.name.trim() || value.name.includes("PRIVATE KEY") ||
       [...value.name].some((char) => char !== " " && /[\p{C}\p{Z}]/u.test(char))) {
@@ -174,7 +174,7 @@ export function validateTargetInstallPreview(value) {
         /^ff[0-9a-f]{2}(?=:|$)/.test(normalizedHubHost) ||
         normalizedHubHost.startsWith("::ffff:")) throw new Error("INVALID_INPUT");
   }
-  return { ...target, ...(jump ? { jump } : {}), name: value.name,
+  return { name: value.name,
     hub_endpoint: { host: normalizedHubHost, port: value.hub_port, local_port: value.local_port } };
 }
 

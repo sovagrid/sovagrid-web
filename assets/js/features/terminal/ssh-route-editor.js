@@ -61,8 +61,8 @@ const sshRouteEditor = (() => {
 
   function eligible() {
     return serverSetupAllowed() && $("addServerDialog").open && serverSetup.mode === "ssh" &&
-      !globalThis.agentFeaturesActive?.() &&
-      !serverSetup.recovery && !serverSetup.job;
+      !globalThis.agentFeaturesActive?.() && !serverSetup.job &&
+      (!serverSetup.recovery || serverSetupChainInstallSupported(serverSetup.recovery.hop_count));
   }
 
   function shownEndpoint(host, port, fallback) {
@@ -95,6 +95,7 @@ const sshRouteEditor = (() => {
 
     const target = shownEndpoint(host.value, port.value, "");
     $("sshRoutePreview").textContent = ["Шлюз панели", ...hops, target || "Целевой сервер"].join(" → ");
+    const installer = enabled() && serverSetupChainInstallSupported(steps.length);
     let next;
     if (!routeReviewed) next = "Сверьте ключ первого перехода и введите его SSH-доступ. Повторите эти два шага на каждом следующем переходе.";
     else if (!target) next = "Укажите адрес и SSH-порт цели.";
@@ -102,11 +103,14 @@ const sshRouteEditor = (() => {
       "Проверьте ключ конечного сервера через указанный маршрут." : "Проверьте ключ конечного сервера.";
     else if (serverSetup.changedPin || !$("serverSetupTrust").checked)
       next = "Сверьте отпечаток конечного сервера по доверенному источнику.";
-    else if (serverSetup.kind === "missing" && !enabled())
+    else if (serverSetup.recovery?.hop_count && installer)
+      next = "Введите реквизиты цели и переходов заново, затем восстановите установку ниже.";
+    else if (serverSetup.kind === "missing" && (!enabled() || installer))
       next = "Для мониторинга подготовьте Agent ниже. Чтобы открыть терминал, введите SSH-доступ снова.";
     else if (serverSetup.kind) next = hops.length ?
       "Для терминала снова введите SSH-доступ к цели и переходам." :
       "Для терминала снова введите SSH-доступ к цели.";
+    else if (installer) next = "Введите SSH-доступ к цели и проверьте состояние, чтобы подготовить Agent. Здесь же можно открыть терминал.";
     else if (enabled()) next = "Введите SSH-доступ к цели. По этой цепочке можно открыть терминал или проверить состояние. Для установки Agent выберите прямой маршрут или режим одного перехода.";
     else if (jump) next = "Введите SSH-доступ к цели и повторно к промежуточному хосту. Затем откройте терминал или проверьте состояние для Agent.";
     else next = "Введите SSH-доступ к цели и откройте терминал. Для установки Agent сначала проверьте состояние.";
@@ -149,9 +153,6 @@ const sshRouteEditor = (() => {
     if (!enabled()) return;
     $("directSshJumpToggle").hidden = true;
     $("directSshJumpPanel").hidden = true;
-    $("serverSetupRecovery").hidden = true;
-    $("serverSetupInstallPanel").hidden = true;
-    $("serverSetupPrepareButton").disabled = true;
     $("sshRouteAdd").disabled = serverSetup.busy || steps.length >= limits.max_hops;
     $("sshRouteReverse").disabled = serverSetup.busy;
     $("sshRouteDisable").disabled = serverSetup.busy;
@@ -257,16 +258,20 @@ const sshRouteEditor = (() => {
     hops?.forEach((hop) => { hop.password = hop.private_key = hop.passphrase = ""; });
   }
 
-  async function readCredentials(prefix, seq) {
+  async function readCredentials(prefix, seq, { includeHostKeys = false } = {}) {
     const hops = [];
     const snapshot = secretsRevision;
     try {
       for (const [index, pin] of prefix.entries()) {
-        const { fields } = steps[index];
+        const { fields, review } = steps[index];
         const username = fields.username.value.trim();
         const method = fields.method.value;
         if (!serverSetupUsernamePattern.test(username)) throw problem("ROUTE_USERNAME", index);
         const credentials = { ...pin, username, method, password: "", private_key: "", passphrase: "" };
+        if (includeHostKeys) {
+          if (!serverSetupHostKeyBlobValid(review?.host_key_blob)) throw problem("ROUTE_HOST_KEY", index);
+          credentials.host_key_blob = review.host_key_blob;
+        }
         hops.push(credentials);
         if (method === "password") {
           credentials.password = fields.password.value;
@@ -293,6 +298,7 @@ const sshRouteEditor = (() => {
       ROUTE_PASSWORD: "Введите пароль SSH длиной до 1024 символов.",
       ROUTE_KEY: "Выберите читаемый приватный ключ размером до 64 КиБ.",
       ROUTE_PASSPHRASE: "Парольная фраза ключа слишком длинная.",
+      ROUTE_HOST_KEY: "Снова проверьте ключ перехода перед установкой.",
       ROUTE_TOO_LARGE: "Данные всей цепочки превышают лимит SSH-шлюза.",
     };
     const message = Object.hasOwn(descriptions, error.message) ? descriptions[error.message] : serverSetupExplain(error);
@@ -300,13 +306,14 @@ const sshRouteEditor = (() => {
       `Переход ${error.hop}. ${message}` : message;
   }
 
-  function handleError(error, { target = false } = {}) {
+  function handleError(error, { target = false, allOnUnknown = false } = {}) {
     const message = explain(error);
     if (error.message === "HOST_KEY_CHANGED") {
       if (Number.isInteger(error.hop) && error.hop >= 1 && error.hop <= steps.length) {
         invalidateFrom(error.hop - 1);
         steps[error.hop - 1].fields.details.open = true;
-      } else if (target) serverSetupInvalidate();
+      } else if (allOnUnknown) invalidateFrom(0);
+      else if (target) serverSetupInvalidate();
     }
     clearSecrets();
     if (target) serverSetupError(message); else errorText(message);
@@ -331,7 +338,7 @@ const sshRouteEditor = (() => {
       if (!enabled() || state.token !== token || seq !== serverSetup.seq || !eligible()) return;
       if (!directSshHostKeyReplyValid(reply, target) || !matches(reply.hops, prefix))
         throw new Error("INVALID_RESPONSE");
-      step.review = { ...target, fingerprint: reply.fingerprint };
+      step.review = { ...target, fingerprint: reply.fingerprint, host_key_blob: reply.host_key_blob };
       const saved = serverSetupPin(target.host, target.port, prefix);
       step.fields.fingerprint.textContent = reply.fingerprint;
       step.fields.reviewHint.textContent = saved && saved !== reply.fingerprint ?
@@ -364,6 +371,7 @@ const sshRouteEditor = (() => {
       limits = { max_hops: reply.max_hops, max_body_bytes: reply.max_body_bytes };
       add(false);
       add(false);
+      void serverSetupLoadChainInstaller();
       steps[0].fields.host.focus();
     } catch (error) {
       if (attempt === revision && seq === serverSetup.seq) notice =
@@ -411,6 +419,7 @@ const sshRouteEditor = (() => {
 
   return { enabled, reset, render, confirmed, matches, readCredentials, wipePayload, clearSecrets,
     handleError, collapse: () => steps.forEach((step) => { step.fields.details.open = false; }),
+    summary: () => $("sshRoutePreview").textContent,
     maximumBytes: () => limits?.max_body_bytes };
 })();
 

@@ -5,7 +5,8 @@
 
 import { agentFeaturesMatchesRequest, safeAgentResult } from "../protocol/agent.js";
 import { exactFields } from "../protocol/common.js";
-import { AGENT_ACTIONS, AGENT_ERRORS, AGENT_SOCKET, MAX_AGENT_REPLY, RESTORE_ERRORS, UUID, VPN_JUMP_RESULT_FIELDS } from "../protocol/constants.js";
+import { AGENT_ACTIONS, AGENT_ERRORS, AGENT_SOCKET, MAX_AGENT_REPLY, MAX_AGENT_ROUTE_FRAME,
+  MAX_JUMP_BODY, RESTORE_ERRORS, UUID, VPN_JUMP_RESULT_FIELDS } from "../protocol/constants.js";
 import { safeRestoreResult, validateRestorePayload } from "../protocol/restore.js";
 import net from "node:net";
 
@@ -20,7 +21,7 @@ export function agentTimeoutMs(action) {
   if (action === "wg-control-preview") return 120000;
   if (action === "wg-control-apply") return 720000;
   if (action === "wg-control-recover") return 450000;
-  return ["status", "list", "interrupt"].includes(action) ? 10000 : 720000;
+  return ["status", "list", "interrupt", "capabilities"].includes(action) ? 10000 : 720000;
 }
 
 export function proxyAgent(action, payload, token, { socketPath = AGENT_SOCKET,
@@ -28,9 +29,15 @@ export function proxyAgent(action, payload, token, { socketPath = AGENT_SOCKET,
   if (!AGENT_ACTIONS.has(action) || typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
     throw new Error("AUTH_REQUIRED");
   }
+  const enrollment = action === "prepare" || action === "resume";
+  const hopCount = enrollment && Array.isArray(payload?.hops) ? payload.hops.length : undefined;
+  const request = Buffer.from(JSON.stringify({ action, session_token: token, payload }) + "\n", "utf8");
+  if (request.length > (hopCount === undefined ? MAX_JUMP_BODY : MAX_AGENT_ROUTE_FRAME)) {
+    request.fill(0);
+    throw new Error("INVALID_INPUT");
+  }
   return new Promise((resolve, reject) => {
     const socket = net.createConnection({ path: socketPath });
-    const request = Buffer.from(JSON.stringify({ action, session_token: token, payload }) + "\n", "utf8");
     let output = Buffer.alloc(0);
     let settled = false;
     const finish = (error, result) => {
@@ -64,6 +71,7 @@ export function proxyAgent(action, payload, token, { socketPath = AGENT_SOCKET,
         if (!response || typeof response !== "object" || Array.isArray(response)) throw new Error();
         if (response.ok === true && Object.keys(response).length === 2 && Object.hasOwn(response, "result")) {
           const result = safeAgentResult(action, response.result);
+          if (enrollment && result.hop_count !== hopCount) throw new Error("INSTALLER_UNAVAILABLE");
           const agentFeatures = action.startsWith("agent-features-");
           if ((agentFeatures || action.startsWith("vpn-source-") || action.startsWith("wg-control-") ||
                action.startsWith("amnezia-provision-")) &&

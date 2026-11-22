@@ -6,6 +6,7 @@ import { generateKeyPairSync } from "node:crypto";
 import net from "node:net";
 import ssh2 from "ssh2";
 import { hostKey } from "../../src/protocol/connection.js";
+import { HUB_ROUTE_COMMAND, STATUS_COMMAND } from "../../src/ssh/status-script.js";
 
 export const HOST = "127.0.0.1";
 export const loopback = (port) => ({ host: HOST, port });
@@ -22,7 +23,7 @@ export function fixture(registerCleanup) {
     for (const peer of peers.keys()) peer.end();
     await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
   });
-  async function startNode(username, destination) {
+  async function startNode(username, destination, { targetKind = "agent_only", hubEndpoint } = {}) {
     const { privateKey } = generateKeyPairSync("rsa", {
       modulusLength: 2048,
       privateKeyEncoding: { type: "pkcs1", format: "pem" },
@@ -46,12 +47,22 @@ export function fixture(registerCleanup) {
           peer.on("session", (accept) => {
             const session = accept();
             session.on("exec", (acceptExec, rejectExec, info) => {
-              if (info.command !== "printf check" && !info.command.startsWith("sh -c '")) { rejectExec(); return; }
+              const hubProbe = info.command === HUB_ROUTE_COMMAND;
+              if (info.command !== "printf check" && info.command !== STATUS_COMMAND && !hubProbe) {
+                rejectExec();
+                return;
+              }
               trace.push("operation");
               const channel = acceptExec();
-              channel.on("data", () => {});
+              let input = "";
+              channel.on("data", (chunk) => { if (hubProbe) input += chunk.toString("utf8"); });
               channel.on("end", () => {
-                channel.write(info.command === "printf check" ? "check" : "SG_STATUS_V1:agent_only\n");
+                if (hubProbe) {
+                  const matches = hubEndpoint && input === JSON.stringify(hubEndpoint);
+                  channel.write(matches ? "SG_HUB_ROUTE_V1:reachable\n" : "SG_HUB_ROUTE_V1:unreachable\n");
+                } else {
+                  channel.write(info.command === "printf check" ? "check" : `SG_STATUS_V1:${targetKind}\n`);
+                }
                 channel.exit(0);
                 channel.end();
               });

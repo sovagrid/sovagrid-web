@@ -69,12 +69,13 @@
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
   <script src="assets/js/features/servers/agent-features-contract.js?v=1" defer></script>
-  <script src="assets/js/features/servers/setup.js?v=3" defer></script>
+  <script src="assets/js/features/servers/setup.js?v=4" defer></script>
+  <script src="assets/js/features/servers/agent-enrollment.js?v=1" defer></script>
   <script src="assets/js/app/bootstrap.js?v=3" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=5" defer></script>
-  <script src="assets/js/features/terminal/ssh-route-editor.js?v=2" defer></script>
+  <script src="assets/js/features/terminal/ssh-route-editor.js?v=3" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
-  <script src="assets/js/features/servers/agent-features.js?v=3" defer></script>
+  <script src="assets/js/features/servers/agent-features.js?v=4" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups-restore.js?v=1" defer></script>
@@ -1257,7 +1258,7 @@
       <section id="serverSetupJobReview" class="server-setup-job" aria-labelledby="serverSetupJobHeading" hidden>
         <h3 id="serverSetupJobHeading">Проверка установки</h3>
         <p id="serverSetupJobStatus" role="status"></p>
-        <dl class="server-setup-job-details"><div><dt>Сервер</dt><dd id="serverSetupJobName"></dd></div><div><dt>Система</dt><dd id="serverSetupJobUbuntu"></dd></div><div><dt>Отпечаток Hub</dt><dd><code id="serverSetupJobHubFingerprint"></code></dd></div><div><dt>Версия Agent</dt><dd><code id="serverSetupJobSource"></code></dd></div><div><dt>ID восстановления</dt><dd><code id="serverSetupJobId"></code></dd></div></dl>
+        <dl class="server-setup-job-details"><div><dt>Сервер</dt><dd id="serverSetupJobName"></dd></div><div id="serverSetupJobRouteRow" hidden><dt>SSH-маршрут</dt><dd id="serverSetupJobRoute"></dd></div><div><dt>Система</dt><dd id="serverSetupJobUbuntu"></dd></div><div><dt>Отпечаток Hub</dt><dd><code id="serverSetupJobHubFingerprint"></code></dd></div><div><dt>Версия Agent</dt><dd><code id="serverSetupJobSource"></code></dd></div><div><dt>ID восстановления</dt><dd><code id="serverSetupJobId"></code></dd></div></dl>
         <label class="server-setup-trust"><input id="serverSetupApplyConfirm" type="checkbox"> Я проверил сервер, ключ Hub и понимаю, что установка запустит Agent и зарегистрирует сервер в панели</label>
         <div class="server-setup-job-actions"><button id="serverSetupApplyButton" class="primary-button" type="button">4. Установить и подключить Agent</button><button id="serverSetupCleanupButton" class="secondary-button" type="button">Очистить незавершённую установку</button></div>
         <p><button id="serverSetupAgentFeaturesButton" class="secondary-button" type="button" data-global-admin-only hidden>Настроить команды, терминал и файлы</button></p>

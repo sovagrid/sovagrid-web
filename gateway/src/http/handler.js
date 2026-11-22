@@ -41,7 +41,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
   let active = 0;
   let activeRouteReads = 0;
   async function readRoute(operation, request) {
-    if (!request.hops) return operation(request);
+    if (!request?.hops) return operation(request);
     if (activeRouteReads >= 4) throw new Error("BUSY");
     activeRouteReads++;
     try { return await operation(request); }
@@ -61,7 +61,8 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     const isTargetStatus = req.url === "/api/v1/browser-ssh/target-status";
     const isRouteCapabilities = req.url === "/api/v1/browser-ssh/route-capabilities";
     const isInstallPreview = req.url === "/api/v1/browser-ssh/target-install-preview";
-    const agentAction = /^\/api\/v1\/browser-ssh\/agent\/(prepare|apply|resume|cleanup|interrupt|status|list)$/.exec(req.url || "")?.[1];
+    const agentAction = /^\/api\/v1\/browser-ssh\/agent\/(prepare|apply|resume|cleanup|interrupt|status|list|capabilities)$/.exec(req.url || "")?.[1];
+    const isAgentEnrollment = agentAction === "prepare" || agentAction === "resume";
     const agentFeaturesAction = /^\/api\/v1\/browser-ssh\/agent-features\/(preview|apply)$/.exec(req.url || "")?.[1];
     const managedMonitoringAction = /^\/api\/v1\/browser-ssh\/managed-monitoring\/(preview|apply)$/.exec(req.url || "")?.[1];
     const vpnSourceAction = /^\/api\/v1\/browser-ssh\/vpn-source\/(preview|apply|recover)$/.exec(req.url || "")?.[1];
@@ -84,7 +85,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
       return;
     }
     const isProbe = req.url === "/api/v1/browser-ssh/host-key" || isTargetProbe;
-    const isAgentRead = ["status", "list", "interrupt"].includes(agentAction);
+    const isAgentRead = ["status", "list", "interrupt", "capabilities"].includes(agentAction);
     if (!(restoreAction === "import-chunk" ? restoreChunks : restoreAction ?
           ["status", "list", "inspect", "preview", "import-status"].includes(restoreAction) ? reads : restoreStages :
           isRouteCapabilities ? reads : isProbe ? probes : directAction === "events" ? terminalReads :
@@ -126,10 +127,11 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
         return;
       }
       const legacyMaximum = (isTargetStatus || isInstallPreview ||
-        ["prepare", "resume"].includes(agentAction) || agentFeaturesAction || vpnSourceAction ||
+        isAgentEnrollment || agentFeaturesAction || vpnSourceAction ||
         wgControlAction || provisionAction || vpnAction || directAction === "open") ?
         MAX_JUMP_BODY : MAX_BODY;
-      const allowsChain = isTargetProbe || isTargetStatus || directAction === "open";
+      const allowsChain = isTargetProbe || isTargetStatus || isInstallPreview || isAgentEnrollment ||
+        directAction === "open";
       const { value, size } = await sizedJsonBody(req, allowsChain ? MAX_ROUTE_BODY : legacyMaximum);
       clearTimeout(bodyTimer);
       try {
@@ -174,7 +176,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
           try { json(res, 200, await readRoute(targetStatus, selected)); }
           finally { clearCredentials(selected); }
         } else if (isInstallPreview) {
-          json(res, 200, await installPreview(value));
+          json(res, 200, await readRoute(installPreview, value));
         } else if (isProbe) {
           if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length) {
             throw new Error("INVALID_INPUT");

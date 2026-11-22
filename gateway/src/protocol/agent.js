@@ -5,8 +5,32 @@
 
 import { SOVAGRID_MIN_PYTHON, SOVAGRID_MIN_SYSTEMD } from "./platform.js";
 import { canonicalPrivate24, exactFields, validAgentFeatures } from "./common.js";
-import { pinnedHostKeyBlob, validateTargetHostKey, validateTargetInstallPreview, validateTargetStatus, validateVpnActionRoute } from "./connection.js";
-import { AGENT_ACTIONS, FINGERPRINT, HEX_SHA, PROVISION_FULL_REASONS, PROVISION_REASONS, UUID, VPN_JUMP_RESULT_FIELDS, WG_DEPENDENCIES, WG_REASONS } from "./constants.js";
+import { pinnedHostKeyBlob, validateTargetHostKey, validateTargetInstallSettings, validateTargetStatus, validateVpnActionRoute } from "./connection.js";
+import { AGENT_ACTIONS, FINGERPRINT, HEX_SHA, MAX_ROUTE_BODY, MAX_SSH_HOPS, MIN_AGENT_ROUTE_HOPS,
+  PROVISION_FULL_REASONS, PROVISION_REASONS, UUID, VPN_CREDENTIAL_FIELDS, VPN_JUMP_RESULT_FIELDS,
+  WG_DEPENDENCIES, WG_REASONS } from "./constants.js";
+
+function validHopCount(count) {
+  return Number.isSafeInteger(count) && count >= MIN_AGENT_ROUTE_HOPS && count <= MAX_SSH_HOPS;
+}
+
+function validateEnrollmentRoute(value, fields) {
+  if (!Object.hasOwn(value ?? {}, "hops")) return validateVpnActionRoute(value, fields);
+  if (!exactFields(value, [...VPN_CREDENTIAL_FIELDS, ...fields, "host_key_blob", "hops"]) ||
+      !Array.isArray(value.hops) || !validHopCount(value.hops.length)) {
+    throw new Error("INVALID_INPUT");
+  }
+  function pinnedNode(node) {
+    const login = validateTargetStatus(Object.fromEntries(VPN_CREDENTIAL_FIELDS.map((key) => [key, node[key]])));
+    return { ...login, host_key_blob: pinnedHostKeyBlob(node.host_key_blob, login.fingerprint) };
+  }
+  const target = pinnedNode(value);
+  const hops = value.hops.map((hop) => {
+    if (!exactFields(hop, [...VPN_CREDENTIAL_FIELDS, "host_key_blob"])) throw new Error("INVALID_INPUT");
+    return pinnedNode(hop);
+  });
+  return { ...target, hops };
+}
 
 export function validateAgentPayload(action, value) {
   if (!AGENT_ACTIONS.has(action)) throw new Error("INVALID_INPUT");
@@ -90,46 +114,13 @@ export function validateAgentPayload(action, value) {
       ...(maintenance ? { maintenance: true } : {}) };
   }
   if (action === "prepare") {
-    const withJump = Object.hasOwn(value ?? {}, "jump");
-    const preview = withJump ? Object.fromEntries(Object.entries(value)
-      .filter(([key]) => key !== "host_key_blob" && key !== "jump")) : value;
-    if (withJump) preview.jump = Object.fromEntries(Object.entries(value.jump ?? {})
-      .filter(([key]) => key !== "host_key_blob"));
-    const selected = validateTargetInstallPreview(preview);
-    if (withJump && (!exactFields(value.jump, ["host", "port", "username", "method",
-          "fingerprint", "password", "private_key", "passphrase", "host_key_blob"]) ||
-        Object.keys(value).length !== 14 || !Object.hasOwn(value, "host_key_blob"))) {
-      throw new Error("INVALID_INPUT");
-    }
-    if (withJump) {
-      pinnedHostKeyBlob(value.host_key_blob, selected.fingerprint);
-      pinnedHostKeyBlob(value.jump.host_key_blob, selected.jump.fingerprint);
-    }
-    return { host: selected.host, port: selected.port, username: selected.username,
-      method: selected.method, fingerprint: selected.fingerprint,
-      password: selected.password, private_key: selected.private_key, passphrase: selected.passphrase,
-      name: selected.name, hub_host: selected.hub_endpoint.host,
-      hub_port: selected.hub_endpoint.port, local_port: selected.hub_endpoint.local_port,
-      ...(withJump ? { host_key_blob: value.host_key_blob,
-        jump: { ...selected.jump, host_key_blob: value.jump.host_key_blob } } : {}) };
+    const { name, hub_endpoint: endpoint } = validateTargetInstallSettings(value);
+    const selected = validateEnrollmentRoute(value, ["name", "hub_host", "hub_port", "local_port"]);
+    return { ...selected, name, hub_host: endpoint.host, hub_port: endpoint.port, local_port: endpoint.local_port };
   }
   if (action === "resume") {
-    const fields = ["request_id", "host", "port", "username", "method", "fingerprint",
-      "password", "private_key", "passphrase"];
-    const withJump = Object.hasOwn(value ?? {}, "jump");
-    if (!exactFields(value, withJump ? [...fields, "host_key_blob", "jump"] : fields) ||
-        typeof value.request_id !== "string" ||
-        !UUID.test(value.request_id)) throw new Error("INVALID_INPUT");
-    const target = validateTargetStatus(Object.fromEntries(fields.slice(1).map((key) => [key, value[key]])));
-    if (!withJump) return { request_id: value.request_id, ...target };
-    if (!exactFields(value.jump, ["host", "port", "username", "method", "fingerprint",
-      "password", "private_key", "passphrase", "host_key_blob"])) throw new Error("INVALID_INPUT");
-    const jump = validateTargetStatus(Object.fromEntries(fields.slice(1).map((key) =>
-      [key, value.jump[key]])));
-    pinnedHostKeyBlob(value.host_key_blob, target.fingerprint);
-    pinnedHostKeyBlob(value.jump.host_key_blob, jump.fingerprint);
-    return { request_id: value.request_id, ...target, host_key_blob: value.host_key_blob,
-      jump: { ...jump, host_key_blob: value.jump.host_key_blob } };
+    if (typeof value?.request_id !== "string" || !UUID.test(value.request_id)) throw new Error("INVALID_INPUT");
+    return { request_id: value.request_id, ...validateEnrollmentRoute(value, ["request_id"]) };
   }
   if (action === "apply" || action === "cleanup") {
     if (!exactFields(value, ["request_id", "expected_revision"]) ||
@@ -161,13 +152,15 @@ export function safeAgentRecord(value) {
       !Number.isSafeInteger(value.updated_at) || value.updated_at < value.created_at ||
       typeof value.cleanup_required !== "boolean" || typeof value.recoverable !== "boolean" ||
       value.server_id !== null && (typeof value.server_id !== "string" || !UUID.test(value.server_id)) ||
-      value.registration_state !== null && !["pending", "active", "cancelled"].includes(value.registration_state)) {
+      value.registration_state !== null && !["pending", "active", "cancelled"].includes(value.registration_state) ||
+      Object.hasOwn(value, "hop_count") && !validHopCount(value.hop_count)) {
     throw new Error("INSTALLER_UNAVAILABLE");
   }
   return { protocol: 1, request_id: value.request_id, name: value.name, phase: value.phase,
     revision: value.revision, created_at: value.created_at, updated_at: value.updated_at,
     cleanup_required: value.cleanup_required, server_id: value.server_id,
-    registration_state: value.registration_state, recoverable: value.recoverable };
+    registration_state: value.registration_state, recoverable: value.recoverable,
+    ...(Object.hasOwn(value, "hop_count") ? { hop_count: value.hop_count } : {}) };
 }
 
 export function safeVpnJumpPins(value) {
@@ -441,6 +434,13 @@ export function validServerPlatform(platform) {
 }
 
 export function safeAgentResult(action, value) {
+  if (action === "capabilities") {
+    if (!exactFields(value, ["protocol", "max_hops", "max_body_bytes"]) ||
+        value.protocol !== 1 || value.max_hops !== MAX_SSH_HOPS || value.max_body_bytes !== MAX_ROUTE_BODY) {
+      throw new Error("INSTALLER_UNAVAILABLE");
+    }
+    return { protocol: 1, max_hops: MAX_SSH_HOPS, max_body_bytes: MAX_ROUTE_BODY };
+  }
   if (action.startsWith("managed-monitoring-")) {
     const preview = action === "managed-monitoring-preview";
     const fields = ["protocol", "action", "state", "image_version", ...(preview ? ["review_sha256"] : [])];

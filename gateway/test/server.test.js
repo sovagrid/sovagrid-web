@@ -1710,6 +1710,66 @@ test("Agent prepare and resume bind two reviewed host-key blobs to one jump rout
     ...statusInput(), jump }), /INVALID_INPUT/);
 });
 
+test("Agent enrollment requires an ordered chain of independently confirmed keys", () => {
+  const host_key_blob = KEY.toString("base64");
+  const entry = { ...statusInput({ host: "ENTRY.example", port: 22, username: "entry" }), host_key_blob };
+  const relay = { ...statusInput({ host: "relay.example", port: 2222, username: "relay" }), host_key_blob };
+  const hops = [entry, relay];
+  const prepare = installPreviewInput({ host_key_blob, hops });
+  const resume = { ...statusInput(), request_id: REQUEST_ID, host_key_blob, hops };
+  for (const [action, input] of [["prepare", prepare], ["resume", resume]]) {
+    const selected = validateAgentPayload(action, input);
+    assert.deepEqual(selected.hops, [{ ...entry, host: "entry.example" }, relay]);
+    for (const invalid of [
+      { ...input, jump: entry }, { ...input, host_key_blob: undefined }, { ...input, hops: [entry] },
+      { ...input, hops: Array.from({ length: 17 }, () => entry) },
+      { ...input, hops: [entry, { ...relay, host_key_blob: undefined }] },
+      { ...input, hops: [entry, { ...relay, fingerprint: `SHA256:${"a".repeat(43)}` }] },
+      { ...input, hops: [entry, { ...relay, hops: [] }] },
+    ]) assert.throws(() => validateAgentPayload(action, invalid), /INVALID_INPUT|HOST_KEY_CHANGED/);
+    assert.deepEqual(validateAgentPayload(action, { ...input, hops: [...hops].reverse() }).hops,
+      [relay, { ...entry, host: "entry.example" }]);
+  }
+  const readOnly = hops.map(({ host_key_blob: _, ...hop }) => hop);
+  const preview = installPreviewInput({ hops: readOnly });
+  assert.deepEqual(validateTargetInstallPreview(preview).hops, [{ ...readOnly[0], host: "entry.example" }, readOnly[1]]);
+  for (const invalid of [{ ...preview, hops }, { ...preview, hops: [readOnly[0]] },
+    { ...preview, jump: readOnly[0] }]) {
+    assert.throws(() => validateTargetInstallPreview(invalid), /INVALID_INPUT/);
+  }
+  assert.deepEqual(safeAgentResult("list", [{ ...AGENT_RECORD, hop_count: 2, hops }]),
+    [{ ...AGENT_RECORD, hop_count: 2 }]);
+  for (const hop_count of [0, 1, 2.3, "2", 17]) {
+    assert.throws(() => safeAgentResult("status", { ...AGENT_RECORD, hop_count }), /INSTALLER_UNAVAILABLE/);
+  }
+});
+
+test("a chained Agent request uses a bounded larger body and wipes each forwarded credential", async () => {
+  const host_key_blob = KEY.toString("base64");
+  const largeKey = "k".repeat(60000);
+  const node = { ...statusInput(), method: "private_key", private_key: largeKey,
+    password: "", passphrase: "key-phrase", host_key_blob };
+  const input = installPreviewInput({ ...node, hops: [
+    { ...node, host: "first.example" }, { ...node, host: "second.example" },
+  ] });
+  let forwarded;
+  const handler = createHandler({ admin: async () => {}, agent: async (action, selected) => {
+    assert.equal(action, "prepare");
+    assert.equal(selected.hops[1].private_key, largeKey);
+    forwarded = selected;
+    return { ...AGENT_RECORD, hop_count: 2 };
+  } });
+  const result = await call(handler, { path: "/api/v1/browser-ssh/agent/prepare",
+    payload: input, headers: { authorization: "Bearer " + TOKEN } });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.hop_count, 2);
+  assert.doesNotMatch(JSON.stringify(result.body), /key-phrase|private_key|host_key_blob/);
+  for (const node of [forwarded, ...forwarded.hops]) {
+    assert.equal(node.private_key, "");
+    assert.equal(node.passphrase, "");
+  }
+});
+
 test("Agent HTTP routes require a fresh unrestricted session and never expose submitted secrets", async () => {
   const path = "/api/v1/browser-ssh/agent/prepare";
   let checked = 0;
@@ -2220,6 +2280,56 @@ test("Agent socket proxy sends one bounded request and accepts only a safe reply
         subnet: "10.44.0.0/24", route_mode: "full" }), TOKEN,
     { socketPath, timeoutMs: 1000 }), /INSTALLER_UNAVAILABLE/,
     "provision status from another SSH endpoint must be rejected");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("Agent capability discovery uses the authenticated broker and checks its exact response", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "sovagrid-agent-caps-"));
+  const socketPath = join(directory, "control.sock");
+  const capabilities = { protocol: 1, max_hops: 16, max_body_bytes: 1228800 };
+  const seen = [];
+  let reply = { ok: true, result: capabilities };
+  const server = net.createServer((socket) => {
+    let raw = "";
+    socket.on("data", (chunk) => { raw += chunk.toString("utf8"); });
+    socket.on("end", () => {
+      seen.push(JSON.parse(raw));
+      socket.end(JSON.stringify(reply) + "\n");
+    });
+  });
+  try {
+    await new Promise((resolve) => server.listen(socketPath, resolve));
+    const options = { socketPath, timeoutMs: 1000 };
+    const handler = createHandler({ admin: async (authorization) => {
+      if (authorization !== "Bearer " + TOKEN) throw new Error("AUTH_REQUIRED");
+    }, agent: (action, payload, token) => proxyAgent(action, payload, token, options) });
+    const path = "/api/v1/browser-ssh/agent/capabilities";
+    const headers = { authorization: "Bearer " + TOKEN };
+    assert.equal((await call(handler, { path, payload: {} })).status, 401);
+    assert.equal((await call(handler, { path, payload: { hops: [] }, headers })).status, 400);
+    assert.deepEqual(seen, []);
+    const discovered = await call(handler, { path, payload: {}, headers });
+    assert.equal(discovered.status, 200);
+    assert.deepEqual(discovered.body, capabilities);
+    assert.equal(discovered.headers["Cache-Control"], "no-store");
+    assert.deepEqual(seen, [{ action: "capabilities", session_token: TOKEN, payload: {} }]);
+    reply = { ok: true, result: { ...capabilities, max_hops: 20 } };
+    const incompatible = await call(handler, { path, payload: {}, headers });
+    assert.equal(incompatible.status, 503);
+    assert.deepEqual(incompatible.body, { error: "INSTALLER_UNAVAILABLE" });
+    reply = { ok: false, error: "INVALID_REQUEST" };
+    const legacy = await call(handler, { path, payload: {}, headers });
+    assert.equal(legacy.status, 400);
+    assert.deepEqual(legacy.body, { error: "INVALID_REQUEST" });
+
+    assert.throws(() => proxyAgent("prepare", { padding: "X".repeat(160 * 1024) }, TOKEN, options),
+      /INVALID_INPUT/);
+    assert.throws(() => proxyAgent("resume", { hops: [], padding: "\u0000".repeat(225000) }, TOKEN, options),
+      /INVALID_INPUT/, "bound the fully escaped broker frame before attempting to connect");
+    assert.equal(seen.length, 3);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     rmSync(directory, { recursive: true, force: true });
