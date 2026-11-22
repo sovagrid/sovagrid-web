@@ -8,71 +8,7 @@ import { MAX_STATUS_OUTPUT } from "../protocol/constants.js";
 import { Client } from "./config.js";
 import { clearCredentials, passwordChallenge } from "./credentials.js";
 
-export async function withJumpSocket(jump, target, options, operation) {
-  const clientFactory = options.jumpClientFactory ?? options.clientFactory ?? (() => new Client());
-  const timeoutMs = options.timeoutMs ?? 20000;
-  const privateKey = jump.method === "private_key" ? Buffer.from(jump.private_key, "utf8") : null;
-  let client;
-  try { client = clientFactory(); }
-  catch {
-    privateKey?.fill(0); clearCredentials(jump); throw new Error("SSH_UNAVAILABLE");
-  }
-  let socket;
-  try {
-    socket = await new Promise((resolve, reject) => {
-      let settled = false, keyVerified = false, keyChanged = false, keyboardAnswered = false;
-      const finish = (error, result) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        if (error) reject(error); else resolve(result);
-      };
-      const timer = setTimeout(() => finish(new Error("SSH_UNAVAILABLE")), timeoutMs);
-      client.on("error", () => finish(new Error(keyChanged ? "HOST_KEY_CHANGED" :
-        keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE")));
-      client.on("close", () => finish(new Error(keyChanged ? "HOST_KEY_CHANGED" :
-        keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE")));
-      if (jump.method === "password") {
-        client.on("keyboard-interactive", (_name, _instructions, _language, prompts, done) => {
-          const accepted = !keyboardAnswered && Array.isArray(prompts) && prompts.length === 1 &&
-            prompts[0]?.echo === false && passwordChallenge(prompts[0].prompt);
-          if (accepted) keyboardAnswered = true;
-          done(accepted ? [jump.password] : []);
-        });
-      }
-      client.on("ready", () => {
-        try {
-          client.forwardOut("127.0.0.1", 0, target.host, target.port,
-            (error, channel) => finish(error || !channel ? new Error("SSH_UNAVAILABLE") : null, channel));
-        } catch { finish(new Error("SSH_UNAVAILABLE")); }
-      });
-      try {
-        client.connect({ host: jump.host, port: jump.port, username: jump.username,
-          readyTimeout: Math.min(timeoutMs, 10000), tryKeyboard: jump.method === "password",
-          ...(jump.method === "password" ? { password: jump.password } :
-            { privateKey, passphrase: jump.passphrase || undefined }),
-          hostVerifier: (key) => {
-            try {
-              if (sameFingerprint(hostKey(key).fingerprint, jump.fingerprint)) {
-                keyVerified = true;
-                return true;
-              }
-            } catch { /* Malformed jump key is never trusted. */ }
-            keyChanged = true;
-            return false;
-          },
-        });
-      } catch { finish(new Error("SSH_UNAVAILABLE")); }
-    });
-    return await operation(socket);
-  } finally {
-    try { socket?.destroy?.(); } catch { /* The forwarded channel may already be closed. */ }
-    try { client.end(); } catch { /* Cleanup must continue. */ }
-    try { client.destroy?.(); } catch { /* A stalled jump must not retain credentials. */ }
-    privateKey?.fill(0);
-    clearCredentials(jump);
-  }
-}
+export { withJumpSocket } from "./route.js";
 
 export function probeTargetReadOnly(raw, { clientFactory = () => new Client(), timeoutMs = 20000,
   sock = null } = {},
