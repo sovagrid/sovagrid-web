@@ -1,0 +1,90 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+const { test, expect } = require('@playwright/test');
+const path = require('node:path');
+
+async function dashboardForViewer(page) {
+  await page.goto('/');
+  await page.locator('#hubLoginMode').click();
+  await page.locator('#username').fill('reader');
+  await page.locator('#password').fill('fixture-reader-passphrase');
+  const serverResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/servers' && response.ok());
+  await page.locator('#loginButton').click();
+  return (await (await serverResponse).json()).servers[0];
+}
+
+test('a viewer opens and changes the range of the selected server chart', async ({ page }) => {
+  const observed = [];
+  await page.route('**/api/v1/servers/*/metrics/detailed?*', (route) => {
+    const url = new URL(route.request().url());
+    const id = url.pathname.split('/')[4];
+    const period = url.searchParams.get('period');
+    const step = period === '1h' ? 15 : 60;
+    const seconds = period === '1h' ? 3600 : 21600;
+    const end = Math.floor(Date.now() / 1000);
+    observed.push({ id, period });
+    if (observed.length === 3) return route.fulfill({ status: 503, json: { error: 'Monitoring source unavailable' } });
+    return route.fulfill({ json: { server_id: id, period, start: end - seconds, end, step_seconds: step,
+      series: { cpu_percent: [[end - step * 10, 65], [end - step * 9, 50], [end - step, 28], [end, 38]],
+        memory_percent: [[end - step, 42], [end, 52]], disk_percent: [[end - step, 39], [end, 39]] },
+    } });
+  });
+  const server = await dashboardForViewer(page);
+  expect(observed).toEqual([]);
+  await page.getByRole('button', { name: 'Подробные графики' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Подробные графики' });
+  await expect(dialog.locator('#detailedMetricsServer')).toHaveText(server.name);
+  await expect(dialog.locator('.uplot canvas')).toBeVisible();
+  await expect(dialog.locator('#detailedMetricsLatest')).toContainText('38%');
+  await dialog.getByRole('combobox', { name: 'Период', exact: true }).selectOption('6h');
+  await expect(dialog.locator('.uplot canvas')).toBeVisible();
+  await expect.poll(() => observed.map(({ period }) => period)).toEqual(['1h', '6h']);
+  expect(observed.every(({ id }) => id === server.id)).toBe(true);
+  await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await dialog.getByRole('button', { name: 'Обновить графики' }).click();
+  await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('Источник подробных метрик ещё не подключён.');
+  await expect(dialog.locator('.uplot')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('the main dashboard chart draws actual time and percentage ticks', async ({ page, isMobile }, testInfo) => {
+  await page.addInitScript(() => {
+    window.drawnAxisText = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+      if (this.canvas.closest('#overviewMetricChart')) window.drawnAxisText.push(String(text));
+      fillText.call(this, text, ...args);
+    };
+  });
+  await dashboardForViewer(page);
+  await page.locator('#topThemeSelect').selectOption('dark');
+  await page.getByRole('button', { name: 'Диск', exact: true }).click();
+  const chart = page.locator('#overviewMetricChart');
+  await expect(chart.locator('canvas')).toBeVisible();
+  for (const id of ['historyLatest', 'historyMin', 'historyMax']) {
+    await expect(page.locator('#' + id)).toHaveText('38%');
+  }
+  await expect.poll(() => page.evaluate(() => window.drawnAxisText)).toEqual(expect.arrayContaining([
+    '0%', '25%', '50%', '75%', '100%', expect.stringMatching(/\d{2}:\d{2}/),
+  ]));
+  await expect.poll(() => page.evaluate(() =>
+    new Set(window.drawnAxisText.filter((label) => /^\d{2}:\d{2}$/.test(label))).size)).toBeGreaterThan(1);
+  const overlay = chart.locator('.u-over');
+  await overlay.scrollIntoViewIfNeeded();
+  const bounds = await overlay.boundingBox();
+  const readout = page.locator('#historyReadout');
+  const latest = await readout.textContent();
+  const x = bounds.x + Math.min(12, bounds.width / 4), y = bounds.y + 16;
+  if (isMobile) await page.touchscreen.tap(x, y);
+  else await page.mouse.move(x, y);
+  await expect(readout).not.toHaveText(latest);
+  await expect(readout).toContainText('38%');
+
+  if (process.env.SOVAGRID_CHART_SCREENSHOTS) {
+    await page.locator('.history-panel').screenshot({
+      path: path.join(process.env.SOVAGRID_CHART_SCREENSHOTS, `sovagrid-chart-${testInfo.project.name}.png`),
+    });
+  }
+});

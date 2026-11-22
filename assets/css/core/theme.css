@@ -59,9 +59,6 @@
   --sg-login-border: #344851;
   --sg-offline-bg: #3c272a;
   --sg-offline-text: #ffaaa8;
-  --sg-chart-grid: #344851;
-  --sg-chart-area: #66ddc225;
-  --sg-chart-line: #66ddc2;
   --sg-modal-shadow: #00000000;
   --sg-modal-backdrop: #090b0dc4;
   --sg-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
@@ -105,9 +102,6 @@
   --sg-login-border: #d0dce1;
   --sg-offline-bg: #fceef0;
   --sg-offline-text: #a43036;
-  --sg-chart-grid: #d5e1e5;
-  --sg-chart-area: #087c701c;
-  --sg-chart-line: #087c70;
   --sg-modal-shadow: #18222c16;
   --sg-modal-backdrop: #14191f80;
   --sg-metric-feature: #e2f1ec;
@@ -394,24 +388,8 @@ body {
   background: var(--sg-surface-raised);
 }
 
-.meter span, .chart-key span {
+.meter span {
   background: var(--sg-accent);
-}
-
-.chart-key, .chart-empty, .chart-axis {
-  color: var(--sg-muted);
-}
-
-.chart-grid {
-  stroke: var(--sg-chart-grid);
-}
-
-.chart-area {
-  fill: var(--sg-chart-area);
-}
-
-.chart-line {
-  stroke: var(--sg-chart-line);
 }
 
 .detail-list div, .process-table td, .process-table th {

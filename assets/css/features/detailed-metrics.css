@@ -1,0 +1,128 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+
+.detailed-metrics-trigger {
+  margin-top: 12px;
+}
+
+.history-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-stats dt, .history-range, .history-readout {
+  color: var(--sg-muted);
+  font-size: 0.8125rem;
+}
+
+.history-stats dd {
+  margin: 4px 0 0;
+  color: var(--sg-text);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.history-stats div:first-child dd {
+  color: var(--sg-accent);
+}
+
+.history-range {
+  margin: 0 0 8px;
+}
+
+.overview-metric-chart {
+  min-width: 0;
+}
+
+.history-readout {
+  margin: 4px 0 0;
+  min-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detailed-metrics {
+  --sg-plot-cpu: #6bdcc6;
+  --sg-plot-memory: #82b9fa;
+  --sg-plot-disk: #ecae75;
+  width: min(860px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+}
+
+:root[data-theme="light"] .detailed-metrics {
+  --sg-plot-cpu: #0a7166;
+  --sg-plot-memory: #265ba2;
+  --sg-plot-disk: #97451b;
+}
+
+dialog.detailed-metrics p.detailed-metrics-server:not(.form-error) {
+  color: var(--sg-muted);
+  overflow-wrap: anywhere;
+  margin: 8px 0 14px;
+}
+
+.detailed-metrics-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.detailed-metrics-period {
+  display: grid;
+  gap: 6px;
+}
+
+.detailed-metrics-controls select {
+  min-height: 44px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: 8px;
+  padding: 4px 10px;
+  color: var(--sg-text);
+  background: var(--sg-surface);
+}
+
+dialog.detailed-metrics p.detailed-metrics-status:not(.form-error) {
+  color: var(--sg-muted);
+  margin: 8px 0;
+}
+
+.detailed-metrics-status:empty {
+  display: none;
+}
+
+.detailed-metrics-chart {
+  min-width: 0;
+  margin-top: 12px;
+}
+
+.detailed-metrics-chart .u-legend {
+  font-size: 0.75rem;
+  white-space: normal;
+}
+
+.detailed-metrics-latest {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.detailed-metrics-latest div {
+  border: 1px solid var(--sg-border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.detailed-metrics-latest dt {
+  color: var(--sg-muted);
+  font-size: 0.75rem;
+}
+
+.detailed-metrics-latest dd {
+  margin: 4px 0 0;
+  color: var(--sg-text);
+}

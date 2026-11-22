@@ -19,6 +19,10 @@ The Web UI renders authenticator QR codes locally with qrcode-generator 2.0.4
 the original package/dist/qrcode.js from the npm package with integrity
 sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==.
 
+The detailed metrics panel uses uPlot 1.6.32 (MIT). See vendor/uplot.LICENSE.
+The JS and CSS are the original package/dist files from the npm package with
+integrity sha512-KIMVnG68zvu5XXUbC4LQEPnhwOxBuLyW1AHtpm6IKTXImkbLgkMy+jabjLgSLMasNuGGzQm/ep3tOkyTxpiQIw==.
+
 Interface refinement follows Unslop by Damir Sokolovsky (@heydamir),
 licensed under CC BY 4.0: https://heydamir.design/unslop
 Design guidance and tokens were adapted for the SovaGrid interface.

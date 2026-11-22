@@ -8,7 +8,10 @@
     "assets/js/features/session/session.js",
     "assets/js/features/session/mfa-settings.js",
     "assets/js/core/workspace.js",
+    "assets/js/features/monitoring/metric-chart.js",
     "assets/js/features/monitoring/overview.js",
+    "assets/js/features/monitoring/history-chart.js",
+    "assets/js/features/monitoring/detailed-metrics.js",
     "assets/js/features/events/incidents.js",
     "assets/js/core/selection.js",
     "assets/js/features/commands/target.js",
@@ -80,6 +83,7 @@
     "external-agent-update.css": "assets/css/features/external-agent-update.css",
     "users.css": "assets/css/features/users.css",
     "checks.css": "assets/css/features/checks.css",
+    "detailed-metrics.css": "assets/css/features/detailed-metrics.css",
     "host-restore.css": "assets/css/features/host-restore.css"
   },
   "styles.css": [

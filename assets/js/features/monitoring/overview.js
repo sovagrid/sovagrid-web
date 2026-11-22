@@ -274,26 +274,3 @@ function renderAdvancedRows(id, rows) {
     top.append(label, value); item.append(top, note); list.append(item);
   }
 }
-
-function renderHistory(samples) {
-  state.history = samples;
-  const labels = { cpu_percent: "Нагрузка CPU", memory_percent: "Использование памяти", disk_percent: "Заполненность диска" };
-  $("historyHeading").textContent = labels[state.chartField];
-  $("cpuChart").setAttribute("aria-label", `График: ${labels[state.chartField].toLowerCase()}`);
-  document.querySelectorAll("[data-chart]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.chart === state.chartField)));
-  const valid = samples.filter((sample) => number(sample[state.chartField]) !== null &&
-    (state.chartField !== "disk_percent" || number(sample.disk_total_bytes) !== 0)).sort((a, b) => Number(a.collected_at) - Number(b.collected_at));
-  const area = $("chartArea"), line = $("chartLine");
-  if (valid.length < 2) { area.setAttribute("d", ""); line.setAttribute("d", ""); $("chartEmpty").hidden = false; $("chartStart").textContent = "—"; $("chartEnd").textContent = "—"; return; }
-  const firstTime = Number(valid[0].collected_at), lastTime = Number(valid.at(-1).collected_at);
-  const points = valid.map((sample, index) => [
-    lastTime > firstTime ? (Number(sample.collected_at) - firstTime) * 600 / (lastTime - firstTime) : index * 600 / (valid.length - 1),
-    150 - clamp(sample[state.chartField]) * 1.2,
-  ]);
-  const path = points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  line.setAttribute("d", path);
-  area.setAttribute("d", `${path} L600 150 L0 150 Z`);
-  $("chartEmpty").hidden = true;
-  $("chartStart").textContent = timestamp(valid[0].collected_at);
-  $("chartEnd").textContent = timestamp(valid.at(-1).collected_at);
-}

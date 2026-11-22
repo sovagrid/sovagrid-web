@@ -19,14 +19,16 @@
   <link rel="stylesheet" href="assets/css/features/install.css?v=3">
   <script src="assets/js/features/install/install.js?v=3" defer></script>
   <link rel="stylesheet" href="vendor/xterm.css?v=1">
-  <link rel="stylesheet" href="assets/css/core/styles.css?v=3">
+  <link rel="stylesheet" href="vendor/uplot.css?v=1.6.32">
+  <link rel="stylesheet" href="assets/css/features/detailed-metrics.css?v=1">
+  <link rel="stylesheet" href="assets/css/core/styles.css?v=4">
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=3">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
   <link rel="stylesheet" href="assets/css/features/settings.css?v=4">
   <link rel="stylesheet" href="assets/css/features/terminal.css?v=4">
   <link rel="stylesheet" href="assets/css/features/telemetry.css?v=3">
   <link rel="stylesheet" href="assets/css/features/provisioning.css?v=3">
-  <link rel="stylesheet" href="assets/css/core/theme.css?v=8">
+  <link rel="stylesheet" href="assets/css/core/theme.css?v=9">
   <link rel="stylesheet" href="assets/css/features/users.css?v=4">
   <link rel="stylesheet" href="assets/css/features/backups.css?v=4">
   <link rel="stylesheet" href="assets/css/features/host-backups.css?v=5">
@@ -39,6 +41,7 @@
   <script src="vendor/xterm.js?v=1" defer></script>
   <script src="vendor/addon-fit.js?v=2" defer></script>
   <script src="vendor/qrcode.js?v=2.0.4" defer></script>
+  <script src="vendor/uplot.js?v=1.6.32" defer></script>
   <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
   <script src="assets/js/core/context.js?v=1" defer></script>
   <script src="assets/js/features/vpn/profile-state.js?v=1" defer></script>
@@ -48,7 +51,10 @@
   <script src="assets/js/features/session/session.js?v=2" defer></script>
   <script src="assets/js/features/session/mfa-settings.js?v=1" defer></script>
   <script src="assets/js/core/workspace.js?v=4" defer></script>
-  <script src="assets/js/features/monitoring/overview.js?v=2" defer></script>
+  <script src="assets/js/features/monitoring/metric-chart.js?v=1" defer></script>
+  <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
+  <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
+  <script src="assets/js/features/monitoring/detailed-metrics.js?v=1" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
   <script src="assets/js/core/selection.js?v=1" defer></script>
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
@@ -326,8 +332,16 @@
         <div class="lower-grid">
           <section class="panel history-panel" aria-labelledby="historyHeading">
             <div class="panel-heading"><div><p class="eyebrow">История</p><h2 id="historyHeading">Нагрузка CPU</h2></div><div class="chart-tabs" role="group" aria-label="Показатель на графике"><button type="button" data-chart="cpu_percent" aria-pressed="true">CPU</button><button type="button" data-chart="memory_percent" aria-pressed="false">RAM</button><button type="button" data-chart="disk_percent" aria-pressed="false">Диск</button></div></div>
-            <div class="chart-wrap"><svg id="cpuChart" viewBox="0 0 600 180" preserveAspectRatio="none" role="img" aria-label="График загрузки процессора"><path class="chart-grid" d="M0 30 H600 M0 90 H600 M0 150 H600"></path><path id="chartArea" class="chart-area"></path><path id="chartLine" class="chart-line"></path></svg><span id="chartEmpty" class="chart-empty">История появится после первых измерений</span></div>
-            <div class="chart-axis"><span id="chartStart">—</span><span>100%</span><span id="chartEnd">—</span></div>
+            <dl id="historyStats" class="history-stats" aria-label="Сводка за показанный интервал" hidden>
+              <div><dt>Последнее</dt><dd id="historyLatest">—</dd></div>
+              <div><dt>Минимум</dt><dd id="historyMin">—</dd></div>
+              <div><dt>Максимум</dt><dd id="historyMax">—</dd></div>
+            </dl>
+            <p id="historyRange" class="history-range" hidden></p>
+            <div id="overviewMetricChart" class="overview-metric-chart" role="img" hidden></div>
+            <p id="historyReadout" class="history-readout" hidden></p>
+            <p id="overviewMetricEmpty" class="history-range">История появится после первых измерений</p>
+            <button id="detailedMetricsOpen" class="secondary-button detailed-metrics-trigger" type="button" disabled>Подробные графики</button>
           </section>
           <section class="panel details-panel" aria-labelledby="detailsHeading">
             <div class="panel-heading"><div><p class="eyebrow">Дополнительно</p><h2 id="detailsHeading">Сводка</h2></div></div>
@@ -1003,6 +1017,21 @@
       <button id="mfaRecoveryCopy" class="secondary-button" type="button">Скопировать коды</button>
       <button id="mfaRecoveryClose" class="primary-button" type="button">Готово</button>
     </div>
+  </dialog>
+  <dialog id="detailedMetricsDialog" class="modal detailed-metrics" aria-labelledby="detailedMetricsHeading">
+    <div class="modal-heading"><h2 id="detailedMetricsHeading">Подробные графики</h2></div>
+    <p id="detailedMetricsServer" class="detailed-metrics-server"></p>
+    <div class="detailed-metrics-controls">
+      <div class="detailed-metrics-period">
+        <label for="detailedMetricsPeriod">Период</label>
+        <select id="detailedMetricsPeriod"><option value="1h">Последний час</option><option value="6h">Последние 6 часов</option><option value="24h">Последние 24 часа</option><option value="7d">Последние 7 дней</option></select>
+      </div>
+      <button id="detailedMetricsReload" class="secondary-button" type="button">Обновить графики</button>
+    </div>
+    <p id="detailedMetricsStatus" class="detailed-metrics-status" role="status"></p>
+    <div id="detailedMetricsChart" class="detailed-metrics-chart" aria-label="История CPU, памяти и диска в процентах" hidden></div>
+    <dl id="detailedMetricsLatest" class="detailed-metrics-latest" aria-label="Последние измерения за период" hidden></dl>
+    <div class="modal-actions"><button id="detailedMetricsClose" class="secondary-button" type="button">Закрыть</button></div>
   </dialog>
   <dialog id="addServerDialog" class="modal server-setup-modal" aria-labelledby="addServerHeading">
     <div class="modal-heading"><p id="addServerEyebrow" class="eyebrow">Новый сервер</p><h2 id="addServerHeading">Добавить Linux-сервер</h2></div>

@@ -228,6 +228,8 @@ function logout(revoke = true) {
   globalThis.serviceControlReset?.();
   globalThis.checksReset?.();
   globalThis.mfaSettingsReset?.();
+  globalThis.detailedMetricsReset?.();
+  globalThis.overviewMetricsReset?.();
   resetPasswordSettings();
   if (state.timer) clearInterval(state.timer);
   state.timer = null;

@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v100`;
+const CACHE = `${CACHE_PREFIX}v101`;
 const SHELL = [
   "/",
   "/index.html",
@@ -17,14 +17,16 @@ const SHELL = [
   "/assets/css/features/install.css?v=3",
   "/assets/js/features/install/install.js?v=3",
   "/vendor/xterm.css?v=1",
-  "/assets/css/core/styles.css?v=3",
+  "/vendor/uplot.css?v=1.6.32",
+  "/assets/css/features/detailed-metrics.css?v=1",
+  "/assets/css/core/styles.css?v=4",
   "/assets/css/features/workspace.css?v=3",
   "/assets/css/features/vpn.css?v=3",
   "/assets/css/features/settings.css?v=4",
   "/assets/css/features/terminal.css?v=4",
   "/assets/css/features/telemetry.css?v=3",
   "/assets/css/features/provisioning.css?v=3",
-  "/assets/css/core/theme.css?v=8",
+  "/assets/css/core/theme.css?v=9",
   "/assets/css/features/users.css?v=4",
   "/assets/css/features/backups.css?v=4",
   "/assets/css/features/host-backups.css?v=5",
@@ -37,6 +39,7 @@ const SHELL = [
   "/vendor/xterm.js?v=1",
   "/vendor/addon-fit.js?v=2",
   "/vendor/qrcode.js?v=2.0.4",
+  "/vendor/uplot.js?v=1.6.32",
   "/assets/js/features/keys/ssh-keygen.js?v=1",
   "/assets/js/core/context.js?v=1",
   "/assets/js/features/vpn/profile-state.js?v=1",
@@ -46,7 +49,10 @@ const SHELL = [
   "/assets/js/features/session/session.js?v=2",
   "/assets/js/features/session/mfa-settings.js?v=1",
   "/assets/js/core/workspace.js?v=4",
-  "/assets/js/features/monitoring/overview.js?v=2",
+  "/assets/js/features/monitoring/metric-chart.js?v=1",
+  "/assets/js/features/monitoring/overview.js?v=3",
+  "/assets/js/features/monitoring/history-chart.js?v=1",
+  "/assets/js/features/monitoring/detailed-metrics.js?v=1",
   "/assets/js/features/events/incidents.js?v=1",
   "/assets/js/core/selection.js?v=1",
   "/assets/js/features/commands/target.js?v=1",

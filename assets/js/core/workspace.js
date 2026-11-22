@@ -27,6 +27,7 @@ async function refresh() {
     if (!current()) return;
     state.servers = Array.isArray(serversPayload.servers) ? serversPayload.servers : [];
     state.incidents = Array.isArray(incidentsPayload.incidents) ? incidentsPayload.incidents : [];
+    const oldSelection = state.selectedId;
     if (state.firstLoad) {
       if (!state.servers.length && state.view === "overview" && hubCanGlobalAdmin()) state.view = "start";
       state.firstLoad = false;
@@ -51,6 +52,7 @@ async function refresh() {
         notice.hidden = false;
       }
     }
+    if (oldSelection !== state.selectedId) renderHistory([]);
     globalThis.processInventorySelectedServer?.(state.selectedId);
     globalThis.containerLogsSelectedServer?.(state.selectedId);
     globalThis.containerActionSelectedServer?.(state.selectedId);
@@ -229,6 +231,7 @@ function setNavigationExpanded(expanded) {
 }
 
 function renderWorkspace() {
+  globalThis.detailedMetricsSelectionChanged?.();
   applyHubPermissions();
   const hasServer = state.servers.length > 0;
   const globalView = ["start", "audit", "vpn", "telegram", "settings"].includes(state.view);
@@ -322,6 +325,7 @@ function setView(view) {
   if (state.view === "journal") globalThis.journalReset?.();
   if (state.view === "vpn") globalThis.vpnJumpReset?.();
   if (state.view === "overview") {
+    globalThis.overviewMetricsReset?.();
     globalThis.containerLogsReset?.();
     globalThis.containerActionReset?.();
     globalThis.containerAlertsReset?.();
