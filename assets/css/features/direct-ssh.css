@@ -16,6 +16,24 @@
   margin: 12px 0;
 }
 
+#serverSetupTarget > .field-help {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.ssh-route-guide {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--sg-border-strong);
+  background: var(--sg-surface-soft);
+}
+
+.ssh-route-preview {
+  margin: 0;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
 .ssh-route-panel {
   padding: 16px;
   margin: 16px 0;

@@ -44,15 +44,16 @@ function syntheticLab() {
   const summary = ({ host, port, fingerprint }) => ({ host, port, fingerprint });
   return { nodes, respond(action, payload) {
     const route = payload.hops?.map(summary);
+    const jump = payload.jump ? { jump_host_key_fingerprint: payload.jump.fingerprint } : {};
     const node = nodes.find((item) => item.port === payload.port);
     if (action === 'route-capabilities') return { json: { protocol: 1, max_hops: 16, max_body_bytes: 1228800,
       operations: ['target-host-key', 'target-status', 'direct-terminal'] } };
     if (action === 'target-host-key') return { json: { protocol: 1, scope: 'entered_target',
-      reverify_required: true, key_type: 'ssh-ed25519', ...summary(node), hops: route } };
+      reverify_required: true, key_type: 'ssh-ed25519', ...summary(node), hops: route, ...jump } };
     if (action === 'target-status') return { json: { protocol: 1, scope: 'entered_target',
       kind: 'agent_only', host: node.host, port: node.port, host_key_fingerprint: node.fingerprint, hops: route } };
     if (action === 'direct-terminal/open') return { json: { session_id: 'a'.repeat(43),
-      next_cursor: 0, host_key_fingerprint: node.fingerprint, hops: route } };
+      next_cursor: 0, host_key_fingerprint: node.fingerprint, hops: route, ...jump } };
     if (action === 'direct-terminal/events') return payload.cursor === 0 ?
       { json: { events: [{ cursor: 1, data: Buffer.from('ready\r\n').toString('base64') }],
         next_cursor: 1, closed: false } } : { json: { events: [], next_cursor: 1, closed: false } };
@@ -103,17 +104,22 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await openWizard(page, baseURL);
     await page.locator('#sshRouteEnable').click();
     await expect(page.locator('#sshRoutePanel')).toBeVisible();
+    await expect(page.locator('#sshRoutePreview')).toHaveText('Шлюз панели → Переход 1 → Переход 2 → Целевой сервер');
     const first = hopFields(page, 0), second = hopFields(page, 1);
     await expect(second('inspect')).toBeDisabled();
     await expect(page.locator('#serverSetupInspect')).toBeDisabled();
+    await expect(first('addressHint')).toContainText('из сети Hub');
     await verifyHop(first, entry);
     await second('title').click();
+    await expect(second('addressHint')).toContainText('из сети перехода 1');
     await verifyHop(second, relay);
     await page.locator('#sshRouteReverse').click();
     await expect(page.locator('#serverSetupHost')).toHaveValue('127.0.0.1');
     await expect(page.locator('#serverSetupPort')).toHaveValue('');
-    await expect(page.locator('#sshRouteReverseHelp')).toBeVisible();
+    await expect(page.locator('#sshRouteReverseHelp')).toContainText(`«${relay.host}:${relay.port}»`);
     await page.locator('#serverSetupPort').fill(String(target.port));
+    await expect(page.locator('#sshRoutePreview')).toHaveText(
+      `Шлюз панели → ${entry.host}:${entry.port} → ${relay.host}:${relay.port} → ${target.host}:${target.port}`);
     await page.locator('#serverSetupInspect').click();
     await expect(page.locator('#serverSetupFingerprint')).toHaveText(target.fingerprint);
     await page.locator('#serverSetupTrust').check();
@@ -127,6 +133,7 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await page.locator('#serverSetupPassword').fill(target.password);
     await page.locator('#serverSetupStatusButton').click();
     await expect(page.locator('#serverSetupResultTitle')).toHaveText('Найден отдельный Agent');
+    await expect(page.locator('#sshRouteNext')).toContainText('снова введите SSH-доступ к цели и переходам');
     await expect(page.locator('#serverSetupInstallPanel')).toBeHidden();
     await expect(first('password')).toHaveValue('');
     await expect(second('password')).toHaveValue('');
@@ -180,4 +187,55 @@ test('An older gateway leaves the previous SSH modes available', async ({ page, 
   await expect(page.locator('#directSshUseJump')).toBeVisible();
   await expect(page.locator('#serverSetupInspect')).toBeEnabled();
   expect(actions).toEqual(['agent/list', 'route-capabilities']);
+});
+
+test('a reverse-tunnel preset uses one jump and asks for the actual tunnel port', async ({ page, baseURL }) => {
+  const cleanup = [], actions = [];
+  try {
+    const { nodes: [, jump, target], respond } = await lab(baseURL, cleanup);
+    await page.route('**/api/v1/browser-ssh/**', async (route) => {
+      const action = new URL(route.request().url()).pathname.slice(prefix.length);
+      actions.push(action);
+      if (action === 'agent/list') return route.fulfill({ json: [] });
+      const reply = await respond(action, route.request().postDataJSON(), route.request().headers().authorization);
+      await route.fulfill(reply);
+    });
+    await openWizard(page, baseURL);
+    await expect(page.locator('#sshRouteTargetHelp')).toContainText('напрямую');
+    await page.locator('#sshRouteSingleReverse').click();
+    await expect(page.locator('#directSshUseJump')).toBeChecked();
+    await expect(page.locator('#serverSetupHost')).toHaveValue('127.0.0.1');
+    await expect(page.locator('#serverSetupPort')).toHaveValue('');
+    await expect(page.locator('#serverSetupInspect')).toBeDisabled();
+    await expect(page.locator('#sshRouteReverseHelp')).toContainText('порт, на котором там уже слушает обратный туннель');
+    await page.locator('#directSshUseJump').uncheck();
+    await expect(page.locator('#serverSetupHost')).toHaveValue('');
+    await expect(page.locator('#serverSetupPort')).toHaveValue('22');
+    await expect(page.locator('#sshRouteReverseHelp')).toBeHidden();
+
+    await page.locator('#sshRouteSingleReverse').click();
+    await page.locator('#directSshJumpHost').fill(jump.host);
+    await page.locator('#directSshJumpPort').fill(String(jump.port));
+    await page.locator('#directSshJumpInspect').click();
+    await expect(page.locator('#directSshJumpFingerprint')).toHaveText(jump.fingerprint);
+    await page.locator('#directSshJumpTrust').check();
+    await page.locator('#directSshJumpUsername').fill(jump.username);
+    await page.locator('#directSshJumpPassword').fill(jump.password);
+    await page.locator('#serverSetupPort').fill(String(target.port));
+    await expect(page.locator('#sshRoutePreview')).toHaveText(
+      `Шлюз панели → ${jump.host}:${jump.port} → ${target.host}:${target.port}`);
+    await page.locator('#serverSetupInspect').click();
+    await expect(page.locator('#serverSetupFingerprint')).toHaveText(target.fingerprint);
+    await page.locator('#serverSetupTrust').check();
+    await page.locator('#directSshJumpPassword').fill(jump.password);
+    await page.locator('#serverSetupUsername').fill(target.username);
+    await page.locator('#serverSetupPassword').fill(target.password);
+    await page.locator('#serverSetupDirectTerminalButton').click();
+    await expect(page.locator('#directSshStatus')).toContainText('Соединение установлено');
+    await expect(page.locator('#directSshConnectionMode')).toHaveText('SSH через промежуточный узел');
+    await page.locator('#directSshClose').click();
+    expect(actions).not.toContain('route-capabilities');
+  } finally {
+    for (const close of cleanup.reverse()) await close();
+  }
 });

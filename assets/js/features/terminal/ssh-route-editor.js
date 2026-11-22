@@ -7,7 +7,7 @@ const sshRouteEditor = (() => {
   const maxHops = 16;
   const operations = ["target-host-key", "target-status", "direct-terminal"];
   const steps = [];
-  let limits = null, probing = false, revision = 0, secretsRevision = 0, notice = "";
+  let limits = null, probing = false, revision = 0, secretsRevision = 0, notice = "", reversePreset = false;
 
   function clearStep(step) {
     for (const name of ["password", "file", "passphrase"]) step.fields[name].value = "";
@@ -17,6 +17,7 @@ const sshRouteEditor = (() => {
   function enabled() { return limits !== null; }
 
   function reset() {
+    clearReverseTarget();
     clearSecrets();
     revision++;
     probing = false;
@@ -24,7 +25,6 @@ const sshRouteEditor = (() => {
     limits = null;
     steps.length = 0;
     $("sshRouteHops").replaceChildren();
-    $("sshRouteReverseHelp").hidden = true;
     errorText("");
     render();
   }
@@ -65,16 +65,83 @@ const sshRouteEditor = (() => {
       !serverSetup.recovery && !serverSetup.job;
   }
 
+  function shownEndpoint(host, port, fallback) {
+    try {
+      const address = serverSetupSshAddress(host.trim(), port);
+      const name = address.host.includes(":") ? `[${address.host}]` : address.host;
+      return `${name}:${address.port}`;
+    } catch { return fallback; }
+  }
+
+  function renderGuide(visible, routeReviewed) {
+    const jump = directSshJumpEnabled();
+    const hops = enabled() ? steps.map(({ fields }, index) =>
+      shownEndpoint(fields.host.value, fields.port.value, `Переход ${index + 1}`)) :
+      jump ? [shownEndpoint($("directSshJumpHost").value, $("directSshJumpPort").value, "Промежуточный хост")] : [];
+    const host = $("serverSetupHost");
+    const port = $("serverSetupPort");
+    const loopback = hops.length && ["127.0.0.1", "::1", "localhost"].includes(host.value.trim().toLowerCase());
+    const reverseHelp = $("sshRouteReverseHelp");
+    reverseHelp.hidden = !loopback;
+    reverseHelp.textContent = loopback ?
+      `Этот адрес относится к хосту «${hops.at(-1)}». В поле «Порт SSH цели» укажите порт, на котором там уже слушает обратный туннель, например 2202. Обычный SSH-порт этого хоста вводится в настройках перехода.` : "";
+    $("sshRouteTargetHelp").hidden = Boolean(loopback);
+    $("sshRouteTargetHelp").textContent = hops.length ?
+      "Укажите адрес цели, доступный с последнего хоста маршрута. Например, 10.0.0.20 в его локальной сети. Порт цели — её SSH-порт." :
+      "Укажите IP или домен машины, к которой Hub может подключиться напрямую. Введите SSH-порт этой машины. Обычно это 22.";
+    host.placeholder = hops.length ? "Например, 10.0.0.20" : "server.example.org или IP";
+    $("sshRouteGuide").hidden = !visible;
+    if (!visible) return;
+
+    const target = shownEndpoint(host.value, port.value, "");
+    $("sshRoutePreview").textContent = ["Шлюз панели", ...hops, target || "Целевой сервер"].join(" → ");
+    let next;
+    if (!routeReviewed) next = "Проверьте и сверьте ключи переходов по порядку, затем укажите SSH-доступ к каждому из них.";
+    else if (!target) next = "Укажите адрес и SSH-порт цели.";
+    else if (!serverSetup.reviewed) next = hops.length ?
+      "Проверьте ключ конечного сервера через указанный маршрут." : "Проверьте ключ конечного сервера.";
+    else if (serverSetup.changedPin || !$("serverSetupTrust").checked)
+      next = "Сверьте отпечаток конечного сервера по доверенному источнику.";
+    else if (serverSetup.kind === "missing" && !enabled())
+      next = "Для мониторинга подготовьте Agent ниже. Чтобы открыть терминал, введите SSH-доступ снова.";
+    else if (serverSetup.kind) next = hops.length ?
+      "Для терминала снова введите SSH-доступ к цели и переходам." :
+      "Для терминала снова введите SSH-доступ к цели.";
+    else if (jump) next = "Введите SSH-доступ к цели и повторно к промежуточному хосту. Затем откройте терминал или проверьте состояние для Agent.";
+    else next = "Введите SSH-доступ к цели и откройте терминал. Для установки Agent сначала проверьте состояние.";
+    const nextHint = $("sshRouteNext");
+    if (nextHint.textContent !== next) nextHint.textContent = next;
+  }
+
+  function setReverseTarget() {
+    reversePreset = true;
+    $("serverSetupHost").value = "127.0.0.1";
+    $("serverSetupPort").value = "";
+  }
+
+  function clearReverseTarget() {
+    if (!reversePreset) return;
+    reversePreset = false;
+    if ($("serverSetupHost").value !== "127.0.0.1") return;
+    $("serverSetupHost").value = "";
+    $("serverSetupPort").value = "22";
+  }
+
   function render() {
     const allowed = eligible();
     const visible = allowed && !directSshActive();
     if (!allowed) clearSecrets();
     $("sshRouteChoice").hidden = !visible || enabled();
     $("sshRouteEnable").disabled = probing || serverSetup.busy;
-    $("sshRouteEnable").textContent = probing ? "Проверяем шлюз…" : "Настроить цепочку SSH";
+    $("sshRouteSingleReverse").disabled = probing || serverSetup.busy;
+    $("sshRouteEnable").textContent = probing ? "Проверяем шлюз…" : "Два перехода или больше";
     $("sshRouteNotice").textContent = notice;
     $("sshRouteNotice").hidden = !notice;
     $("sshRoutePanel").hidden = !visible || !enabled();
+    const prefix = enabled() ? confirmed() : null;
+    const reviewReady = enabled() ? Boolean(prefix?.length) :
+      !directSshJumpEnabled() || $("directSshJumpTrust").checked;
+    renderGuide(visible, reviewReady);
     if (!enabled()) return;
     $("directSshJumpToggle").hidden = true;
     $("directSshJumpPanel").hidden = true;
@@ -84,16 +151,19 @@ const sshRouteEditor = (() => {
     $("sshRouteAdd").disabled = serverSetup.busy || steps.length >= limits.max_hops;
     $("sshRouteReverse").disabled = serverSetup.busy;
     $("sshRouteDisable").disabled = serverSetup.busy;
-    const reviewReady = steps.length > 0 && Boolean(confirmed());
     $("serverSetupInspect").disabled ||= !reviewReady;
     if (serverSetup.phase !== "inspect") $("serverSetupInspect").textContent = "Проверить ключ цели через цепочку";
-    const ready = reviewReady && matches(serverSetup.reviewed?.hops, confirmed());
+    const ready = reviewReady && matches(serverSetup.reviewed?.hops, prefix);
     $("serverSetupStatusButton").disabled ||= !ready;
     $("serverSetupDirectTerminalButton").disabled ||= !ready;
     if (serverSetup.phase !== "status") $("serverSetupStatusButton").textContent = "Проверить состояние";
     steps.forEach(({ element, fields, review }, index) => {
       fields.fields.disabled = serverSetup.busy;
       const title = `Переход ${index + 1}`;
+      fields.host.placeholder = index === 0 ? "jump.example.org или IP" : "Имя узла или IP";
+      fields.addressHint.textContent = index === 0 ?
+        "Адрес и SSH-порт хоста, доступного из сети Hub." :
+        `Адрес и SSH-порт хоста, доступного из сети перехода ${index}.`;
       const endpoint = review && (review.host.includes(":") ? `[${review.host}]` : review.host);
       fields.title.textContent = review ? `${title} · ${endpoint}:${review.port}` : title;
       const verified = Boolean(review && fields.trust.checked);
@@ -285,6 +355,7 @@ const sshRouteEditor = (() => {
           !Number.isSafeInteger(reply.max_hops) || reply.max_hops < 2 || reply.max_hops > maxHops ||
           !Number.isSafeInteger(reply.max_body_bytes) || reply.max_body_bytes < 1 || reply.max_body_bytes > 1228800)
         throw new Error("INVALID_RESPONSE");
+      clearReverseTarget();
       directSshJumpClear();
       limits = { max_hops: reply.max_hops, max_body_bytes: reply.max_body_bytes };
       add(false);
@@ -308,10 +379,26 @@ const sshRouteEditor = (() => {
     $("sshRouteEnable").focus();
   });
   $("sshRouteAdd").addEventListener("click", () => add());
+  $("sshRouteSingleReverse").addEventListener("click", () => {
+    if (!eligible() || serverSetup.busy || enabled()) return;
+    setReverseTarget();
+    const useJump = $("directSshUseJump");
+    if (useJump.checked) serverSetupInvalidate();
+    else {
+      useJump.checked = true;
+      useJump.dispatchEvent(new Event("change"));
+    }
+    $("directSshJumpHost").focus();
+  });
+  $("directSshUseJump").addEventListener("change", () => {
+    if (!$("directSshUseJump").checked) {
+      clearReverseTarget();
+      render();
+    }
+  });
   $("sshRouteReverse").addEventListener("click", () => {
-    $("serverSetupHost").value = "127.0.0.1";
-    $("serverSetupPort").value = "";
-    $("sshRouteReverseHelp").hidden = false;
+    if (!eligible() || serverSetup.busy || !enabled()) return;
+    setReverseTarget();
     serverSetupInvalidate();
     $("serverSetupPort").focus();
   });

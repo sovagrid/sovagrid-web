@@ -139,11 +139,11 @@ function serverSetupRender() {
   $("serverSetupKeyFields").hidden = !$("serverSetupAuthKey").checked;
   $("serverSetupPasswordFields").hidden = $("serverSetupAuthKey").checked;
   $("serverSetupInspect").disabled = serverSetup.busy || Boolean(serverSetup.job) || !serverSetupAllowed();
-  $("serverSetupInspect").textContent = serverSetup.phase === "inspect" ? "Проверяем SSH-ключ…" : "1. Проверить SSH-ключ";
+  $("serverSetupInspect").textContent = serverSetup.phase === "inspect" ? "Проверяем SSH-ключ…" : "Проверить SSH-ключ цели";
   $("serverSetupStatusButton").disabled = serverSetup.busy || Boolean(serverSetup.job) || !serverSetupAllowed() ||
     !serverSetup.reviewed || serverSetup.changedPin || !$("serverSetupTrust").checked;
   $("serverSetupStatusButton").textContent = serverSetup.phase === "status" ?
-    "Проверяем состояние…" : "2. Проверить состояние без изменений";
+    "Проверяем состояние…" : "Проверить состояние для Agent";
   $("serverSetupInstallPanel").hidden = !ssh || !serverSetup.reviewed || serverSetup.changedPin ||
     !$("serverSetupTrust").checked || (!serverSetup.recovery && serverSetup.kind !== "missing") || Boolean(serverSetup.job);
   $("serverSetupInstallFields").hidden = Boolean(serverSetup.recovery);

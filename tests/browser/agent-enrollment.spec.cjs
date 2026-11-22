@@ -8,7 +8,7 @@ const fingerprint = `SHA256:${'A'.repeat(43)}`;
 const hubFingerprint = `SHA256:${'B'.repeat(43)}`;
 const requestId = '11111111-2222-4333-8444-555555555555';
 
-test('SSH wizard requires host-key review and a separate install confirmation', async ({ page }) => {
+test('SSH wizard requires host-key review and a separate install confirmation', async ({ page, baseURL }) => {
   const actions = [];
   const secret = 'temporary-browser-test-password';
   await page.route('**/api/v1/browser-ssh/**', async (route) => {
@@ -46,7 +46,7 @@ test('SSH wizard requires host-key review and a separate install confirmation', 
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

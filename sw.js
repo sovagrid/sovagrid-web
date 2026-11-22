@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v103`;
+const CACHE = `${CACHE_PREFIX}v104`;
 const SHELL = [
   "/",
   "/index.html",
@@ -34,7 +34,7 @@ const SHELL = [
   "/assets/css/features/external-agent-update.css?v=3",
   "/assets/css/features/public-web.css?v=4",
   "/assets/css/features/vpn-jump.css?v=3",
-  "/assets/css/features/direct-ssh.css?v=4",
+  "/assets/css/features/direct-ssh.css?v=5",
   "/assets/css/features/agent-features.css?v=4",
   "/vendor/xterm.js?v=1",
   "/vendor/addon-fit.js?v=2",
@@ -67,10 +67,10 @@ const SHELL = [
   "/assets/js/features/commands/commands.js?v=1",
   "/assets/js/features/vpn/actions.js?v=1",
   "/assets/js/features/servers/agent-features-contract.js?v=1",
-  "/assets/js/features/servers/setup.js?v=2",
+  "/assets/js/features/servers/setup.js?v=3",
   "/assets/js/app/bootstrap.js?v=3",
-  "/assets/js/features/terminal/direct-ssh.js?v=4",
-  "/assets/js/features/terminal/ssh-route-editor.js?v=1",
+  "/assets/js/features/terminal/direct-ssh.js?v=5",
+  "/assets/js/features/terminal/ssh-route-editor.js?v=2",
   "/assets/js/features/session/browser-ssh.js?v=5",
   "/assets/js/features/servers/agent-features.js?v=3",
   "/assets/js/features/access/users.js?v=2",

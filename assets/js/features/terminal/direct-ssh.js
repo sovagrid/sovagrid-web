@@ -101,7 +101,7 @@ function directSshRender() {
     !serverSetup.reviewed || serverSetup.changedPin || !$("serverSetupTrust").checked ||
     (directSshJumpEnabled() && (!directSSH.jump.reviewed || directSSH.jump.changedPin ||
       !$("directSshJumpTrust").checked));
-  button.textContent = opening ? "Подключаемся…" : "2. Открыть SSH-терминал";
+  button.textContent = opening ? "Подключаемся…" : "Открыть SSH-терминал";
   const jump = directSshJumpEnabled();
   const jumpReviewed = directSSH.jump.reviewed;
   $("directSshJumpToggle").hidden = active;
@@ -116,7 +116,8 @@ function directSshRender() {
   $("directSshJumpInspect").disabled = active || serverSetup.busy || !allowed;
   $("serverSetupInspect").disabled ||= jump && (!jumpReviewed || directSSH.jump.changedPin ||
     !$("directSshJumpTrust").checked);
-  $("serverSetupInspect").textContent = jump ? "1. Проверить ключ целевого сервера через ProxyJump" : "1. Проверить SSH-ключ";
+  $("serverSetupInspect").textContent = serverSetup.phase === "inspect" ? "Проверяем SSH-ключ…" :
+    jump ? "Проверить SSH-ключ цели через переход" : "Проверить SSH-ключ цели";
   if (jump) {
     const ready = Boolean(directSshReviewedJump() && serverSetup.reviewed?.viaJump &&
       serverSetup.reviewed.jumpHost === jumpReviewed?.host &&

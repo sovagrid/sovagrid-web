@@ -36,7 +36,7 @@
   <link rel="stylesheet" href="assets/css/features/external-agent-update.css?v=3">
   <link rel="stylesheet" href="assets/css/features/public-web.css?v=4">
   <link rel="stylesheet" href="assets/css/features/vpn-jump.css?v=3">
-  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=5">
   <link rel="stylesheet" href="assets/css/features/agent-features.css?v=4">
   <script src="vendor/xterm.js?v=1" defer></script>
   <script src="vendor/addon-fit.js?v=2" defer></script>
@@ -69,10 +69,10 @@
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
   <script src="assets/js/features/servers/agent-features-contract.js?v=1" defer></script>
-  <script src="assets/js/features/servers/setup.js?v=2" defer></script>
+  <script src="assets/js/features/servers/setup.js?v=3" defer></script>
   <script src="assets/js/app/bootstrap.js?v=3" defer></script>
-  <script src="assets/js/features/terminal/direct-ssh.js?v=4" defer></script>
-  <script src="assets/js/features/terminal/ssh-route-editor.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/direct-ssh.js?v=5" defer></script>
+  <script src="assets/js/features/terminal/ssh-route-editor.js?v=2" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=3" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
@@ -119,7 +119,7 @@
       <label class="theme-picker theme-picker-login" for="loginThemeSelect">Тема интерфейса <select id="loginThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
       <p class="eyebrow">SovaGrid</p>
       <h1 id="loginTitle">Подключение к серверу</h1>
-      <p class="login-intro">Подключитесь к Linux-серверу по SSH или войдите в панель этого сервера.</p>
+      <p class="login-intro">Войдите в Hub, чтобы видеть серверы и подключаться к ним по SSH.</p>
       <p id="loginNotice" class="login-notice" role="status" hidden></p>
       <div id="primaryLogin">
       <div class="login-modes" role="tablist" aria-label="Способ подключения">
@@ -127,7 +127,7 @@
         <button id="hubLoginMode" type="button" role="tab" aria-controls="hubLoginView" aria-selected="false">Войти в панель</button>
       </div>
       <section id="browserSshView" role="tabpanel" aria-labelledby="sshLoginMode">
-        <p class="ssh-target">Сервер этого сайта: <strong id="sshTargetHost"></strong><span id="sshTargetPort"></span></p>
+        <p class="ssh-target">SSH-хост этой панели: <strong id="sshTargetHost"></strong><span id="sshTargetPort"></span></p>
         <form id="browserSshForm" autocomplete="off">
           <label for="sshUsername">Пользователь SSH</label>
           <input id="sshUsername" name="ssh-username" autocomplete="off" value="root" required>
@@ -170,7 +170,7 @@
           <p id="sshLoginError" class="form-error" role="alert" hidden></p>
           <button id="sshConnectButton" class="primary-button" type="submit" disabled>Подключиться <span aria-hidden="true">→</span></button>
         </form>
-        <p class="ssh-hint">Эта форма подключает к SSH хоста панели. После входа администратор может открыть «Добавить сервер» и подключиться по SSH к другому хосту без Agent. Ключи и пароли не сохраняются.</p>
+        <p class="ssh-hint">Здесь нужны пользователь и пароль Linux или SSH-ключ этого хоста. Для другого сервера войдите в Hub и откройте «Добавить сервер → Подключить по SSH».</p>
       </section>
       <section id="hubLoginView" role="tabpanel" aria-labelledby="hubLoginMode" hidden>
       <form id="loginForm" autocomplete="on">
@@ -183,7 +183,7 @@
         <p id="loginError" class="form-error" role="alert" hidden></p>
         <button id="loginButton" class="primary-button" type="submit">Войти в центр <span aria-hidden="true">→</span></button>
       </form>
-      <p class="ssh-hint">Это учётная запись панели. Логин SSH может отличаться от неё.</p>
+      <p class="ssh-hint">Введите логин и пароль учётной записи Hub. SSH-доступ к Linux указывается отдельно.</p>
       </section>
       </div>
       <section id="mfaLoginView" aria-labelledby="mfaLoginTitle" hidden>
@@ -1080,7 +1080,7 @@
       <button id="serverSetupAgentTab" type="button" role="tab" aria-controls="serverSetupAgentPanel" aria-selected="false">Agent вручную</button>
     </div>
     <section id="serverSetupSshPanel" role="tabpanel" aria-labelledby="serverSetupSshTab">
-      <p id="serverSetupIntro" class="server-setup-intro">Сверьте SSH-ключ и подключитесь к терминалу сразу. Если нужен мониторинг, затем проверьте Linux-сервер и установите Agent. Данные SSH не сохраняются в браузере.</p>
+      <p id="serverSetupIntro" class="server-setup-intro">Выберите путь от Hub до машины, на которой хотите открыть терминал или установить Agent. Для каждого узла понадобятся его SSH-доступ и подтверждённый отпечаток.</p>
       <section id="serverSetupRecovery" class="server-setup-recovery" hidden aria-labelledby="serverSetupRecoveryHeading">
         <div class="server-setup-section-heading"><strong id="serverSetupRecoveryHeading">Незавершённые установки</strong><button id="serverSetupReloadJobs" class="text-button" type="button">Обновить</button></div>
         <p>Выберите запись, затем заново укажите тот же сервер и проверьте его SSH-ключ. Пароль или приватный ключ потребуется ввести снова.</p>
@@ -1089,21 +1089,25 @@
       </section>
       <p id="serverSetupNotice" class="field-help" role="status" hidden></p>
       <div id="sshRouteChoice" class="ssh-route-choice" hidden>
-        <button id="sshRouteEnable" class="secondary-button" type="button">Настроить цепочку SSH</button>
+        <p class="field-help">Если Hub видит цель по сети, достаточно её адреса и SSH-порта. Если доступ идёт через другой сервер, выберите маршрут ниже.</p>
+        <div class="ssh-route-actions">
+          <button id="sshRouteSingleReverse" class="secondary-button" type="button">Через обратный туннель</button>
+          <button id="sshRouteEnable" class="secondary-button" type="button">Два перехода или больше</button>
+        </div>
         <p id="sshRouteNotice" class="field-help" role="status" hidden></p>
       </div>
+      <label id="directSshJumpToggle" class="direct-ssh-jump-toggle"><input id="directSshUseJump" type="checkbox"> Один промежуточный SSH-хост (ProxyJump)</label>
       <section id="sshRoutePanel" class="ssh-route-panel" aria-labelledby="sshRouteHeading" hidden>
         <div class="ssh-route-heading">
           <h3 id="sshRouteHeading">SSH-маршрут</h3>
           <button id="sshRouteDisable" class="text-button" type="button">Убрать цепочку</button>
         </div>
-        <p class="field-help">Сверяйте ключи по порядку. Каждый следующий адрес открывается из сети предыдущего узла.</p>
+        <p class="field-help">Перечислите промежуточные хосты в порядке подключения. Первый должен быть доступен Hub, а каждый следующий — предыдущему хосту. Целевой сервер указывается отдельно ниже.</p>
         <ol id="sshRouteHops" class="ssh-route-hops"></ol>
         <div class="ssh-route-actions">
           <button id="sshRouteAdd" class="secondary-button" type="button">Добавить переход</button>
-          <button id="sshRouteReverse" class="secondary-button" type="button">Цель за обратным туннелем</button>
+          <button id="sshRouteReverse" class="secondary-button" type="button">Обратный туннель на последнем хосте</button>
         </div>
-        <p id="sshRouteReverseHelp" class="field-help" hidden>Укажите порт уже настроенного обратного туннеля на последнем узле. Адрес 127.0.0.1 относится к этому узлу.</p>
         <p class="field-help">Через цепочку можно проверить сервер и открыть терминал. Для установки Agent выберите прямой маршрут или один переход.</p>
         <p id="sshRouteError" class="form-error" role="alert" hidden></p>
       </section>
@@ -1113,9 +1117,10 @@
           <summary data-hop="title"></summary>
           <fieldset data-hop="fields">
             <div class="server-setup-target">
-              <label>Адрес узла<input data-hop="host" type="text" inputmode="url" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label>Адрес промежуточного хоста<input data-hop="host" type="text" inputmode="url" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
               <label>Порт SSH<input data-hop="port" type="number" min="1" max="65535" inputmode="numeric" value="22"></label>
             </div>
+            <p data-hop="addressHint" class="field-help"></p>
             <div class="ssh-route-actions">
               <button data-hop="inspect" class="secondary-button" type="button">Проверить ключ</button>
               <button data-hop="up" class="text-button" type="button">Выше</button>
@@ -1142,21 +1147,26 @@
           </details>
         </li>
       </template>
-      <div id="serverSetupTarget" class="server-setup-target">
-        <label for="serverSetupHost">Адрес сервера<input id="serverSetupHost" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" placeholder="server.example.org или IP"></label>
-        <label for="serverSetupPort">Порт SSH<input id="serverSetupPort" type="number" min="1" max="65535" step="1" value="22" inputmode="numeric"></label>
-      </div>
-      <label id="directSshJumpToggle" class="direct-ssh-jump-toggle"><input id="directSshUseJump" type="checkbox"> Подключиться через промежуточный SSH-хост (ProxyJump)</label>
       <section id="directSshJumpPanel" class="direct-ssh-jump-panel" aria-labelledby="directSshJumpHeading" hidden>
         <h3 id="directSshJumpHeading">Промежуточный SSH-хост</h3>
-        <p class="field-help">Сначала сверьте ключ этого хоста. Затем укажите его SSH-доступ и проверьте ключ целевого сервера через него. Установка Agent через ProxyJump пока недоступна.</p>
+        <p class="field-help">Укажите адрес хоста, на который Hub может подключиться первым. Например, публичный адрес VPS. Сверьте его ключ и введите SSH-доступ к этому хосту.</p>
         <div class="server-setup-target"><label for="directSshJumpHost">Адрес промежуточного хоста<input id="directSshJumpHost" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" placeholder="jump.example.org или IP"></label><label for="directSshJumpPort">Порт SSH<input id="directSshJumpPort" type="number" min="1" max="65535" step="1" value="22" inputmode="numeric"></label></div>
         <button id="directSshJumpInspect" class="secondary-button" type="button">Проверить ключ промежуточного хоста</button>
         <div id="directSshJumpReview" class="server-setup-review" hidden><strong>Ключ промежуточного хоста <span id="directSshJumpReviewedHost"></span></strong><code id="directSshJumpFingerprint"></code><span id="directSshJumpKeyType" class="field-help"></span><p id="directSshJumpChangedKey" class="server-setup-changed" hidden>Закреплённый ключ изменился. Сверьте новый отпечаток независимо.</p><button id="directSshJumpReplaceKey" class="secondary-button" type="button" hidden>Я сверил новый ключ</button><label class="server-setup-trust"><input id="directSshJumpTrust" type="checkbox"> Я независимо сверил отпечаток промежуточного хоста</label></div>
-        <div id="directSshJumpCredentials" hidden><label for="directSshJumpUsername">Пользователь SSH на промежуточном хосте<input id="directSshJumpUsername" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="ubuntu"></label><fieldset class="server-setup-method"><legend>Способ входа на промежуточный хост</legend><label><input id="directSshJumpAuthPassword" name="directSshJumpAuth" type="radio" value="password" checked> Пароль SSH</label><label><input id="directSshJumpAuthKey" name="directSshJumpAuth" type="radio" value="private_key"> Приватный ключ</label></fieldset><div id="directSshJumpPasswordFields"><label for="directSshJumpPassword">Пароль SSH<input id="directSshJumpPassword" type="password" autocomplete="off"></label></div><div id="directSshJumpKeyFields" hidden><label for="directSshJumpPrivateKey">Файл приватного ключа<input id="directSshJumpPrivateKey" type="file" accept=".pem,.key,.txt,.openssh,text/plain"></label><label for="directSshJumpPassphrase">Парольная фраза ключа, если есть<input id="directSshJumpPassphrase" type="password" autocomplete="off"></label></div><p class="field-help">Для проверки целевого хоста и открытия терминала SSH-доступ к промежуточному хосту вводится заново. Он не сохраняется.</p></div>
+        <div id="directSshJumpCredentials" hidden><label for="directSshJumpUsername">Пользователь SSH на промежуточном хосте<input id="directSshJumpUsername" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" placeholder="ubuntu"></label><fieldset class="server-setup-method"><legend>Способ входа на промежуточный хост</legend><label><input id="directSshJumpAuthPassword" name="directSshJumpAuth" type="radio" value="password" checked> Пароль SSH</label><label><input id="directSshJumpAuthKey" name="directSshJumpAuth" type="radio" value="private_key"> Приватный ключ</label></fieldset><div id="directSshJumpPasswordFields"><label for="directSshJumpPassword">Пароль SSH<input id="directSshJumpPassword" type="password" autocomplete="off"></label></div><div id="directSshJumpKeyFields" hidden><label for="directSshJumpPrivateKey">Файл приватного ключа<input id="directSshJumpPrivateKey" type="file" accept=".pem,.key,.txt,.openssh,text/plain"></label><label for="directSshJumpPassphrase">Парольная фраза ключа, если есть<input id="directSshJumpPassphrase" type="password" autocomplete="off"></label></div><p class="field-help">Этот доступ нужен при каждой проверке и открытии терминала. После операции пароль или ключ потребуется ввести снова.</p></div>
         <p id="directSshJumpError" class="form-error" role="alert" hidden></p>
       </section>
-      <button id="serverSetupInspect" class="secondary-button" type="button">1. Проверить SSH-ключ</button>
+      <div id="serverSetupTarget" class="server-setup-target">
+        <label for="serverSetupHost">Адрес целевого сервера<input id="serverSetupHost" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" placeholder="server.example.org или IP" aria-describedby="sshRouteTargetHelp sshRouteReverseHelp"></label>
+        <label for="serverSetupPort">Порт SSH цели<input id="serverSetupPort" type="number" min="1" max="65535" step="1" value="22" inputmode="numeric" aria-describedby="sshRouteTargetHelp sshRouteReverseHelp"></label>
+        <p id="sshRouteTargetHelp" class="field-help">Укажите IP или имя узла, доступного из сети Hub, и его SSH-порт.</p>
+        <p id="sshRouteReverseHelp" class="field-help" hidden></p>
+      </div>
+      <div id="sshRouteGuide" class="ssh-route-guide" hidden>
+        <p id="sshRoutePreview" class="ssh-route-preview"></p>
+        <p id="sshRouteNext" class="field-help" role="status"></p>
+      </div>
+      <button id="serverSetupInspect" class="secondary-button" type="button">Проверить SSH-ключ цели</button>
       <div id="serverSetupReview" class="server-setup-review" hidden>
         <strong>Ключ сервера <span id="serverSetupReviewedHost"></span></strong>
         <p>Сверьте отпечаток по независимому доверенному каналу, например в консоли самого сервера. Показанный здесь ключ сам по себе не доказывает подлинность.</p>
@@ -1186,7 +1196,7 @@
           <label for="serverSetupPassphrase">Парольная фраза ключа, если есть<input id="serverSetupPassphrase" type="password" autocomplete="off"></label>
         </div>
         <p class="field-help">Данные SSH не сохраняются в настройках браузера и очищаются при закрытии мастера. Двухфакторный вход пока не поддерживается. Для точного результата нужен root или sudo без интерактивного запроса пароля.</p>
-        <div class="direct-ssh-entry-actions"><button id="serverSetupDirectTerminalButton" class="primary-button" type="button" disabled>2. Открыть SSH-терминал</button><button id="serverSetupStatusButton" class="secondary-button" type="submit" disabled>Проверить состояние без изменений (для Agent)</button></div>
+        <div class="direct-ssh-entry-actions"><button id="serverSetupDirectTerminalButton" class="primary-button" type="button" disabled>Открыть SSH-терминал</button><button id="serverSetupStatusButton" class="secondary-button" type="submit" disabled>Проверить состояние без изменений (для Agent)</button></div>
       </form>
       <section id="directSshPanel" class="direct-ssh-panel" aria-labelledby="directSshHeading" hidden>
         <div class="direct-ssh-heading"><div><p id="directSshConnectionMode" class="eyebrow">Прямое подключение</p><h3 id="directSshHeading">SSH-терминал · <span id="directSshTarget"></span></h3></div><div class="direct-ssh-heading-actions"><button id="directSshReconnect" class="secondary-button" type="button" hidden>Продолжить вывод</button><button id="directSshClose" class="secondary-button" type="button">Отключиться</button></div></div>
