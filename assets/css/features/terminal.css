@@ -1,6 +1,30 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
  */
+.terminal-setup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--sg-border);
+  border-radius: 10px;
+  background: var(--sg-surface-soft);
+}
+
+.terminal-setup p {
+  flex: 1 1 250px;
+  margin: 0;
+  color: var(--sg-text);
+  font-size: 0.875rem;
+}
+
+.terminal-setup .secondary-button {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
 .terminal-line-form {
   display: grid;
   gap: 8px;

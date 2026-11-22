@@ -116,6 +116,7 @@ async function closeTerminalTab(terminal) {
 
 function renderTerminalControls() {
   const terminal = terminalClient, server = terminalServer();
+  const blocker = terminalStartBlocker(server);
   const names = { idle: "Отключён", pending: "В очереди", starting: "Запускается", active: "Подключён",
     reconnecting: "Восстанавливаем", disconnected: "Нет связи", closing: "Закрывается", closed: "Завершён" };
   const badge = $("terminalStatusBadge");
@@ -123,16 +124,16 @@ function renderTerminalControls() {
   badge.className = `status-badge ${["disconnected", "closed"].includes(terminal.status) ? "offline" : terminal.status === "active" ? "" : "waiting"}`;
   const slowStart = ["pending", "starting"].includes(terminal.status) && terminal.pendingSince &&
     Date.now() - terminal.pendingSince > 30000;
-  const note = slowStart ? "Agent не запустил PTY. Проверьте allow_remote_commands=true и allow_interactive_terminal=true на выбранном сервере." :
-    terminal.reason || "Ввод и вывод доступны только в этой вкладке.";
+  const note = terminal.reason || "Ввод и вывод доступны только в этой вкладке.";
   $("terminalTarget").textContent = server
     ? `${terminal.sessionId || terminal.pendingStart ? "Сессия сервера" : "Выбран сервер"}: ${String(server.name || server.id)}. ${note}`
-    : "Выберите сервер с работающим Agent и разрешёнными командами.";
+    : "Сервер для терминала не выбран.";
   const start = $("terminalStartButton");
   start.hidden = Boolean(terminal.sessionId && terminal.status !== "closed");
   start.textContent = terminal.pendingStart ? "Повторить открытие" : terminal.status === "closed" ? "Новая сессия" : "Открыть терминал";
   start.disabled = terminal.startInFlight || terminal.status === "closing" ||
-    (!terminal.pendingStart && !Boolean(server?.online && server?.remote_commands_enabled));
+    (!terminal.pendingStart && Boolean(blocker));
+  renderTerminalSetup(terminal, blocker, slowStart);
   $("terminalReconnectButton").hidden = terminal.status !== "disconnected" || !terminal.sessionId;
   $("terminalCloseButton").hidden = !terminal.sessionId && !terminal.pendingStart;
   $("terminalCloseButton").disabled = terminal.status === "closing";
@@ -177,6 +178,7 @@ function resetTerminal(closeRemote = false, terminal = terminalClient, render = 
     clearError($("terminalInputError"));
   }
   Object.assign(terminal, { token: "", base: "", serverId: null, sessionId: null, status: "idle", reason: "", error: "",
+    closeReason: null,
     pendingStart: null, pendingSince: null, startInFlight: false, after: 0, nextSeq: 1, operations: [], sending: null,
     inputBuffer: "", inputTimer: null, pollAbort: null, term: null, fit: null, screen: null, resizeObserver: null, resizeTimer: null,
     cols: 80, rows: 24 });
@@ -261,8 +263,9 @@ async function startTerminal() {
   if (terminal.startInFlight || (terminal.sessionId && terminal.status !== "closed")) return;
   if (terminal.status === "closed") resetTerminal(false, terminal);
   const selected = terminalServer(terminal);
-  if (!terminal.pendingStart && !Boolean(selected?.online && selected?.remote_commands_enabled)) {
-    terminal.error = "Выберите подключённый сервер с разрешёнными командами.";
+  const blocker = terminalStartBlocker(selected);
+  if (!terminal.pendingStart && blocker) {
+    terminal.error = TERMINAL_SETUP_MESSAGES[blocker];
     renderTerminalState(terminal);
     return;
   }
@@ -283,6 +286,7 @@ async function startTerminal() {
   terminal.pendingStart = pending;
   terminal.startInFlight = true;
   terminal.status = "starting";
+  terminal.closeReason = null;
   terminal.reason = "";
   renderTerminalState(terminal);
   try {
@@ -361,7 +365,8 @@ async function pollTerminalFor(terminal) {
       terminal.after = payload.next_after;
       terminal.status = payload.state;
       if (payload.state === "active") terminal.pendingSince = null;
-      terminal.reason = payload.state === "closed" ? terminalCloseReason(payload.reason, payload.exit_code) : "";
+      terminal.closeReason = payload.state === "closed" ? payload.reason : null;
+      terminal.reason = payload.state === "closed" ? terminalCloseReason(terminal.closeReason, payload.exit_code) : "";
       terminal.error = "";
       renderTerminalState(terminal);
       if (payload.state === "closed") break;

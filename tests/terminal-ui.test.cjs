@@ -269,7 +269,24 @@ test('slow Agent startup points to the local interactive-terminal permission', (
   terminal.status = 'pending';
   terminal.pendingSince = Date.now() - 31000;
   context.renderTerminalControls();
-  assert.match(element('terminalTarget').textContent, /allow_interactive_terminal=true/);
+  assert.equal(element('terminalSetup').hidden, false);
+  assert.match(element('terminalSetupStatus').textContent, /Agent не запустил терминал/);
+});
+
+test('terminal distinguishes an offline Agent from a blocked Hub permission without opening a session', async () => {
+  const { context, state, element, setFetchHook } = harness();
+  const server = state.servers[0];
+  let requests = 0;
+  setFetchHook(() => { requests++; throw new Error('blocked starts must remain local'); });
+  server.online = false;
+  await context.startTerminal();
+  assert.equal(element('terminalStartButton').disabled, true);
+  assert.match(element('terminalSetupStatus').textContent, /Agent не на связи/);
+  server.online = true;
+  server.remote_commands_enabled = false;
+  await context.startTerminal();
+  assert.match(element('terminalSetupStatus').textContent, /Hub пока не разрешает операции/);
+  assert.equal(requests, 0);
 });
 
 test('two server tabs keep output, input and close operations in their own sessions', async () => {

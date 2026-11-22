@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v96`;
+const CACHE = `${CACHE_PREFIX}v97`;
 const SHELL = [
   "/",
   "/index.html",
@@ -21,7 +21,7 @@ const SHELL = [
   "/assets/css/features/workspace.css?v=3",
   "/assets/css/features/vpn.css?v=3",
   "/assets/css/features/settings.css?v=3",
-  "/assets/css/features/terminal.css?v=3",
+  "/assets/css/features/terminal.css?v=4",
   "/assets/css/features/telemetry.css?v=3",
   "/assets/css/features/provisioning.css?v=3",
   "/assets/css/core/theme.css?v=8",
@@ -39,7 +39,7 @@ const SHELL = [
   "/assets/js/features/keys/ssh-keygen.js?v=1",
   "/assets/js/core/context.js?v=1",
   "/assets/js/features/vpn/profile-state.js?v=1",
-  "/assets/js/features/terminal/state.js?v=1",
+  "/assets/js/features/terminal/state.js?v=2",
   "/assets/js/core/http.js?v=1",
   "/assets/js/features/session/session.js?v=1",
   "/assets/js/core/workspace.js?v=3",
@@ -49,16 +49,17 @@ const SHELL = [
   "/assets/js/features/commands/target.js?v=1",
   "/assets/js/features/vpn/sealed-profile.js?v=1",
   "/assets/js/features/commands/history.js?v=1",
-  "/assets/js/features/terminal/terminal.js?v=3",
+  "/assets/js/features/terminal/setup.js?v=1",
+  "/assets/js/features/terminal/terminal.js?v=4",
   "/assets/js/features/events/activity.js?v=1",
   "/assets/js/features/vpn/inventory.js?v=1",
   "/assets/js/features/commands/commands.js?v=1",
   "/assets/js/features/vpn/actions.js?v=1",
   "/assets/js/features/servers/setup.js?v=1",
-  "/assets/js/app/bootstrap.js?v=2",
+  "/assets/js/app/bootstrap.js?v=3",
   "/assets/js/features/terminal/direct-ssh.js?v=3",
   "/assets/js/features/session/browser-ssh.js?v=4",
-  "/assets/js/features/servers/agent-features.js?v=1",
+  "/assets/js/features/servers/agent-features.js?v=2",
   "/assets/js/features/access/users.js?v=2",
   "/assets/js/features/backups/backups.js?v=2",
   "/assets/js/features/backups/backups-restore.js?v=1",

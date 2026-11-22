@@ -74,6 +74,24 @@ function harness({ page = 'https://hub.example/sovagrid/monitoring/', role = 'ad
     hook: (callback) => { hook = callback; }, internal: () => vm.runInContext('agentFeatures', context) };
 }
 
+test('terminal setup opens the SSH wizard for the terminal tab server without changing permissions', async () => {
+  const other = '91111111-2222-4333-8444-555555555555';
+  const h = harness({ managementReply: { servers: [
+    { id: SERVER, name: 'Agent A' }, { id: other, name: 'Agent B' },
+  ], truncated: false } });
+  h.state.servers.push({ id: other, name: 'Agent B', online: true, remote_commands_enabled: false });
+  vm.runInContext(`terminalClient.targetServerId = '${other}'`, h.context);
+  h.context.renderTerminalControls();
+  assert.equal(h.element('terminalAgentFeaturesButton').hidden, false);
+  h.element('terminalAgentFeaturesButton').listeners.get('click')();
+  await new Promise(setImmediate);
+  assert.equal(h.element('addServerDialog').open, true);
+  assert.equal(h.element('agentFeaturesServer').value, other);
+  assert.equal(h.element('agentFeaturesServer').disabled, true);
+  assert.equal(h.element('agentFeaturesTerminalHelp').hidden, false);
+  assert.deepEqual(h.calls, []);
+});
+
 test('reading preserves permissions; a fresh explicit plan and confirmation precede Agent and Hub changes', async () => {
   const h = harness(); await h.trusted();
   await h.context.agentFeaturesRequest('preview', null);

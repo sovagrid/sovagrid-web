@@ -23,7 +23,7 @@
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=3">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
   <link rel="stylesheet" href="assets/css/features/settings.css?v=3">
-  <link rel="stylesheet" href="assets/css/features/terminal.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/terminal.css?v=4">
   <link rel="stylesheet" href="assets/css/features/telemetry.css?v=3">
   <link rel="stylesheet" href="assets/css/features/provisioning.css?v=3">
   <link rel="stylesheet" href="assets/css/core/theme.css?v=8">
@@ -41,7 +41,7 @@
   <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
   <script src="assets/js/core/context.js?v=1" defer></script>
   <script src="assets/js/features/vpn/profile-state.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/state.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/state.js?v=2" defer></script>
   <script src="assets/js/core/http.js?v=1" defer></script>
   <script src="assets/js/features/session/session.js?v=1" defer></script>
   <script src="assets/js/core/workspace.js?v=3" defer></script>
@@ -51,16 +51,17 @@
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
   <script src="assets/js/features/vpn/sealed-profile.js?v=1" defer></script>
   <script src="assets/js/features/commands/history.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/terminal.js?v=3" defer></script>
+  <script src="assets/js/features/terminal/setup.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/terminal.js?v=4" defer></script>
   <script src="assets/js/features/events/activity.js?v=1" defer></script>
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
   <script src="assets/js/features/servers/setup.js?v=1" defer></script>
-  <script src="assets/js/app/bootstrap.js?v=2" defer></script>
+  <script src="assets/js/app/bootstrap.js?v=3" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=3" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=4" defer></script>
-  <script src="assets/js/features/servers/agent-features.js?v=1" defer></script>
+  <script src="assets/js/features/servers/agent-features.js?v=2" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups-restore.js?v=1" defer></script>
@@ -478,7 +479,11 @@
           <div class="panel-heading"><div><p class="eyebrow">Интерактивная сессия</p><h2 id="terminalHeading">Терминал</h2></div><span id="terminalStatusBadge" class="status-badge waiting">Отключён</span></div>
           <div class="terminal-tab-bar"><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div><button id="terminalAddTabButton" class="terminal-add-tab" type="button" aria-label="Добавить вкладку терминала" title="Открыть вкладку для выбранного сервера">+ Вкладка</button></div>
           <p id="terminalTarget" class="panel-intro">Выберите сервер и откройте отдельную терминальную сессию.</p>
-          <div class="terminal-controls"><button id="terminalStartButton" class="primary-button" type="button">Открыть терминал</button><button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Восстановить связь</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Закрыть сессию</button><button id="terminalAgentFeaturesButton" class="secondary-button" type="button" data-agent-features-entry data-global-admin-only hidden>Настроить Agent по SSH</button></div>
+          <div id="terminalSetup" class="terminal-setup" hidden>
+            <p id="terminalSetupStatus" role="status"></p>
+            <button id="terminalAgentFeaturesButton" class="secondary-button" type="button" hidden>Настроить терминал</button>
+          </div>
+          <div class="terminal-controls"><button id="terminalStartButton" class="primary-button" type="button">Открыть терминал</button><button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Восстановить связь</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Закрыть сессию</button></div>
           <p id="terminalError" class="form-error" role="alert" hidden></p>
           <div id="terminalScreen" class="terminal-screen" role="tabpanel" aria-label="Интерактивный терминал выбранного сервера"></div>
           <form id="terminalInputForm" class="terminal-line-form" autocomplete="off">
@@ -1006,6 +1011,7 @@
       <div id="serverSetupResult" class="server-setup-result" role="status" hidden><strong id="serverSetupResultTitle"></strong><p id="serverSetupResultText"></p></div>
       <section id="agentFeaturesPanel" class="agent-features-panel" aria-labelledby="agentFeaturesHeading" hidden>
         <h3 id="agentFeaturesHeading">Разрешения отдельного Agent</h3>
+        <p id="agentFeaturesTerminalHelp" class="field-help" hidden>Сверьте SSH-ключ и проверьте текущие разрешения. После проверки настройте «Интерактивный терминал». Мастер покажет точный план и попросит подтверждение.</p>
         <p class="field-help">Выберите сервер из этой панели и его SSH-адрес выше. Нужен root или пользователь с уже разрешённым sudo без пароля. Пароль SSH и ключ остаются только в этой форме до закрытия или смены вкладки.</p>
         <label for="agentFeaturesServer">Сервер в Hub<select id="agentFeaturesServer"><option value="">Выберите сервер</option></select></label>
         <button id="agentFeaturesRead" class="secondary-button" type="button">2. Проверить Agent и текущие разрешения</button>

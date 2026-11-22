@@ -66,6 +66,7 @@ $("commandPermissionButton").addEventListener("click", toggleCommands);
 $("commandForm").addEventListener("submit", prepareCommand);
 $("runCommandButton").addEventListener("click", runCommand);
 $("terminalStartButton").addEventListener("click", startTerminal);
+$("terminalAgentFeaturesButton").addEventListener("click", openTerminalSetup);
 $("terminalAddTabButton").addEventListener("click", addTerminalTab);
 $("terminalReconnectButton").addEventListener("click", reconnectTerminal);
 $("terminalCloseButton").addEventListener("click", closeTerminal);

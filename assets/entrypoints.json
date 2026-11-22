@@ -12,6 +12,7 @@
     "assets/js/features/commands/target.js",
     "assets/js/features/vpn/sealed-profile.js",
     "assets/js/features/commands/history.js",
+    "assets/js/features/terminal/setup.js",
     "assets/js/features/terminal/terminal.js",
     "assets/js/features/events/activity.js",
     "assets/js/features/vpn/inventory.js",

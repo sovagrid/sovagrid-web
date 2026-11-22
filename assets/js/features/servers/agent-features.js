@@ -6,7 +6,7 @@
 // Reuse the reviewed Add Server SSH route, including its separate jump pins.
 // SSH secrets live only in its visible inputs and per-request objects.
 const agentFeatures = { active: false, generation: 0, session: 0, token: null, current: null,
-  plan: null, selectionKey: "", selected: "", identity: null, servers: null };
+  plan: null, selectionKey: "", selected: "", identity: null, servers: null, intent: null };
 const AGENT_FEATURE_FLAGS = ["commands", "terminal", "files"];
 const AGENT_FEATURE_LABELS = { commands: "Команды Agent", terminal: "Терминал", files: "Файлы" };
 const AGENT_FEATURE_UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
@@ -51,6 +51,7 @@ function agentFeaturesReset() {
   agentFeatures.session++;
   agentFeaturesInvalidate();
   agentFeatures.active = false;
+  agentFeatures.intent = null;
   agentFeatures.token = null;
   agentFeatures.selectionKey = "";
   agentFeatures.selected = "";
@@ -105,8 +106,11 @@ function agentFeaturesRender() {
   }
   afElement("serverSetupAgentFeaturesButton").hidden = !allowed || serverSetup.job?.phase !== "active";
   afElement("agentFeaturesPanel").hidden = !agentFeatures.active;
+  afElement("agentFeaturesTerminalHelp").hidden = true;
   if (!agentFeatures.active) return;
-  afElement("addServerHeading").textContent = "Настроить разрешения Agent";
+  const fromTerminal = agentFeatures.intent === "terminal";
+  afElement("addServerHeading").textContent = fromTerminal ? "Настроить терминал" : "Настроить разрешения Agent";
+  afElement("agentFeaturesTerminalHelp").hidden = !fromTerminal;
   afElement("addServerEyebrow").textContent = "Доступ к серверу";
   afElement("serverSetupTabs").hidden = true;
   afElement("serverSetupIntro").hidden = true;
@@ -132,7 +136,7 @@ function agentFeaturesRender() {
   const ready = allowed && state.token === agentFeatures.token && route && agentFeaturesServer() && AGENT_FEATURE_UUID.test(route.server_id);
   const busy = serverSetup.busy;
   const desired = agentFeaturesDesired();
-  select.disabled = busy;
+  select.disabled = busy || fromTerminal;
   afElement("agentFeaturesRead").disabled = busy || !ready;
   afElement("agentFeaturesRead").textContent = serverSetup.phase === "features_read" ? "Проверяем Agent…" : "2. Проверить Agent и текущие разрешения";
   afElement("agentFeaturesOptions").hidden = !agentFeatures.current;
@@ -148,11 +152,12 @@ function agentFeaturesRender() {
     !plan.reply.change_required || !afElement("agentFeaturesConfirm").checked;
   afElement("agentFeaturesApply").textContent = serverSetup.phase === "features_apply" ? "Применяем и проверяем Agent…" : "4. Применить разрешения";
 }
-function agentFeaturesOpen(serverId = state.selectedId, target = null) {
+function agentFeaturesOpen(serverId = state.selectedId, target = null, { intent = null } = {}) {
   if (!agentFeaturesAllowed()) return;
   if (!afElement("addServerDialog").open) afElement("addServerDialog").showModal();
   serverSetupReset();
   agentFeatures.active = true;
+  agentFeatures.intent = intent;
   agentFeatures.token = state.token;
   agentFeatures.selected = AGENT_FEATURE_UUID.test(serverId || "") ? serverId : "";
   if (target) {
@@ -185,7 +190,11 @@ async function agentFeaturesLoadServers() {
       seen.add(row.id);
     }
     agentFeatures.servers = reply.servers.map((row) => ({ id: row.id, name: row.name }));
-    afElement("agentFeaturesNotice").textContent = reply.servers.length ?
+    const selectedIsMissing = Boolean(agentFeatures.selected &&
+      !reply.servers.some((server) => server.id === agentFeatures.selected));
+    afElement("agentFeaturesNotice").textContent = agentFeatures.intent === "terminal" && selectedIsMissing
+      ? "Для выбранного сервера этот мастер недоступен. Он настраивает отдельные Agent, подключённые по SSH. Обратитесь к администратору установки."
+      : reply.servers.length ?
       "В списке только отдельные Agent, подключённые через SSH. Выберите Agent и проверьте его адрес." :
       "Отдельных Agent пока нет. Подключите дополнительный Ubuntu-сервер через «Добавить сервер → SSH», затем откройте этот мастер снова.";
   } catch (error) {
