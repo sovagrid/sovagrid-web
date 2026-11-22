@@ -5,16 +5,18 @@
 
 import { validateAgentPayload } from "../protocol/agent.js";
 import { validateTargetHostKey, validateTargetRouteStatus } from "../protocol/connection.js";
-import { AGENT_ERRORS, BEARER, MAX_BODY, MAX_JUMP_BODY, RESTORE_ERRORS, UUID } from "../protocol/constants.js";
+import { exactFields } from "../protocol/common.js";
+import { AGENT_ERRORS, BEARER, MAX_BODY, MAX_JUMP_BODY, MAX_ROUTE_BODY, MAX_SSH_HOPS, RESTORE_ERRORS, UUID } from "../protocol/constants.js";
 import { validateRestorePayload } from "../protocol/restore.js";
 import { enrollAmneziaSetup, mutateAmneziaSetup, previewAmneziaEnrollment, previewAmneziaSetup } from "../ssh/amnezia.js";
 import { clearCredentials } from "../ssh/credentials.js";
 import { DirectTerminalSessions } from "../ssh/direct-terminal.js";
 import { issueGrant } from "../ssh/grants.js";
 import { inspectHostKey, inspectTargetHostKey, previewTargetInstall, probeTargetStatus } from "../ssh/inspection.js";
+import { SshHopError } from "../ssh/route.js";
 import { proxyAgent, proxyRestore } from "./agent-proxy.js";
 import { requireUnrestrictedAdmin } from "./authorization.js";
-import { body, json, restoreBinaryBody } from "./body.js";
+import { body, json, restoreBinaryBody, sizedJsonBody } from "./body.js";
 import { WindowLimit } from "./rate-limit.js";
 import net from "node:net";
 
@@ -37,6 +39,14 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
   const restoreChunks = new WindowLimit(1200, 60);
   const restoreStages = new WindowLimit(16, 60);
   let active = 0;
+  let activeRouteReads = 0;
+  async function readRoute(operation, request) {
+    if (!request.hops) return operation(request);
+    if (activeRouteReads >= 4) throw new Error("BUSY");
+    activeRouteReads++;
+    try { return await operation(request); }
+    finally { activeRouteReads--; }
+  }
   return async (req, res) => {
     if (req.method === "GET" && req.url === "/healthz") {
       json(res, 200, { ok: true });
@@ -49,6 +59,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     const vpnAction = /^\/api\/v1\/browser-ssh\/vpn-setup\/(preview|enroll-preview|enroll|install|arm)$/.exec(req.url || "")?.[1];
     const isTargetProbe = req.url === "/api/v1/browser-ssh/target-host-key";
     const isTargetStatus = req.url === "/api/v1/browser-ssh/target-status";
+    const isRouteCapabilities = req.url === "/api/v1/browser-ssh/route-capabilities";
     const isInstallPreview = req.url === "/api/v1/browser-ssh/target-install-preview";
     const agentAction = /^\/api\/v1\/browser-ssh\/agent\/(prepare|apply|resume|cleanup|interrupt|status|list)$/.exec(req.url || "")?.[1];
     const agentFeaturesAction = /^\/api\/v1\/browser-ssh\/agent-features\/(preview|apply)$/.exec(req.url || "")?.[1];
@@ -60,9 +71,9 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     const usesAgentBroker = Boolean(agentAction || agentFeaturesAction || vpnSourceAction ||
       wgControlAction || provisionAction);
     const isAdminRoute = Boolean(vpnAction || directAction || restoreAction) ||
-      isTargetProbe || isTargetStatus || isInstallPreview || usesAgentBroker;
+      isRouteCapabilities || isTargetProbe || isTargetStatus || isInstallPreview || usesAgentBroker;
     if (req.method !== "POST" || (!["/api/v1/browser-ssh/host-key", "/api/v1/browser-ssh/login",
-        "/api/v1/browser-ssh/target-host-key", "/api/v1/browser-ssh/target-status",
+        "/api/v1/browser-ssh/route-capabilities", "/api/v1/browser-ssh/target-host-key", "/api/v1/browser-ssh/target-status",
         "/api/v1/browser-ssh/target-install-preview"].includes(req.url) && !agentAction && !agentFeaturesAction && !vpnAction && !vpnSourceAction && !wgControlAction && !provisionAction && !directAction && !restoreAction) ||
         typeof host !== "string" || !/^[-.A-Za-z0-9:[\]]+(?::[0-9]{1,5})?$/.test(host) ||
         !["http", "https"].includes(proto) || origin !== proto + "://" + host ||
@@ -75,7 +86,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     const isAgentRead = ["status", "list", "interrupt"].includes(agentAction);
     if (!(restoreAction === "import-chunk" ? restoreChunks : restoreAction ?
           ["status", "list", "inspect", "preview", "import-status"].includes(restoreAction) ? reads : restoreStages :
-          isProbe ? probes : directAction === "events" ? terminalReads :
+          isRouteCapabilities ? reads : isProbe ? probes : directAction === "events" ? terminalReads :
           directAction && directAction !== "open" ? terminalWrites :
           agentFeaturesAction ? featureStages : provisionAction ? provisionStages : wgControlAction ? wgStages : vpnSourceAction ? stages : isAgentRead ||
           ["preview", "enroll-preview"].includes(vpnAction) ? reads : attempts)
@@ -88,6 +99,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
       return;
     }
     active++;
+    let explicitRoute = false;
     const bodyTimer = setTimeout(() => req.destroy(), restoreAction === "import-chunk" ? 300000 : 10000);
     try {
       if (isAdminRoute) await admin(req.headers.authorization);
@@ -112,21 +124,27 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
         }
         return;
       }
-      const value = await body(req, (isTargetStatus || isInstallPreview ||
+      const legacyMaximum = (isTargetStatus || isInstallPreview ||
         ["prepare", "resume"].includes(agentAction) || agentFeaturesAction || vpnSourceAction ||
         wgControlAction || provisionAction || vpnAction || directAction === "open") ?
-        MAX_JUMP_BODY : MAX_BODY);
+        MAX_JUMP_BODY : MAX_BODY;
+      const allowsChain = isTargetProbe || isTargetStatus || directAction === "open";
+      const { value, size } = await sizedJsonBody(req, allowsChain ? MAX_ROUTE_BODY : legacyMaximum);
       clearTimeout(bodyTimer);
       try {
+        explicitRoute = allowsChain && Object.hasOwn(value ?? {}, "hops");
+        if (size > legacyMaximum && !explicitRoute) throw new Error("INVALID_INPUT");
         // A role or session can change while the body is being read. The
         // Agent broker checks the current session itself on receipt.
         if (isAdminRoute && !usesAgentBroker) await admin(req.headers.authorization);
         if (directAction) {
           if (directAction === "open") {
-            const opened = await directTerminals.open(value, req.headers.authorization);
+            const opened = await directTerminals.open(value, req.headers.authorization,
+              { recheckAdmin: () => admin(req.headers.authorization) });
             // The SSH handshake can take seconds. Recheck the role before returning
             // a live shell in case the administrator lost access meanwhile.
             await admin(req.headers.authorization);
+            if (res.destroyed) { directTerminals.remove(opened.session_id); return; }
             json(res, 200, opened);
           } else {
             json(res, 200, directTerminals.operate(directAction, value, req.headers.authorization));
@@ -139,14 +157,19 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
           const selected = validateAgentPayload(action, value);
           try { json(res, 200, await agent(action, selected, token)); }
           finally { clearCredentials(selected); }
+        } else if (isRouteCapabilities) {
+          if (!exactFields(value, [])) throw new Error("INVALID_INPUT");
+          json(res, 200, { protocol: 1, operations: ["target-host-key", "target-status", "direct-terminal"],
+            max_hops: MAX_SSH_HOPS, max_body_bytes: MAX_ROUTE_BODY });
         } else if (isTargetProbe) {
-          const selected = validateTargetHostKey(value);
-          try { json(res, 200, await inspectTarget(selected)); }
+          const selected = validateTargetHostKey(value, { allowHops: true });
+          try { json(res, 200, await readRoute(inspectTarget, selected)); }
           finally { clearCredentials(selected); }
         } else if (isTargetStatus) {
-          const route = validateTargetRouteStatus(value);
-          const selected = { ...route.target, ...(route.jump ? { jump: route.jump } : {}) };
-          try { json(res, 200, await targetStatus(selected)); }
+          const { target, jump, hops } = validateTargetRouteStatus(value, { allowHops: true });
+          const selected = { ...target, ...(jump ? { jump } : {}), ...(hops ? { hops } : {}) };
+          clearCredentials(target);
+          try { json(res, 200, await readRoute(targetStatus, selected)); }
           finally { clearCredentials(selected); }
         } else if (isInstallPreview) {
           json(res, 200, await installPreview(value));
@@ -199,8 +222,10 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
           "AGENT_UNAVAILABLE", "DEPENDENCIES_UNAVAILABLE", "AGENT_NOT_ENROLLED", "AGENT_UPDATE_REQUIRED"].includes(code) ? 422 :
         ["AUTH_FAILED", "AUTH_REQUIRED"].includes(code) ? 401 :
           code === "ADMIN_FORBIDDEN" ? 403 : 503;
-      json(res, status, error?.requestId && UUID.test(error.requestId) ?
-        { error: code, request_id: error.requestId } : { error: code });
+      const problem = { error: code };
+      if (error?.requestId && UUID.test(error.requestId)) problem.request_id = error.requestId;
+      if (explicitRoute && error instanceof SshHopError) problem.hop = error.hop;
+      json(res, status, problem);
     } finally { clearTimeout(bodyTimer); active--; }
   };
 }

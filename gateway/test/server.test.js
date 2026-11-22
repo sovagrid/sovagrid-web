@@ -1215,6 +1215,34 @@ test("direct terminal HTTP operations require secure same-origin unrestricted ad
   assert.equal(revokedState.destroyed, true);
 });
 
+test("ordered terminal routes recheck the role before opening a shell and reserve pending owner slots", async () => {
+  const clients = [], gates = [];
+  const terminals = new DirectTerminalSessions({ clientFactory: () => {
+    const state = { input: [] };
+    clients.push(state);
+    return fakeDirectClient(state);
+  } });
+  const bearer = "Bearer " + TOKEN;
+  const open = () => terminals.open(statusInput({ hops: [] }), bearer, {
+    recheckAdmin: () => new Promise((resolve) => gates.push(resolve)),
+  });
+  const denied = assert.rejects(open(), /ADMIN_FORBIDDEN/);
+  const second = open();
+  await assert.rejects(open(), /BUSY/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(gates.length, 2);
+  assert.ok(clients.every((client) => !client.shellOptions));
+  gates[0](Promise.reject(new Error("ADMIN_FORBIDDEN")));
+  gates[1]();
+  await denied;
+  assert.equal(clients[0].destroyed, true);
+  assert.equal(clients[0].shellOptions, undefined);
+  const opened = await second;
+  terminals.remove(opened.session_id);
+  assert.equal(terminals.sessions.size, 0);
+  assert.equal(terminals.pending.size, 0);
+});
+
 test("gateway checks current admin before dispatching local SSH operations", async () => {
   const authorization = "Bearer " + TOKEN;
   for (const action of ["open", "events", "input", "resize", "target-status"]) {

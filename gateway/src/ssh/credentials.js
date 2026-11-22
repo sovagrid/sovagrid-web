@@ -7,10 +7,23 @@
 
 export function clearCredentials(value) {
   if (!value || typeof value !== "object") return;
+  const pending = [value], visited = new Set();
+  while (pending.length) {
+    const item = pending.pop();
+    if (!item || typeof item !== "object" || visited.has(item)) continue;
+    visited.add(item);
+    clearFields(item);
+    if (Object.hasOwn(item, "jump")) pending.push(item.jump);
+    if (Object.hasOwn(item, "hops") && Array.isArray(item.hops)) {
+      for (const hop of item.hops) pending.push(hop);
+    }
+  }
+}
+
+function clearFields(value) {
   for (const key of ["password", "private_key", "passphrase", "data"]) {
     if (Object.hasOwn(value, key)) value[key] = "";
   }
-  if (Object.hasOwn(value, "jump")) clearCredentials(value.jump);
 }
 
 export function passwordChallenge(prompt) {

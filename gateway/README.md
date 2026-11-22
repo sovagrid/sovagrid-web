@@ -27,6 +27,24 @@ consume protocol validators; the HTTP handler composes both layers. Existing
 constructor/function injection points remain available through `server.js`.
 The modules have no import cycles and introduce no additional dependencies.
 
+## Ordered SSH routes
+
+Use `POST /api/v1/browser-ssh/route-capabilities` with `{}` to discover route
+support. The response gives `protocol: 1`, supported `operations`, `max_hops`
+and `max_body_bytes`. It requires a current unrestricted Hub administrator
+on the same origin over HTTPS or loopback HTTP, as do the route operations.
+
+`target-host-key`, `target-status` and `direct-terminal/open` accept `hops` in
+place of `jump`. Each hop takes the same SSH credential fields as the legacy
+jump. Probe each node with the already confirmed prefix in `hops` and compare
+the returned key before including that node in another prefix. A first probe
+uses `hops: []`. Status and terminal opening recheck every hop and the target.
+These responses carry a public `hops` summary with `host`, `port` and
+`fingerprint` for each hop. A connection error may carry the one-based `hop`
+number. The terminal continues to use its existing session operations after
+opening. Agent enrollment, installation preview, restore and VPN use their
+respective existing request formats.
+
 Run the existing regression suite from this directory:
 
 ```sh

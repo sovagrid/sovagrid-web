@@ -4,7 +4,7 @@
 "use strict";
 
 import { exactFields } from "./common.js";
-import { FINGERPRINT, USERNAME, VPN_CREDENTIAL_FIELDS } from "./constants.js";
+import { FINGERPRINT, MAX_SSH_HOPS, USERNAME, VPN_CREDENTIAL_FIELDS } from "./constants.js";
 import { createHash, timingSafeEqual } from "node:crypto";
 import net from "node:net";
 
@@ -60,11 +60,37 @@ export function validateLogin(value) {
   return value;
 }
 
-export function validateTargetHostKey(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) ||
-      Object.keys(value).length !== (Object.hasOwn(value, "jump") ? 3 : 2) ||
-      !Object.hasOwn(value, "host") ||
-      !Object.hasOwn(value, "port") || typeof value.host !== "string" ||
+function routeField(value, allowHops) {
+  if (Object.hasOwn(value ?? {}, "hops") && allowHops) return "hops";
+  return Object.hasOwn(value ?? {}, "jump") ? "jump" : null;
+}
+
+export function withRouteFields(fields, value, allowHops = false) {
+  const field = routeField(value, allowHops);
+  return field ? [...fields, field] : fields;
+}
+
+function validateRoutePrefix(value, allowHops) {
+  switch (routeField(value, allowHops)) {
+    case "jump":
+      return { jump: validateTargetStatus(value.jump) };
+    case "hops":
+      if (!Array.isArray(value.hops) || value.hops.length > MAX_SSH_HOPS) {
+        throw new Error("INVALID_INPUT");
+      }
+      return { hops: value.hops.map(validateTargetStatus) };
+    default:
+      return {};
+  }
+}
+
+export function publicRouteHops(hops) {
+  return hops ? { hops: hops.map(({ host, port, fingerprint }) => ({ host, port, fingerprint })) } : {};
+}
+
+export function validateTargetHostKey(value, { allowHops = false } = {}) {
+  if (!exactFields(value, withRouteFields(["host", "port"], value, allowHops)) ||
+      typeof value.host !== "string" ||
       !Number.isSafeInteger(value.port) || value.port < 1 || value.port > 65535) {
     throw new Error("INVALID_INPUT");
   }
@@ -84,8 +110,7 @@ export function validateTargetHostKey(value) {
   }
   const canonicalHost = net.isIP(host) === 6 ?
     new URL(`http://[${host}]/`).hostname.slice(1, -1) : host.toLowerCase();
-  return { host: canonicalHost, port: value.port,
-    ...(Object.hasOwn(value, "jump") ? { jump: validateTargetStatus(value.jump) } : {}) };
+  return { host: canonicalHost, port: value.port, ...validateRoutePrefix(value, allowHops) };
 }
 
 export function validateTargetStatus(value) {
@@ -105,14 +130,14 @@ export function validateTargetStatus(value) {
   return { ...target, ...login };
 }
 
-export function validateTargetRouteStatus(value) {
+export function validateTargetRouteStatus(value, { allowHops = false } = {}) {
   const fields = ["host", "port", "username", "method", "fingerprint", "password",
     "private_key", "passphrase"];
-  if (!exactFields(value, Object.hasOwn(value ?? {}, "jump") ? [...fields, "jump"] : fields)) {
+  if (!exactFields(value, withRouteFields(fields, value, allowHops))) {
     throw new Error("INVALID_INPUT");
   }
   const target = validateTargetStatus(Object.fromEntries(fields.map((key) => [key, value[key]])));
-  return { target, jump: Object.hasOwn(value, "jump") ? validateTargetStatus(value.jump) : null };
+  return { target, jump: null, ...validateRoutePrefix(value, allowHops) };
 }
 
 export function validateTargetInstallPreview(value) {

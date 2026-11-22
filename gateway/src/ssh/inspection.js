@@ -3,9 +3,10 @@
  */
 "use strict";
 
-import { hostKey, validateTargetHostKey, validateTargetInstallPreview, validateTargetRouteStatus } from "../protocol/connection.js";
+import { hostKey, publicRouteHops, validateTargetHostKey, validateTargetInstallPreview, validateTargetRouteStatus } from "../protocol/connection.js";
 import { Client, PORT, TARGET } from "./config.js";
 import { clearCredentials } from "./credentials.js";
+import { withSshRouteSocket } from "./route.js";
 import { HUB_ROUTE_COMMAND, STATUS_COMMAND, STATUS_SCRIPT } from "./status-script.js";
 import { probeTargetReadOnly, withJumpSocket } from "./transport.js";
 
@@ -43,18 +44,27 @@ export function inspectHostKey(options = {}) {
   return inspectSSHHostKey(TARGET, PORT, options);
 }
 
+function runOnRoute(route, target, options, run) {
+  if (route.hops) return withSshRouteSocket(route.hops, target, options, run);
+  return route.jump ? withJumpSocket(route.jump, target, options, run) : run();
+}
+
 export async function inspectTargetHostKey(raw, options = {}) {
+  let target;
   try {
-    const target = validateTargetHostKey(raw);
+    target = validateTargetHostKey(raw, { allowHops: true });
     const inspect = (sock) => inspectSSHHostKey(target.host, target.port,
       { ...options, ...(sock ? { sock } : {}) });
-    const key = target.jump ? await withJumpSocket(target.jump, target, options, inspect) : await inspect();
+    const key = await runOnRoute(target, target, options, inspect);
     // The probe never authenticates to the target. Subsequent connections
     // verify both SSH host keys again against the administrator's pins.
     return { ...key, scope: "entered_target", host: target.host, reverify_required: true,
-      ...(target.jump ? { jump_host: target.jump.host, jump_port: target.jump.port,
+      ...publicRouteHops(target.hops), ...(target.jump ? { jump_host: target.jump.host, jump_port: target.jump.port,
         jump_host_key_fingerprint: target.jump.fingerprint } : {}) };
-  } finally { clearCredentials(raw); }
+  } finally {
+    clearCredentials(target);
+    clearCredentials(raw);
+  }
 }
 
 export function targetStatusKind(output, code, signal) {
@@ -66,17 +76,20 @@ export function targetStatusKind(output, code, signal) {
 
 export function probeTargetStatus(raw, options = {}) {
   let route;
-  try { route = validateTargetRouteStatus(raw); }
+  try { route = validateTargetRouteStatus(raw, { allowHops: true }); }
   catch (error) { clearCredentials(raw); throw error; }
   const run = (sock) => probeTargetReadOnly(route.target, { ...options, ...(sock ? { sock } : {}) },
     { command: STATUS_COMMAND, input: STATUS_SCRIPT,
       failureCode: "STATUS_UNAVAILABLE", parse: (output, code, signal, value) =>
         ({ protocol: 1, scope: "entered_target", host: value.host, port: value.port,
           kind: targetStatusKind(output, code, signal), host_key_fingerprint: value.fingerprint,
-          ...(route.jump ? { jump_host: route.jump.host, jump_port: route.jump.port,
+          ...publicRouteHops(route.hops), ...(route.jump ? { jump_host: route.jump.host, jump_port: route.jump.port,
             jump_host_key_fingerprint: route.jump.fingerprint } : {}) }) });
-  return (route.jump ? withJumpSocket(route.jump, route.target, options, run) : run())
-    .finally(() => clearCredentials(raw));
+  return runOnRoute(route, route.target, options, run).finally(() => {
+    clearCredentials(route?.target);
+    clearCredentials(route);
+    clearCredentials(raw);
+  });
 }
 
 export function probeTargetHubRoute(raw, endpoint, options = {}) {

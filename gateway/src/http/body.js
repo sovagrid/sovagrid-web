@@ -26,6 +26,11 @@ export function json(res, status, value) {
 }
 
 export async function body(req, maximum = MAX_BODY) {
+  const { value } = await sizedJsonBody(req, maximum);
+  return value;
+}
+
+export async function sizedJsonBody(req, maximum) {
   if (!/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers["content-type"] || "")) {
     throw new Error("INVALID_INPUT");
   }
@@ -44,7 +49,7 @@ export async function body(req, maximum = MAX_BODY) {
       if (total > maximum) throw new Error("INVALID_INPUT");
     }
     raw = Buffer.concat(chunks);
-    try { return JSON.parse(raw.toString("utf8")); }
+    try { return { value: JSON.parse(raw.toString("utf8")), size: total }; }
     catch { throw new Error("INVALID_INPUT"); }
   }
   finally {

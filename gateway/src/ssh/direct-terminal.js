@@ -4,10 +4,11 @@
 "use strict";
 
 import { exactFields } from "../protocol/common.js";
-import { hostKey, sameFingerprint, validateTargetRouteStatus } from "../protocol/connection.js";
+import { hostKey, publicRouteHops, sameFingerprint, validateTargetRouteStatus, withRouteFields } from "../protocol/connection.js";
 import { BEARER, DIRECT_MAX_INPUT, DIRECT_MAX_OUTPUT, DIRECT_OPEN_FIELDS, DIRECT_RESPONSE_OUTPUT, DIRECT_SESSION_ID } from "../protocol/constants.js";
 import { Client } from "./config.js";
 import { clearCredentials, passwordChallenge } from "./credentials.js";
+import { openSshRouteSocket } from "./route.js";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 export function directTokenHash(authorization) {
@@ -60,81 +61,22 @@ export class DirectTerminalSession {
     this.reason = null;
     this.client = null;
     this.stream = null;
-    this.jumpClient = null;
-    this.jumpSocket = null;
+    this.route = null;
     this.idleTimer = null;
     this.lifeTimer = null;
     this.retentionTimer = null;
   }
 
-  async connectJump(jump, target) {
-    const privateKey = jump.method === "private_key" ? Buffer.from(jump.private_key, "utf8") : null;
-    try { this.jumpClient = this.manager.clientFactory(); }
-    catch {
-      privateKey?.fill(0);
+  async connect(value, hops, recheckAdmin) {
+    this.route = await openSshRouteSocket(hops, value, {
+      clientFactory: this.manager.clientFactory,
+      timeoutMs: this.manager.connectTimeoutMs,
+      onDisconnect: () => this.markClosed("SSH_DISCONNECTED"),
+    });
+    if (this.closed) {
+      this.destroyTransport();
       throw new Error("SSH_UNAVAILABLE");
     }
-    return new Promise((resolve, reject) => {
-      let settled = false, keyChanged = false, keyVerified = false, keyboardAnswered = false;
-      const fail = (code) => {
-        if (settled) { this.markClosed("SSH_DISCONNECTED"); return; }
-        settled = true;
-        clearTimeout(timer);
-        privateKey?.fill(0);
-        this.destroyTransport();
-        reject(new Error(code));
-      };
-      const timer = setTimeout(() => fail("SSH_UNAVAILABLE"), this.manager.connectTimeoutMs);
-      timer.unref?.();
-      this.jumpClient.on("error", () => fail(keyChanged ? "HOST_KEY_CHANGED" :
-        keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE"));
-      this.jumpClient.on("close", () => fail(keyChanged ? "HOST_KEY_CHANGED" :
-        keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE"));
-      if (jump.method === "password") {
-        this.jumpClient.on("keyboard-interactive", (_name, _instructions, _language, prompts, done) => {
-          const accepted = !keyboardAnswered && Array.isArray(prompts) && prompts.length === 1 &&
-            prompts[0]?.echo === false && passwordChallenge(prompts[0].prompt);
-          if (accepted) keyboardAnswered = true;
-          done(accepted ? [jump.password] : []);
-        });
-      }
-      this.jumpClient.on("ready", () => {
-        try {
-          this.jumpClient.forwardOut("127.0.0.1", 0, target.host, target.port, (error, socket) => {
-            if (settled) { socket?.destroy?.(); return; }
-            if (error || !socket) { fail("SSH_UNAVAILABLE"); return; }
-            this.jumpSocket = socket;
-            settled = true;
-            clearTimeout(timer);
-            privateKey?.fill(0);
-            resolve();
-          });
-        } catch { fail("SSH_UNAVAILABLE"); }
-      });
-      try {
-        this.jumpClient.connect({ host: jump.host, port: jump.port, username: jump.username,
-          readyTimeout: Math.min(this.manager.connectTimeoutMs, 10000),
-          tryKeyboard: jump.method === "password",
-          ...(jump.method === "password" ? { password: jump.password } :
-            { privateKey, passphrase: jump.passphrase || undefined }),
-          hostVerifier: (key) => {
-            try {
-              if (sameFingerprint(hostKey(key).fingerprint, jump.fingerprint)) {
-                keyVerified = true;
-                return true;
-              }
-            } catch { /* Malformed keys are never trusted. */ }
-            keyChanged = true;
-            return false;
-          },
-        });
-      } catch { fail("SSH_UNAVAILABLE"); }
-    });
-  }
-
-  async connect(value, jump = null) {
-    if (jump) await this.connectJump(jump, value);
-    if (this.closed) throw new Error("SSH_UNAVAILABLE");
     const privateKey = value.method === "private_key" ? Buffer.from(value.private_key, "utf8") : null;
     try { this.client = this.manager.clientFactory(); }
     catch {
@@ -166,10 +108,15 @@ export class DirectTerminalSession {
           done(accepted ? [value.password] : []);
         });
       }
-      this.client.on("ready", () => {
+      this.client.once("ready", async () => {
+        if (recheckAdmin) {
+          try { await recheckAdmin(); }
+          catch (error) { fail(error.message); return; }
+        }
+        if (settled || this.closed) return;
         try {
           this.client.shell({ term: "xterm-256color", ...this.dimensions }, (error, stream) => {
-            if (settled) { try { stream?.close?.(); } catch { /* Timed-out shell. */ } return; }
+            if (settled || this.closed) { try { stream?.close?.(); } catch { /* Timed-out shell. */ } return; }
             if (error || !stream) { fail("SSH_UNAVAILABLE"); return; }
             this.stream = stream;
             stream.on("data", (chunk) => this.append(chunk));
@@ -189,7 +136,7 @@ export class DirectTerminalSession {
       });
       try {
         this.client.connect({ host: value.host, port: value.port,
-          ...(this.jumpSocket ? { sock: this.jumpSocket } : {}), username: value.username,
+          ...(this.route.socket ? { sock: this.route.socket } : {}), username: value.username,
           readyTimeout: Math.min(this.manager.connectTimeoutMs, 10000),
           tryKeyboard: value.method === "password",
           ...(value.method === "password" ? { password: value.password } :
@@ -314,12 +261,12 @@ export class DirectTerminalSession {
   }
 
   destroyTransport() {
-    try { this.stream?.close?.(); } catch { /* Already closed. */ }
-    try { this.client?.end?.(); } catch { /* Continue cleanup. */ }
-    try { this.client?.destroy?.(); } catch { /* A stalled socket must not retain credentials. */ }
-    try { this.jumpSocket?.destroy?.(); } catch { /* The forwarded channel may already be closed. */ }
-    try { this.jumpClient?.end?.(); } catch { /* Continue cleanup. */ }
-    try { this.jumpClient?.destroy?.(); } catch { /* A stalled jump must not retain credentials. */ }
+    const { stream, client, route } = this;
+    this.stream = this.client = this.route = null;
+    try { stream?.close?.(); } catch { /* Already closed. */ }
+    try { client?.end?.(); } catch { /* Continue cleanup. */ }
+    try { client?.destroy?.(); } catch { /* A stalled socket must not retain credentials. */ }
+    route?.close();
   }
 
   markClosed(reason) {
@@ -360,47 +307,47 @@ export class DirectTerminalSessions {
     this.lifetimeMs = lifetimeMs;
     this.closedRetentionMs = closedRetentionMs;
     this.sessions = new Map();
-    this.pending = 0;
+    this.pending = new Set();
   }
 
-  async open(raw, authorization) {
-    let route, ownerHash, session, pending = false;
+  async open(raw, authorization, { recheckAdmin } = {}) {
+    let route, ownerHash, session;
     try {
       const dimensionsProvided = Object.hasOwn(raw ?? {}, "cols") || Object.hasOwn(raw ?? {}, "rows");
-      const jumpProvided = Object.hasOwn(raw ?? {}, "jump");
-      if (!exactFields(raw, [...DIRECT_OPEN_FIELDS, ...(jumpProvided ? ["jump"] : []),
+      const connectionFields = withRouteFields(DIRECT_OPEN_FIELDS, raw, true);
+      if (!exactFields(raw, [...connectionFields,
         ...(dimensionsProvided ? ["cols", "rows"] : [])])) {
         throw new Error("INVALID_INPUT");
       }
-      route = validateTargetRouteStatus(Object.fromEntries([...DIRECT_OPEN_FIELDS,
-        ...(jumpProvided ? ["jump"] : [])].map((key) => [key, raw[key]])));
+      route = validateTargetRouteStatus(Object.fromEntries(connectionFields.map((key) => [key, raw[key]])),
+        { allowHops: true });
       const target = route.target;
       const dimensions = directDimensions(dimensionsProvided ? raw.cols : 80,
         dimensionsProvided ? raw.rows : 24);
       ownerHash = directTokenHash(authorization);
-      if (this.sessions.size + this.pending >= 4 ||
-          [...this.sessions.values()].filter((live) =>
+      if (this.sessions.size + this.pending.size >= 4 ||
+          [...this.sessions.values(), ...this.pending].filter((live) =>
             timingSafeEqual(live.ownerHash, ownerHash)).length >= 2) throw new Error("BUSY");
-      this.pending++;
-      pending = true;
       const id = randomBytes(32).toString("base64url");
       session = new DirectTerminalSession(this, id, ownerHash, dimensions);
-      await session.connect(target, route.jump);
+      this.pending.add(session);
+      await session.connect(target, route.hops ?? (route.jump ? [route.jump] : []),
+        route.hops ? recheckAdmin : undefined);
       if (session.closed) throw new Error("SSH_UNAVAILABLE");
       this.sessions.set(id, session);
       ownerHash = null; // The live session owns the hash until close.
       return { session_id: id, next_cursor: 0,
         expires_at: Math.floor(session.expiresAt / 1000),
         host_key_fingerprint: target.fingerprint,
-        ...(route.jump ? { jump_host_key_fingerprint: route.jump.fingerprint } : {}) };
+        ...publicRouteHops(route.hops), ...(route.jump ? { jump_host_key_fingerprint: route.jump.fingerprint } : {}) };
     } catch (error) {
       session?.dispose();
       ownerHash?.fill(0);
       throw error;
     } finally {
-      if (pending) this.pending--;
+      this.pending.delete(session);
       clearCredentials(route?.target);
-      clearCredentials(route?.jump);
+      clearCredentials(route);
     }
   }
 

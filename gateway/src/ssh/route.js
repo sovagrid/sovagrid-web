@@ -5,37 +5,45 @@
 
 import { performance } from "node:perf_hooks";
 import { hostKey, sameFingerprint, validateTargetHostKey, validateTargetStatus } from "../protocol/connection.js";
+import { MAX_SSH_HOPS } from "../protocol/constants.js";
 import { Client } from "./config.js";
 import { clearCredentials, passwordChallenge } from "./credentials.js";
 
-export const MAX_SSH_HOPS = 16;
+export { MAX_SSH_HOPS } from "../protocol/constants.js";
+
+export class SshHopError extends Error {
+  constructor(code, hop) {
+    super(code);
+    this.hop = hop;
+  }
+}
 
 function destroyChannel(channel) {
   try { channel?.destroy?.(); } catch { /* The forwarded channel may already be closed. */ }
 }
 
-async function withForwardedSocket(jump, target, { clientFactory, timeoutMs, sock }, operation) {
+async function forwardSocket(link, jump, target, { timeoutMs, sock, signal, onDisconnect }) {
+  const { client } = link;
   const privateKey = jump.method === "private_key" ? Buffer.from(jump.private_key, "utf8") : null;
-  let client;
-  try { client = clientFactory(); }
-  catch {
-    privateKey?.fill(0);
-    clearCredentials(jump);
-    throw new Error("SSH_UNAVAILABLE");
-  }
-  let socket;
   try {
-    socket = await new Promise((resolve, reject) => {
+    await new Promise((resolve, reject) => {
       let settled = false, keyVerified = false, keyChanged = false, keyboardAnswered = false;
       const finish = (error, result) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        signal.removeEventListener("abort", aborted);
         if (error) reject(error); else resolve(result);
       };
+      const aborted = () => finish(signal.reason);
       const timer = setTimeout(() => finish(new Error("SSH_UNAVAILABLE")), timeoutMs);
-      const disconnected = () => finish(new Error(keyChanged ? "HOST_KEY_CHANGED" :
-        keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE"));
+      signal.addEventListener("abort", aborted, { once: true });
+      if (signal.aborted) { aborted(); return; }
+      const disconnected = () => {
+        if (link.socket) onDisconnect();
+        else finish(new Error(keyChanged ? "HOST_KEY_CHANGED" :
+          keyVerified ? "AUTH_FAILED" : "SSH_UNAVAILABLE"));
+      };
       client.on("error", disconnected);
       client.on("close", disconnected);
       if (jump.method === "password") {
@@ -56,7 +64,10 @@ async function withForwardedSocket(jump, target, { clientFactory, timeoutMs, soc
                 finish(new Error("SSH_UNAVAILABLE"));
                 return;
               }
-              finish(null, channel);
+              link.socket = channel;
+              channel.on?.("error", disconnected);
+              channel.once?.("close", disconnected);
+              finish(null);
             });
         } catch { finish(new Error("SSH_UNAVAILABLE")); }
       });
@@ -79,23 +90,31 @@ async function withForwardedSocket(jump, target, { clientFactory, timeoutMs, soc
         });
       } catch { finish(new Error("SSH_UNAVAILABLE")); }
     });
-    return await operation(socket);
   } finally {
-    destroyChannel(socket);
-    try { client.end(); } catch { /* Cleanup must continue. */ }
-    try { client.destroy?.(); } catch { /* A stalled jump must not retain credentials. */ }
     privateKey?.fill(0);
     clearCredentials(jump);
   }
 }
 
-/** Own each intermediate connection until the operation using the last channel finishes. */
-export async function withSshRouteSocket(hops, target, options, operation) {
+/** Return a live, owned route. The caller closes it after the target connection. */
+export async function openSshRouteSocket(hops, target, options = {}) {
   if (!Array.isArray(hops)) throw new Error("INVALID_INPUT");
-  const nodes = [];
+  const nodes = [], links = [];
+  const abort = new AbortController();
+  function close(error = new Error("SSH_UNAVAILABLE")) {
+    if (abort.signal.aborted) return;
+    abort.abort(error);
+    for (let index = links.length - 1; index >= 0; index--) {
+      const { client, socket } = links[index];
+      destroyChannel(socket);
+      try { client.end(); } catch { /* Cleanup must continue. */ }
+      try { client.destroy?.(); } catch { /* A stalled jump must not retain credentials. */ }
+    }
+  }
+
   try {
     if (hops.length > MAX_SSH_HOPS) throw new Error("INVALID_INPUT");
-    if (!hops.length) return await operation();
+    if (!hops.length) return { socket: undefined, close };
 
     // Complete validation first so invalid settings for a later hop never
     // initiate a partial route using the earlier nodes' credentials.
@@ -103,18 +122,43 @@ export async function withSshRouteSocket(hops, target, options, operation) {
     const destination = validateTargetHostKey({ host: target?.host, port: target?.port });
     const clientFactory = options.jumpClientFactory ?? options.clientFactory ?? (() => new Client());
     const deadline = performance.now() + (options.timeoutMs ?? 20000);
-    const through = (index, sock) => {
+    let sock;
+    for (let index = 0; index < nodes.length; index++) {
       const timeoutMs = Math.ceil(deadline - performance.now());
-      if (timeoutMs <= 0) throw new Error("SSH_UNAVAILABLE");
-      if (index === nodes.length) return operation(sock);
-      return withForwardedSocket(nodes[index], nodes[index + 1] ?? destination,
-        { clientFactory, timeoutMs, sock }, (channel) => through(index + 1, channel));
-    };
-    return await through(0);
+      const hop = index + 1;
+      if (timeoutMs <= 0) throw new SshHopError("SSH_UNAVAILABLE", hop);
+      try {
+        const link = { client: clientFactory(), socket: null };
+        links.push(link);
+        await forwardSocket(link, nodes[index], nodes[index + 1] ?? destination, {
+          timeoutMs, sock, signal: abort.signal, onDisconnect: () => {
+            if (abort.signal.aborted) return;
+            close(new SshHopError("SSH_UNAVAILABLE", hop));
+            options.onDisconnect?.();
+          },
+        });
+        abort.signal.throwIfAborted();
+        sock = link.socket;
+      } catch (error) {
+        if (abort.signal.aborted) throw abort.signal.reason;
+        throw new SshHopError(["HOST_KEY_CHANGED", "AUTH_FAILED"].includes(error?.message) ?
+          error.message : "SSH_UNAVAILABLE", hop);
+      }
+    }
+    return { socket: sock, close };
+  } catch (error) {
+    close();
+    throw error;
   } finally {
     for (const node of nodes) clearCredentials(node);
     for (const hop of hops) clearCredentials(hop);
   }
+}
+
+export async function withSshRouteSocket(hops, target, options, operation) {
+  const route = await openSshRouteSocket(hops, target, options);
+  try { return await operation(route.socket); }
+  finally { route.close(); }
 }
 
 export async function withJumpSocket(jump, target, options, operation) {

@@ -16,6 +16,10 @@ export const MAX_BODY = 70 * 1024;
 
 export const MAX_JUMP_BODY = 160 * 1024;
 
+export const MAX_ROUTE_BODY = 1200 * 1024;
+
+export const MAX_SSH_HOPS = 16;
+
 export const MAX_AGENT_REPLY = 32 * 1024;
 
 export const RESTORE_CHUNK = 4 * 1024 * 1024;

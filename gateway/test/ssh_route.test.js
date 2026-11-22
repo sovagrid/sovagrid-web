@@ -4,9 +4,11 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { EventEmitter } from "node:events";
+import http from "node:http";
 import net from "node:net";
 import test from "node:test";
 import ssh2 from "ssh2";
+import { createHandler, DirectTerminalSessions } from "../server.js";
 import { hostKey } from "../src/protocol/connection.js";
 import { MAX_SSH_HOPS, withSshRouteSocket } from "../src/ssh/route.js";
 import { probeTargetReadOnly } from "../src/ssh/transport.js";
@@ -19,11 +21,11 @@ function login(username, port, fingerprint = `SHA256:${"A".repeat(43)}`) {
     private_key: "", passphrase: "" };
 }
 
-test("open a real ssh2 route through two pinned intermediaries and stop at a changed key", { timeout: 8000 }, async (t) => {
-  const trace = [], servers = [], peers = new Set(), upstreams = new Set();
+function fixture(t) {
+  const trace = [], servers = [], peers = new Map(), upstreams = new Set();
   t.after(async () => {
     for (const upstream of upstreams) upstream.destroy();
-    for (const peer of peers) peer.end();
+    for (const peer of peers.keys()) peer.end();
     await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
   });
   async function startNode(username, destination) {
@@ -36,7 +38,7 @@ test("open a real ssh2 route through two pinned intermediaries and stop at a cha
     assert(!(parsed instanceof Error), parsed.message);
     const fingerprint = hostKey(parsed.getPublicSSH()).fingerprint;
     const server = new ssh2.Server({ hostKeys: [privateKey] }, (peer) => {
-      peers.add(peer);
+      peers.set(peer, username);
       peer.on("close", () => peers.delete(peer));
       peer.on("error", () => {});
       peer.on("authentication", (ctx) => {
@@ -47,14 +49,27 @@ test("open a real ssh2 route through two pinned intermediaries and stop at a cha
       });
       peer.on("ready", () => {
         if (!destination) {
-          peer.on("session", (accept) => accept().on("exec", (acceptExec, rejectExec, info) => {
-            if (info.command !== "printf check") { rejectExec(); return; }
-            trace.push("operation");
-            const channel = acceptExec();
-            channel.write("check");
-            channel.exit(0);
-            channel.end();
-          }));
+          peer.on("session", (accept) => {
+            const session = accept();
+            session.on("exec", (acceptExec, rejectExec, info) => {
+              if (info.command !== "printf check" && !info.command.startsWith("sh -c '")) { rejectExec(); return; }
+              trace.push("operation");
+              const channel = acceptExec();
+              channel.on("data", () => {});
+              channel.on("end", () => {
+                channel.write(info.command === "printf check" ? "check" : "SG_STATUS_V1:agent_only\n");
+                channel.exit(0);
+                channel.end();
+              });
+            });
+            session.on("pty", (acceptPty) => acceptPty());
+            session.on("shell", (acceptShell) => {
+              trace.push("shell");
+              const channel = acceptShell();
+              channel.write("ready\r\n");
+              channel.on("data", (chunk) => channel.write(Buffer.concat([Buffer.from("echo:"), chunk])));
+            });
+          });
           return;
         }
         peer.on("tcpip", (accept, reject, info) => {
@@ -80,7 +95,11 @@ test("open a real ssh2 route through two pinned intermediaries and stop at a cha
     const { port } = server.address();
     return () => login(username, port, fingerprint);
   }
+  return { trace, peers, startNode };
+}
 
+test("open a real ssh2 route through two pinned intermediaries and stop at a changed key", { timeout: 8000 }, async (t) => {
+  const { trace, startNode } = fixture(t);
   const target = await startNode("target");
   const relay = await startNode("relay", target());
   const entry = await startNode("entry", relay());
@@ -98,6 +117,97 @@ test("open a real ssh2 route through two pinned intermediaries and stop at a cha
     () => assert.fail("target must not be contacted after a mismatching relay key")), /HOST_KEY_CHANGED/);
   assert.deepEqual(trace, ["auth entry", "forward entry"]);
   assert.deepEqual(changedRoute.map((hop) => hop.password), ["", ""]);
+});
+
+test("Web verifies each key and opens a live terminal through two SSH jumps", { timeout: 12000 }, async (t) => {
+  const { trace, peers, startNode } = fixture(t);
+  const target = await startNode("target");
+  const relay = await startNode("relay", target());
+  const entry = await startNode("entry", relay());
+  const terminals = new DirectTerminalSessions();
+  const bearer = "Bearer " + "t".repeat(43);
+  let denied = false;
+  const gateway = http.createServer(createHandler({ directTerminals: terminals, admin: async (authorization) => {
+    if (authorization !== bearer) throw new Error("AUTH_REQUIRED");
+    if (denied) throw new Error("ADMIN_FORBIDDEN");
+  } }));
+  await new Promise((resolve, reject) => {
+    gateway.once("error", reject);
+    gateway.listen(0, HOST, resolve);
+  });
+  t.after(async () => {
+    terminals.closeOwned(bearer);
+    await new Promise((resolve) => gateway.close(resolve));
+  });
+  const base = `http://${HOST}:${gateway.address().port}`;
+  const post = async (action, payload, extra = {}) => {
+    const response = await fetch(base + "/api/v1/browser-ssh/" + action, { method: "POST",
+      body: JSON.stringify(payload), headers: { "Content-Type": "application/json",
+        "X-Forwarded-Proto": "http", "X-SovaGrid-Client-IP": HOST, origin: base,
+        authorization: bearer, ...extra } });
+    return { status: response.status, body: await response.json() };
+  };
+  assert.equal((await post("route-capabilities", {}, { authorization: "" })).status, 401);
+  assert.equal((await post("route-capabilities", {}, { origin: "https://different.example" })).status, 404);
+  assert.deepEqual(await post("route-capabilities", {}), { status: 200, body: {
+    protocol: 1, operations: ["target-host-key", "target-status", "direct-terminal"],
+    max_hops: 16, max_body_bytes: 1228800,
+  } });
+
+  const summary = ({ host, port, fingerprint }) => ({ host, port, fingerprint });
+  for (const [node, prefix] of [[entry, []], [relay, [entry()]], [target, [entry(), relay()]]]) {
+    trace.length = 0;
+    const { host, port, fingerprint, username } = node();
+    const result = await post("target-host-key", { host, port, hops: prefix });
+    assert.equal(result.status, 200);
+    assert.equal(result.body.fingerprint, fingerprint);
+    assert.deepEqual(result.body.hops, prefix.map(summary));
+    assert.ok(!trace.includes(`auth ${username}`));
+  }
+  trace.length = 0;
+  const changed = { ...target(), hops: [entry(), { ...relay(), fingerprint: entry().fingerprint }] };
+  assert.deepEqual(await post("target-status", changed), { status: 409,
+    body: { error: "HOST_KEY_CHANGED", hop: 2 } });
+  assert.deepEqual(trace, ["auth entry", "forward entry"]);
+  assert.deepEqual(await post("target-status", { ...target(), hops: [], jump: entry() }),
+    { status: 400, body: { error: "INVALID_INPUT" } });
+  assert.deepEqual(await post("target-status", { ...target(), hops: Array.from({ length: 17 }, entry) }),
+    { status: 400, body: { error: "INVALID_INPUT" } });
+  const status = await post("target-status", { ...target(), hops: [entry(), relay()] });
+  assert.equal(status.status, 200);
+  assert.equal(status.body.kind, "agent_only");
+  assert.deepEqual(status.body.hops, [summary(entry()), summary(relay())]);
+
+  const opened = await post("direct-terminal/open", { ...target(), hops: [entry(), relay()] });
+  assert.equal(opened.status, 200);
+  assert.deepEqual(opened.body.hops, status.body.hops);
+  const session = { session_id: opened.body.session_id };
+  assert.equal((await post("direct-terminal/input", { ...session,
+    data: Buffer.from("ping\n").toString("base64") })).status, 200);
+  let cursor = 0, output = "";
+  for (let attempt = 0; attempt < 25 && !output.includes("echo:ping\n"); attempt++) {
+    const read = await post("direct-terminal/events", { ...session, cursor });
+    assert.equal(read.status, 200);
+    cursor = read.body.next_cursor;
+    output += read.body.events.map((event) => Buffer.from(event.data, "base64").toString()).join("");
+    if (!output.includes("echo:ping\n")) await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  assert.match(output, /ready\r\n/);
+  assert.match(output, /echo:ping\n/);
+
+  const liveRelay = [...peers].filter(([, username]) => username === "relay").at(-1)?.[0];
+  assert.ok(liveRelay);
+  liveRelay.end();
+  for (let attempt = 0; attempt < 25 && !terminals.sessions.get(session.session_id).closed; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const disconnected = await post("direct-terminal/events", { ...session, cursor });
+  assert.equal(disconnected.body.closed, true);
+  assert.equal(disconnected.body.reason, "SSH_DISCONNECTED");
+  assert.deepEqual(await post("direct-terminal/close", session), { status: 200, body: { closed: true } });
+
+  denied = true;
+  assert.equal((await post("target-host-key", { ...loopback(target().port), hops: [] })).status, 403);
 });
 
 test("direct routes need no jump clients and invalid chains stop before dialing", async () => {
