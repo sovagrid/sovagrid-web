@@ -123,6 +123,11 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await page.locator('#serverSetupInspect').click();
     await expect(page.locator('#serverSetupFingerprint')).toHaveText(target.fingerprint);
     await page.locator('#serverSetupTrust').check();
+    await expect(page.locator('#sshRouteNext')).toContainText('По этой цепочке можно открыть терминал или проверить состояние.');
+    await expect(page.locator('#sshRouteNext')).toContainText('Для установки Agent выберите прямой маршрут или режим одного перехода.');
+    await page.locator('#sshRouteReverse').click();
+    await expect(page.locator('#serverSetupPort')).toHaveValue(String(target.port));
+    await expect(page.locator('#serverSetupTrust')).toBeChecked();
     expect(await page.locator('#addServerDialog').evaluate((dialog) =>
       dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
     if (real) {
@@ -227,6 +232,9 @@ test('a reverse-tunnel preset uses one jump and asks for the actual tunnel port'
     await page.locator('#serverSetupInspect').click();
     await expect(page.locator('#serverSetupFingerprint')).toHaveText(target.fingerprint);
     await page.locator('#serverSetupTrust').check();
+    await page.locator('#sshRouteSingleReverse').click();
+    await expect(page.locator('#serverSetupPort')).toHaveValue(String(target.port));
+    await expect(page.locator('#serverSetupTrust')).toBeChecked();
     await page.locator('#directSshJumpPassword').fill(jump.password);
     await page.locator('#serverSetupUsername').fill(target.username);
     await page.locator('#serverSetupPassword').fill(target.password);

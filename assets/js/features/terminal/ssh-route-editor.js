@@ -96,7 +96,7 @@ const sshRouteEditor = (() => {
     const target = shownEndpoint(host.value, port.value, "");
     $("sshRoutePreview").textContent = ["Шлюз панели", ...hops, target || "Целевой сервер"].join(" → ");
     let next;
-    if (!routeReviewed) next = "Проверьте и сверьте ключи переходов по порядку, затем укажите SSH-доступ к каждому из них.";
+    if (!routeReviewed) next = "Сверьте ключ первого перехода и введите его SSH-доступ. Повторите эти два шага на каждом следующем переходе.";
     else if (!target) next = "Укажите адрес и SSH-порт цели.";
     else if (!serverSetup.reviewed) next = hops.length ?
       "Проверьте ключ конечного сервера через указанный маршрут." : "Проверьте ключ конечного сервера.";
@@ -107,6 +107,7 @@ const sshRouteEditor = (() => {
     else if (serverSetup.kind) next = hops.length ?
       "Для терминала снова введите SSH-доступ к цели и переходам." :
       "Для терминала снова введите SSH-доступ к цели.";
+    else if (enabled()) next = "Введите SSH-доступ к цели. По этой цепочке можно открыть терминал или проверить состояние. Для установки Agent выберите прямой маршрут или режим одного перехода.";
     else if (jump) next = "Введите SSH-доступ к цели и повторно к промежуточному хосту. Затем откройте терминал или проверьте состояние для Agent.";
     else next = "Введите SSH-доступ к цели и откройте терминал. Для установки Agent сначала проверьте состояние.";
     const nextHint = $("sshRouteNext");
@@ -114,9 +115,12 @@ const sshRouteEditor = (() => {
   }
 
   function setReverseTarget() {
+    const host = $("serverSetupHost");
+    if (reversePreset && host.value === "127.0.0.1") return false;
     reversePreset = true;
-    $("serverSetupHost").value = "127.0.0.1";
+    host.value = "127.0.0.1";
     $("serverSetupPort").value = "";
+    return true;
   }
 
   function clearReverseTarget() {
@@ -381,7 +385,7 @@ const sshRouteEditor = (() => {
   $("sshRouteAdd").addEventListener("click", () => add());
   $("sshRouteSingleReverse").addEventListener("click", () => {
     if (!eligible() || serverSetup.busy || enabled()) return;
-    setReverseTarget();
+    if (!setReverseTarget()) return;
     const useJump = $("directSshUseJump");
     if (useJump.checked) serverSetupInvalidate();
     else {
@@ -398,7 +402,7 @@ const sshRouteEditor = (() => {
   });
   $("sshRouteReverse").addEventListener("click", () => {
     if (!eligible() || serverSetup.busy || !enabled()) return;
-    setReverseTarget();
+    if (!setReverseTarget()) return;
     serverSetupInvalidate();
     $("serverSetupPort").focus();
   });
