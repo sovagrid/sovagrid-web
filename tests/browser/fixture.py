@@ -6,6 +6,7 @@ import http.client
 import os
 from pathlib import Path
 import re
+import secrets
 import signal
 import sys
 import tempfile
@@ -23,11 +24,15 @@ from sovagrid_hub.http_api import HubApp, make_server
 
 def main():
     with tempfile.TemporaryDirectory(prefix='sovagrid-browser-') as temporary:
-        store = Store(Path(temporary) / 'fixture.sqlite')
+        mfa = {'mfa_key': secrets.token_bytes(32), 'mfa_enrollment': True} if os.environ.get('SOVAGRID_TEST_MFA') == '1' else {}
+        store = Store(Path(temporary) / 'fixture.sqlite', **mfa)
         store.initialize('owner', 'fixture-owner-passphrase')
         store.migrate()
         store.create_user('reader', 'fixture-reader-passphrase', 'viewer')
         store.create_user('operator', 'fixture-operator-passphrase', 'operator')
+        if mfa:
+            for agent in ('chromium', 'webkit'):
+                store.create_user(f'mfa-reader-{agent}', f'fixture-{agent}-mfa-passphrase', 'viewer')
         server = store.create_server('Ubuntu fixture')
         now = int(time.time())
         for index in range(10):

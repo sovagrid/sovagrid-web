@@ -538,3 +538,29 @@
   }
 
 }
+#mfaSettingsDialog form {
+  display: grid;
+  gap: 8px;
+}
+
+#mfaSettingsOldFactor {
+  display: grid;
+  gap: 8px;
+}
+
+#mfaSettingsQr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+#mfaRecoveryList {
+  width: 100%;
+  resize: vertical;
+  font-family: monospace;
+}
+
+#mfaSettingsDialog p:not(.form-error), #mfaRecoveryDialog p {
+  color: var(--sg-accent);
+  margin: 8px 0 12px;
+}

@@ -37,6 +37,7 @@
     $("sshInspectHost").disabled = !secureOrigin() || busy;
   }
   function showMode(mode) {
+    globalThis.beginHubLogin?.();
     const ssh = mode === "ssh";
     $("browserSshView").hidden = !ssh;
     $("hubLoginView").hidden = ssh;
@@ -156,6 +157,7 @@
       error("Создайте ключ здесь или выберите файл приватного ключа размером до 64 КиБ."); return;
     }
     busy = true; // Reserve the reviewed key before the asynchronous file read.
+    const attempt = globalThis.beginHubLogin?.();
     clearError();
     updateButton();
     let password = "", private_key = "", passphrase = "";
@@ -191,8 +193,9 @@
       if (result.protocol !== 1 || typeof result.grant !== "string" ||
           !/^[A-Za-z0-9_-]{43}$/.test(result.grant)) throw new Error("INVALID_RESPONSE");
       sshAuthenticated = true;
-      await globalThis.sovagridRedeemBrowserSSHGrant(result.grant,
-        { server: openServer, commands: openCommands });
+      const consumed = await globalThis.sovagridRedeemBrowserSSHGrant(result.grant,
+        { server: openServer, commands: openCommands }, attempt);
+      if (consumed === false) return;
       savePin(fingerprint);
       if (generated) globalThis.sovagridSSHKeygen?.clear?.("login", generated.revision);
     } catch (failure) {

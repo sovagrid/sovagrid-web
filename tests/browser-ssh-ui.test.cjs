@@ -66,9 +66,9 @@ test('SSH is the visible first option and the panel login remains reachable', as
   const caddy = readWebSource('deploy/Caddyfile.container', 'utf8');
   assert.match(html, /id="sshLoginMode"[^>]+aria-selected="true"/);
   assert.match(html, /id="hubLoginView"[^>]+hidden/);
-  assert.match(html, /browser-ssh\.js\?v=4/);
+  assert.match(html, /browser-ssh\.js\?v=5/);
   assertPackagedAsset('browser-ssh.js');
-  assert.match(shell, /browser-ssh\.js\?v=4/);
+  assert.match(shell, /browser-ssh\.js\?v=5/);
   assertHTMLShellAsset('theme.css');
 
   assert.ok(caddy.indexOf('@browser_ssh path /api/v1/browser-ssh/*') < caddy.indexOf('@api path /api/*'));

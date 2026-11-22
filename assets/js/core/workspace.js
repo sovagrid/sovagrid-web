@@ -4,7 +4,8 @@
 "use strict";
 
 async function refresh() {
-  if (!state.token || globalThis.publicWebApplying?.() || globalThis.localWebApplying?.()) return;
+  if (!state.token || globalThis.publicWebApplying?.() || globalThis.localWebApplying?.() ||
+      globalThis.mfaSettingsRevoking?.()) return;
   const seq = ++state.refreshSeq, token = state.token, base = state.base;
   const current = () => seq === state.refreshSeq && token === state.token && base === state.base;
   $("refreshButton").disabled = true;
@@ -115,6 +116,9 @@ async function refresh() {
     }
     if (state.view === "settings" && globalThis.inodeRefresh) {
       details.push(globalThis.inodeRefresh());
+    }
+    if (state.view === "settings" && globalThis.mfaSettingsRefresh) {
+      details.push(globalThis.mfaSettingsRefresh());
     }
     if (state.view === "settings" && hubCanGlobalAdmin() && globalThis.publicWebRefresh) {
       details.push(globalThis.publicWebRefresh());

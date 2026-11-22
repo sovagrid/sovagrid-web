@@ -37,8 +37,9 @@ function harness(url, broker = { grant: GRANT }, hub = {
     fetch: async (target, options) => {
       calls.push({ target, options });
       if (String(target).endsWith('/grant')) return { ok: broker !== null, json: async () => broker };
-      return { ok: hub !== null, status: hub === null ? 403 : 200,
-        text: async () => JSON.stringify(hub ?? { error: 'expired' }) };
+      const payload = typeof hub === 'function' ? await hub(target, options) : hub;
+      return { ok: payload !== null, status: payload === null ? 403 : payload?.challenge ? 202 : 200,
+        text: async () => JSON.stringify(payload ?? { error: 'expired' }) };
     },
   });
   vm.runInContext(readWebSource('app.js', 'utf8'), context);
@@ -138,4 +139,42 @@ test('native grants are rejected off loopback or with an invalid value', async (
   assert.equal(await failed.context.sovagridRedeemNativeSSHGrant(GRANT), false);
   assert.equal(failed.element('loginButton').disabled, false);
   assert.match(failed.element('loginNotice').textContent, /локальному паролю/);
+});
+
+test('a protected SSH bootstrap waits for a second factor before receiving a session', async () => {
+  const challenge = { id: 'B'.repeat(43), methods: ['totp', 'recovery_code'], expires_at: 1234567890 };
+  const h = harness('http://127.0.0.1:49152/', { grant: GRANT }, (target) =>
+    String(target).endsWith('/challenge') ? { token: 'after-second-factor' } : { challenge });
+  assert.equal(await h.context.sovagridRedeemNativeSSHGrant(GRANT), true);
+  assert.equal(vm.runInContext('state.token', h.context), '');
+  assert.equal(h.element('mfaLoginView').hidden, false);
+  assert.equal(h.element('primaryLogin').hidden, true);
+  assert.equal(h.calls.length, 1);
+  h.element('mfaLoginCode').value = '005924';
+  await h.context.submitMfaLogin({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(h.calls[1].options.body), { id: challenge.id, method: 'totp', code: '005924' });
+  assert.equal(h.calls[1].options.headers.Authorization, undefined);
+  assert.equal(h.calls[1].options.redirect, 'error');
+  assert.equal(h.element('mfaLoginCode').value, '');
+  assert.equal(h.element('mfaLoginView').hidden, true);
+  assert.equal(vm.runInContext('state.token', h.context), 'after-second-factor');
+  assert.equal(h.storage.size, 0);
+});
+
+test('cancelling a pending code refuses a reply that arrives afterwards', async () => {
+  const challenge = { id: 'C'.repeat(43), methods: ['totp', 'recovery_code'], expires_at: 1234567890 };
+  let reply;
+  const pending = new Promise((resolve) => { reply = resolve; });
+  const h = harness('http://127.0.0.1:49152/', { grant: GRANT },
+    (target) => String(target).endsWith('/challenge') ? pending : { challenge });
+  await h.context.sovagridRedeemNativeSSHGrant(GRANT);
+  h.element('mfaLoginCode').value = '005924';
+  const submission = h.context.submitMfaLogin({ preventDefault() {} });
+  h.context.cancelMfaLogin();
+  reply({ token: 'discarded-session' });
+  await submission;
+  assert.equal(vm.runInContext('state.token', h.context), '');
+  assert.equal(h.calls[1].options.signal.aborted, true);
+  assert.equal(h.element('mfaLoginView').hidden, true);
+  assert.equal(h.element('primaryLogin').hidden, false);
 });

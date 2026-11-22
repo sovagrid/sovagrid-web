@@ -25,20 +25,25 @@ async function enterSession(payload, fallbackUsername) {
 let sshBootstrapActive = false;
 async function login(event) {
   event.preventDefault();
-  if (sshBootstrapActive) return;
+  if (sshBootstrapActive || state.token || mfaLogin) return;
+  const attempt = beginHubLogin();
   clearError($("loginError"));
   $("loginButton").disabled = true;
   try {
-    state.base = apiBase($("hubUrl").value.trim());
-    const payload = await request("/api/v1/session", { method: "POST", body: JSON.stringify({ username: $("username").value.trim(), password: $("password").value }) });
-    await enterSession(payload, $("username").value.trim());
+    const base = apiBase($("hubUrl").value.trim());
+    state.base = base;
+    const username = $("username").value.trim();
+    const payload = await request("/api/v1/session", { method: "POST",
+      body: JSON.stringify({ username, password: $("password").value }), redirect: "error", referrerPolicy: "no-referrer" });
+    await completeHubLogin(payload, attempt, base, username);
   } catch (error) {
-    showError($("loginError"), error.message || "Не удалось войти.");
+    if (currentHubLogin(attempt)) showError($("loginError"), error.message || "Не удалось войти.");
   } finally { $("loginButton").disabled = false; }
 }
 
 async function trySSHBootstrap(port) {
   if (port === null) return;
+  const attempt = beginHubLogin();
   sshBootstrapActive = true;
   $("hubUrl").value = location.origin;
   const button = $("loginButton");
@@ -58,12 +63,14 @@ async function trySSHBootstrap(port) {
         typeof handoff.grant !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(handoff.grant)) {
       throw new Error("invalid local handoff");
     }
-    await redeemSSHGrant(handoff.grant);
+    await redeemSSHGrant(handoff.grant, attempt);
   } catch {
     // The grant may have expired, the broker may be gone, or an older Hub may
     // lack this endpoint. A local password login remains available.
-    $("loginNotice").textContent = "Вход через SSH не завершился. Войдите в этот сервер по локальному паролю панели.";
-    $("loginNotice").hidden = false;
+    if (currentHubLogin(attempt)) {
+      $("loginNotice").textContent = "Вход через SSH не завершился. Войдите в этот сервер по локальному паролю панели.";
+      $("loginNotice").hidden = false;
+    }
   } finally {
     clearTimeout(timer);
     sshBootstrapActive = false;
@@ -71,35 +78,42 @@ async function trySSHBootstrap(port) {
   }
 }
 
-async function redeemSSHGrant(grant) {
+async function redeemSSHGrant(grant, attempt) {
   if (location.protocol !== "http:" || location.hostname !== "127.0.0.1" ||
       typeof grant !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(grant)) {
     throw new Error("Invalid SSH grant or panel origin");
   }
-  state.base = location.origin;
+  return redeemHubGrant(grant, attempt);
+}
+
+async function redeemHubGrant(grant, attempt, landing = null) {
+  if (!currentHubLogin(attempt)) return false;
+  const base = location.origin;
+  state.base = base;
   const payload = await request("/api/v1/session/ssh-grant", {
-    method: "POST", body: JSON.stringify({ grant }), timeoutMs: 12000,
-  });
-  await enterSession(payload, "admin");
+    method: "POST", body: JSON.stringify({ grant }), redirect: "error", referrerPolicy: "no-referrer" });
+  return completeHubLogin(payload, attempt, base, "admin", landing);
 }
 
 // Native WebViews inject the grant directly into the page's JS context after
 // their own SSH authentication. It never appears in navigation URLs or storage.
 globalThis.sovagridRedeemNativeSSHGrant = async (grant) => {
-  if (sshBootstrapActive || state.token || location.protocol !== "http:" ||
+  if (sshBootstrapActive || state.token || mfaLogin || location.protocol !== "http:" ||
       location.hostname !== "127.0.0.1" || typeof grant !== "string" ||
       !/^[A-Za-z0-9_-]{43}$/.test(grant)) return false;
+  const attempt = beginHubLogin();
   sshBootstrapActive = true;
   $("hubUrl").value = location.origin;
   $("loginButton").disabled = true;
   $("loginNotice").textContent = "Входим через SSH…";
   $("loginNotice").hidden = false;
   try {
-    await redeemSSHGrant(grant);
-    return true;
+    return await redeemSSHGrant(grant, attempt);
   } catch {
-    $("loginNotice").textContent = "Вход через SSH не завершился. Войдите в этот сервер по локальному паролю панели.";
-    $("loginNotice").hidden = false;
+    if (currentHubLogin(attempt)) {
+      $("loginNotice").textContent = "Вход через SSH не завершился. Войдите в этот сервер по локальному паролю панели.";
+      $("loginNotice").hidden = false;
+    }
     return false;
   } finally {
     sshBootstrapActive = false;
@@ -109,10 +123,10 @@ globalThis.sovagridRedeemNativeSSHGrant = async (grant) => {
 
 // The same-origin browser gateway proves SSH access to this Linux host and
 // returns the existing one-use Hub grant. Never put it in a URL or storage.
-globalThis.sovagridRedeemBrowserSSHGrant = async (grant, landing = null) => {
+globalThis.sovagridRedeemBrowserSSHGrant = async (grant, landing = null, attempt = undefined) => {
   const allowedOrigin = location.protocol === "https:" ||
     (location.protocol === "http:" && isLoopback(location));
-  if (!allowedOrigin || state.token || typeof grant !== "string" ||
+  if (!allowedOrigin || state.token || mfaLogin || typeof grant !== "string" ||
       !/^[A-Za-z0-9_-]{43}$/.test(grant)) {
     throw new Error("SSH-вход доступен только на защищённом адресе этого сервера.");
   }
@@ -122,13 +136,8 @@ globalThis.sovagridRedeemBrowserSSHGrant = async (grant, landing = null) => {
       /[\x00-\x1f\x7f]/.test(landing.server) || typeof landing.commands !== "boolean")) {
     throw new Error("Неверный выбранный сервер.");
   }
-  state.base = location.origin;
-  const payload = await request("/api/v1/session/ssh-grant", {
-    method: "POST", body: JSON.stringify({ grant }), timeoutMs: 12000,
-  });
-  browserSSHLanding = landing && { server: landing.server.trim(), commands: landing.commands };
-  try { await enterSession(payload, "admin"); }
-  catch (error) { browserSSHLanding = null; throw error; }
+  return redeemHubGrant(grant, attempt ?? beginHubLogin(),
+    landing && { server: landing.server.trim(), commands: landing.commands });
 };
 
 function resetPasswordSettings() {
@@ -191,6 +200,7 @@ async function changeAdminPassword(event) {
 function logout(revoke = true) {
   const oldToken = state.token;
   const oldBase = state.base;
+  beginHubLogin();
   serverSetupReset();
   resetAllTerminals(true);
   globalThis.filesReset?.();
@@ -217,6 +227,7 @@ function logout(revoke = true) {
   globalThis.filesystemAlertsReset?.();
   globalThis.serviceControlReset?.();
   globalThis.checksReset?.();
+  globalThis.mfaSettingsReset?.();
   resetPasswordSettings();
   if (state.timer) clearInterval(state.timer);
   state.timer = null;

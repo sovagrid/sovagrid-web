@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="assets/css/core/styles.css?v=3">
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=3">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
-  <link rel="stylesheet" href="assets/css/features/settings.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/settings.css?v=4">
   <link rel="stylesheet" href="assets/css/features/terminal.css?v=4">
   <link rel="stylesheet" href="assets/css/features/telemetry.css?v=3">
   <link rel="stylesheet" href="assets/css/features/provisioning.css?v=3">
@@ -38,13 +38,16 @@
   <link rel="stylesheet" href="assets/css/features/agent-features.css?v=4">
   <script src="vendor/xterm.js?v=1" defer></script>
   <script src="vendor/addon-fit.js?v=2" defer></script>
+  <script src="vendor/qrcode.js?v=2.0.4" defer></script>
   <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
   <script src="assets/js/core/context.js?v=1" defer></script>
   <script src="assets/js/features/vpn/profile-state.js?v=1" defer></script>
   <script src="assets/js/features/terminal/state.js?v=2" defer></script>
-  <script src="assets/js/core/http.js?v=1" defer></script>
-  <script src="assets/js/features/session/session.js?v=1" defer></script>
-  <script src="assets/js/core/workspace.js?v=3" defer></script>
+  <script src="assets/js/core/http.js?v=2" defer></script>
+  <script src="assets/js/features/session/mfa-login.js?v=1" defer></script>
+  <script src="assets/js/features/session/session.js?v=2" defer></script>
+  <script src="assets/js/features/session/mfa-settings.js?v=1" defer></script>
+  <script src="assets/js/core/workspace.js?v=4" defer></script>
   <script src="assets/js/features/monitoring/overview.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
   <script src="assets/js/core/selection.js?v=1" defer></script>
@@ -62,7 +65,7 @@
   <script src="assets/js/app/bootstrap.js?v=3" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=4" defer></script>
   <script src="assets/js/features/terminal/ssh-route-editor.js?v=1" defer></script>
-  <script src="assets/js/features/session/browser-ssh.js?v=4" defer></script>
+  <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=3" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups.js?v=2" defer></script>
@@ -110,6 +113,7 @@
       <h1 id="loginTitle">Подключение к серверу</h1>
       <p class="login-intro">Подключитесь к Linux-серверу по SSH или войдите в панель этого сервера.</p>
       <p id="loginNotice" class="login-notice" role="status" hidden></p>
+      <div id="primaryLogin">
       <div class="login-modes" role="tablist" aria-label="Способ подключения">
         <button id="sshLoginMode" type="button" role="tab" aria-controls="browserSshView" aria-selected="true">Подключиться по SSH</button>
         <button id="hubLoginMode" type="button" role="tab" aria-controls="hubLoginView" aria-selected="false">Войти в панель</button>
@@ -172,6 +176,20 @@
         <button id="loginButton" class="primary-button" type="submit">Войти в центр <span aria-hidden="true">→</span></button>
       </form>
       <p class="ssh-hint">Это учётная запись панели. Логин SSH может отличаться от неё.</p>
+      </section>
+      </div>
+      <section id="mfaLoginView" aria-labelledby="mfaLoginTitle" hidden>
+        <h2 id="mfaLoginTitle">Подтвердите вход</h2>
+        <p class="ssh-hint">Двухфакторная проверка для <strong id="mfaLoginHub"></strong></p>
+        <form id="mfaLoginForm" autocomplete="off">
+          <label for="mfaLoginMethod">Способ проверки</label>
+          <select id="mfaLoginMethod"><option value="totp">Приложение-аутентификатор</option><option value="recovery_code">Резервный код</option></select>
+          <label id="mfaLoginCodeLabel" for="mfaLoginCode">Код из приложения</label>
+          <input id="mfaLoginCode" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="6" spellcheck="false" autocapitalize="off" required>
+          <p id="mfaLoginError" class="form-error" role="alert" hidden></p>
+          <button id="mfaLoginSubmit" class="primary-button" type="submit">Войти</button>
+          <button id="mfaLoginCancel" class="secondary-button" type="button">Вернуться ко входу</button>
+        </form>
       </section>
       <section class="install-invite" aria-labelledby="installInviteTitle">
         <h2 id="installInviteTitle">Панель под рукой</h2>
@@ -841,6 +859,16 @@
             <button id="changePasswordButton" class="primary-button" type="submit">Сменить пароль</button>
           </form>
         </section>
+        <section id="mfaSettingsPanel" class="panel settings-panel" aria-labelledby="mfaSettingsHeading" hidden>
+          <div class="panel-heading"><h2 id="mfaSettingsHeading">Двухфакторная защита</h2><span id="mfaSettingsStatus" class="status-badge" role="status"></span></div>
+          <p id="mfaSettingsRecoveryCount" class="field-help" hidden></p>
+          <p id="mfaSettingsUnavailable" class="field-help" hidden>Эта версия Hub пока не может изменить настройки двухфакторной защиты.</p>
+          <div class="user-actions">
+            <button id="mfaSettingsStart" class="primary-button" type="button" disabled>Подключить приложение</button>
+            <button id="mfaSettingsRegenerate" class="secondary-button" type="button" hidden>Выпустить новые резервные коды</button>
+            <button id="mfaSettingsDisable" class="secondary-button" type="button" hidden>Отключить защиту</button>
+          </div>
+        </section>
         <section class="panel settings-panel users-panel" aria-labelledby="usersHeading" data-global-admin-only>
           <div class="panel-heading"><div><p class="eyebrow">Совместная работа</p><h2 id="usersHeading">Пользователи панели</h2></div><span id="usersCount" class="count-pill">—</span></div>
           <p class="panel-intro">Создайте отдельный вход для каждого человека и выберите, что ему разрешено. Эти учётные записи относятся к панели; SSH и Telegram имеют свои доступы.</p>
@@ -940,6 +968,42 @@
     </div>
   </div>
 
+  <dialog id="mfaSettingsDialog" class="modal" aria-labelledby="mfaSettingsTitle">
+    <div class="modal-heading"><h2 id="mfaSettingsTitle">Двухфакторная защита</h2></div>
+    <form id="mfaSettingsProof" autocomplete="off">
+      <label for="mfaSettingsPassword">Пароль аккаунта Hub</label>
+      <input id="mfaSettingsPassword" type="password" autocomplete="current-password" maxlength="1024" required>
+      <fieldset id="mfaSettingsOldFactor" class="ssh-auth-modes" hidden>
+        <legend>Подтвердите текущий второй фактор</legend>
+        <label for="mfaSettingsProofMethod">Способ проверки</label>
+        <select id="mfaSettingsProofMethod"><option value="totp">Приложение-аутентификатор</option><option value="recovery_code">Резервный код</option></select>
+        <label for="mfaSettingsProofCode">Текущий код</label>
+        <input id="mfaSettingsProofCode" type="text" maxlength="6" inputmode="numeric" spellcheck="false" autocapitalize="off">
+      </fieldset>
+      <button id="mfaSettingsProofButton" class="primary-button" type="submit">Продолжить</button>
+    </form>
+    <form id="mfaSettingsConfirm" autocomplete="off" hidden>
+      <p>Добавьте аккаунт в приложение-аутентификатор. Затем введите показанный в нём код.</p>
+      <img id="mfaSettingsQr" width="192" height="192" alt="QR-код для добавления аккаунта в приложение" hidden>
+      <label for="mfaSettingsSecret">Ключ для ручного добавления (по времени)</label>
+      <input id="mfaSettingsSecret" type="text" readonly autocomplete="off" spellcheck="false">
+      <label for="mfaSettingsNewCode">Код из нового приложения</label>
+      <input id="mfaSettingsNewCode" type="text" required inputmode="numeric" maxlength="6" autocomplete="one-time-code" spellcheck="false">
+      <button id="mfaSettingsConfirmButton" class="primary-button" type="submit">Подтвердить настройку</button>
+    </form>
+    <p id="mfaSettingsError" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions"><button id="mfaSettingsCancel" class="secondary-button" type="button">Отмена</button></div>
+  </dialog>
+  <dialog id="mfaRecoveryDialog" class="modal" aria-labelledby="mfaRecoveryHeading">
+    <div class="modal-heading"><h2 id="mfaRecoveryHeading">Сохраните резервные коды</h2></div>
+    <p>Каждый код подходит для одного входа. Сохраните их в безопасном месте. После закрытия панель больше их не покажет.</p>
+    <label for="mfaRecoveryList">Резервные коды</label>
+    <textarea id="mfaRecoveryList" rows="10" readonly autocomplete="off" spellcheck="false" autocapitalize="off"></textarea>
+    <div class="modal-actions">
+      <button id="mfaRecoveryCopy" class="secondary-button" type="button">Скопировать коды</button>
+      <button id="mfaRecoveryClose" class="primary-button" type="button">Готово</button>
+    </div>
+  </dialog>
   <dialog id="addServerDialog" class="modal server-setup-modal" aria-labelledby="addServerHeading">
     <div class="modal-heading"><p id="addServerEyebrow" class="eyebrow">Новый сервер</p><h2 id="addServerHeading">Добавить Linux-сервер</h2></div>
     <div id="serverSetupTabs" class="server-setup-tabs" role="tablist" aria-label="Способ добавления сервера">

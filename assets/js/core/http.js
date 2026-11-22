@@ -53,7 +53,8 @@ async function request(path, options = {}) {
       // A refresh can see the old session revoked while the password-change
       // response is still in flight. Let that response show the re-login note.
       if (response.status === 401 && token && state.token === token && state.base === base &&
-          (!state.passwordChanging || ["/api/v1/admin/password", "/api/v1/session/password"].includes(path))) logout(false);
+          (!state.passwordChanging || ["/api/v1/admin/password", "/api/v1/session/password"].includes(path)) &&
+          (!globalThis.mfaSettingsRevoking?.() || path.startsWith("/api/v1/session/mfa/"))) logout(false);
       const failure = new Error(payload.error || payload.message || `Ошибка HTTP ${response.status}`);
       failure.status = response.status;
       throw failure;
