@@ -75,6 +75,27 @@ function harness() {
     emitWindowEvent: (name) => windowListeners.get(name)?.(), setFetchHook: (hook) => { fetchHook = hook; } };
 }
 
+test('independent PTY permission takes precedence over the command permission', () => {
+  const { context, element, state } = harness();
+  const server = state.servers[0];
+  server.remote_commands_enabled = false;
+  server.terminal_access = { enabled: true, mode: 'explicit' };
+  context.renderTerminalControls();
+  assert.equal(element('terminalStartButton').disabled, false);
+  assert.equal(element('terminalAgentFeaturesButton').hidden, true);
+
+  server.remote_commands_enabled = true;
+  server.terminal_access.enabled = false;
+  context.renderTerminalControls();
+  assert.equal(element('terminalStartButton').disabled, true);
+  assert.match(element('terminalSetupStatus').textContent, /доступ к интерактивному терминалу выключен/i);
+
+  server.terminal_access.enabled = 'true';
+  context.renderTerminalControls();
+  assert.equal(element('terminalStartButton').disabled, true);
+  assert.match(element('terminalSetupStatus').textContent, /не удалось прочитать/i);
+});
+
 test('PTY start, byte output, mobile keys, resize, and close follow the exact HTTP contract', async () => {
   const { context, state, terminal, terminals, setFetchHook, element } = harness();
   const waiting = deferred(), sent = [];

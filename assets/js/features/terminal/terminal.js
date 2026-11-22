@@ -394,7 +394,7 @@ function terminalCloseReason(reason, exitCode) {
     browser_idle: "Сессия закрыта после 90 секунд без связи с браузером.",
     time_limit: "Истекло время сессии (30 минут).", output_overflow: "Буфер вывода переполнен.",
     input_overflow: "Буфер ввода переполнен.", agent_start_timeout: "Агент не запустил терминал вовремя.",
-    permission_revoked: "Разрешение на команды отозвано.", session_revoked: "Вход в Hub завершён.",
+    permission_revoked: "Доступ к терминалу отозван.", session_revoked: "Вход в Hub завершён.",
     output_cursor_lost: "Вывод устарел; откройте новую сессию.", control_cursor_lost: "Порядок ввода нарушен." };
   return `${reasons[reason] || "Сессия завершена."}${Number.isInteger(exitCode) ? ` Код выхода: ${exitCode}.` : ""}`;
 }

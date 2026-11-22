@@ -7,8 +7,13 @@ function terminalStartBlocker(server) {
   if (!server) return "server";
   if (!hubCanAdmin(server)) return "role";
   if (!server.online) return "offline";
-  if (!server.remote_commands_enabled) return "permission";
-  return null;
+  const policy = server.terminal_access;
+  if (policy === undefined) return server.remote_commands_enabled === true ? null : "permission";
+  if (!policy || typeof policy.enabled !== "boolean" || !["legacy", "explicit"].includes(policy.mode)) {
+    return "policy";
+  }
+  if (policy.enabled) return null;
+  return policy.mode === "explicit" ? "terminal_permission" : "permission";
 }
 
 const TERMINAL_SETUP_MESSAGES = {
@@ -16,16 +21,20 @@ const TERMINAL_SETUP_MESSAGES = {
   role: "Для терминала нужна роль администратора на выбранном сервере.",
   offline: "Agent не на связи. Проверьте, что сервер включён и Agent отправляет метрики, затем обновите состояние.",
   permission: "Hub пока не разрешает операции на этом сервере. Мастер покажет текущие разрешения Hub и Agent. Изменения вступят в силу после подтверждения.",
-  agent: "Agent не запустил терминал. Проверьте в мастере, включён ли интерактивный терминал на сервере.",
+  terminal_permission: "Доступ к интерактивному терминалу выключен в Hub.",
+  policy: "Не удалось прочитать разрешение на терминал. Обновите панель и проверьте совместимость её версии с Hub.",
+  agent: "Agent не запустил терминал. Проверьте, включён ли интерактивный терминал на сервере.",
 };
 
 function renderTerminalSetup(terminal, blocker, slowStart) {
   const setup = $("terminalSetup");
   const button = $("terminalAgentFeaturesButton");
+  const policy = terminalServer()?.terminal_access;
+  const legacySetup = policy === undefined || policy?.mode === "legacy";
   const reason = blocker || (slowStart || terminal.closeReason === "agent_start_timeout" ? "agent" : null);
   const sessionInProgress = terminal.startInFlight || Boolean(terminal.pendingStart ||
     (terminal.sessionId && terminal.status !== "closed"));
-  const canConfigure = Boolean((!reason || reason === "permission" || reason === "agent") &&
+  const canConfigure = Boolean(legacySetup && (!reason || reason === "permission" || reason === "agent") &&
     !sessionInProgress && typeof agentFeaturesOpen === "function" && serverSetupAllowed());
 
   setup.hidden = !reason && !canConfigure;

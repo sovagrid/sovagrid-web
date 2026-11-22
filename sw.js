@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v97`;
+const CACHE = `${CACHE_PREFIX}v98`;
 const SHELL = [
   "/",
   "/index.html",
@@ -49,8 +49,8 @@ const SHELL = [
   "/assets/js/features/commands/target.js?v=1",
   "/assets/js/features/vpn/sealed-profile.js?v=1",
   "/assets/js/features/commands/history.js?v=1",
-  "/assets/js/features/terminal/setup.js?v=1",
-  "/assets/js/features/terminal/terminal.js?v=4",
+  "/assets/js/features/terminal/setup.js?v=2",
+  "/assets/js/features/terminal/terminal.js?v=5",
   "/assets/js/features/events/activity.js?v=1",
   "/assets/js/features/vpn/inventory.js?v=1",
   "/assets/js/features/commands/commands.js?v=1",
