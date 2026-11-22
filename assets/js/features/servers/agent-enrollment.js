@@ -4,12 +4,15 @@
 "use strict";
 
 async function serverSetupLoadChainInstaller() {
-  if (serverSetup.chainInstaller || !serverSetupAllowed() || !$("addServerDialog").open) return;
-  const seq = serverSetup.seq;
+  const requests = serverSetup.chainInstallerRequests;
+  if (serverSetup.chainInstaller || requests.size || !serverSetupAllowed() || !$("addServerDialog").open) return;
   const token = state.token;
   try {
-    const result = await serverSetupApi("/api/v1/browser-ssh/agent/capabilities", {}, 12000, seq);
-    if (seq !== serverSetup.seq || state.token !== token || !serverSetupAllowed() ||
+    // Broker capabilities belong to the dialog and session, so SSH field edits
+    // must not cancel this request or discard its result.
+    const result = await serverSetupApi("/api/v1/browser-ssh/agent/capabilities", {}, 12000, serverSetup.seq, requests);
+    if (requests !== serverSetup.chainInstallerRequests || state.token !== token ||
+        !serverSetupAllowed() || !$("addServerDialog").open ||
         !result || Object.keys(result).length !== 3 || result.protocol !== 1 ||
         !Number.isInteger(result.max_hops) || result.max_hops < 2 || result.max_hops > 16 ||
         !Number.isInteger(result.max_body_bytes) || result.max_body_bytes < 1 || result.max_body_bytes > 1228800) return;

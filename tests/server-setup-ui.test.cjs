@@ -488,3 +488,42 @@ test("unsupported dependency adapter has an actionable explanation", () => {
   const h = harness();
   assert.match(h.context.serverSetupExplain(new Error("UNSUPPORTED_DEPENDENCIES")), /OpenSSH.*Python.*CA.*Установите/);
 });
+
+test('a pending chain capability survives field edits and unlocks installation after target status', async () => {
+  const answered = deferred();
+  const capabilityPath = '/api/v1/browser-ssh/agent/capabilities';
+  const h = harness({ agentReplies: { [capabilityPath]: { body: answered.promise } } });
+  const setup = vm.runInContext('serverSetup', h.context);
+  const probe = h.context.serverSetupLoadChainInstaller();
+
+  h.element('serverSetupHost').value = 'edited.example';
+  h.context.serverSetupInvalidate();
+  const hops = [{ host: 'first.example', port: 22 }, { host: 'second.example', port: 22 }];
+  h.context.sovagridSshRoute = { enabled: () => true, confirmed: () => hops, matches: (left, right) => left === right };
+  setup.reviewed = { host: 'edited.example', port: 22, fingerprint: FINGERPRINT, hops };
+  setup.kind = 'missing';
+  h.element('serverSetupTrust').checked = true;
+  h.context.serverSetupRender();
+  assert.equal(h.element('serverSetupInstallPanel').hidden, true);
+  answered.resolve({ protocol: 1, max_hops: 16, max_body_bytes: 1228800 });
+  await probe;
+
+  assert.equal(h.element('serverSetupInstallPanel').hidden, false);
+  assert.equal(h.calls.find((call) => call.path === capabilityPath).options.signal.aborted, false);
+});
+
+test('closing and reopening the wizard discards the previous capability probe', async () => {
+  const answered = deferred();
+  const capabilityPath = '/api/v1/browser-ssh/agent/capabilities';
+  const h = harness({ agentReplies: { [capabilityPath]: { body: answered.promise } } });
+  const setup = vm.runInContext('serverSetup', h.context);
+  const probe = h.context.serverSetupLoadChainInstaller();
+
+  h.element('addServerDialog').close();
+  h.context.openAddServer();
+  answered.resolve({ protocol: 1, max_hops: 16, max_body_bytes: 1228800 });
+  await probe;
+
+  assert.equal(setup.chainInstaller, null);
+  assert.equal(h.calls.find((call) => call.path === capabilityPath).options.signal.aborted, true);
+});

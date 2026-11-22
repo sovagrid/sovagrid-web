@@ -22,7 +22,8 @@ async function addServer(event) {
 }
 
 const serverSetup = { seq: 0, busy: false, phase: null, controllers: new Set(), mode: "ssh",
-  reviewed: null, changedPin: false, kind: null, jobs: [], recovery: null, job: null, pollTimer: null, chainInstaller: null };
+  reviewed: null, changedPin: false, kind: null, jobs: [], recovery: null, job: null, pollTimer: null,
+  chainInstaller: null, chainInstallerRequests: new Set() };
 const serverSetupFingerprintPattern = /^SHA256:[A-Za-z0-9+/]{43}$/;
 const serverSetupHostKeyBlobPattern = /^[A-Za-z0-9+/]+={0,2}$/;
 function serverSetupHostKeyBlobValid(value) {
@@ -201,6 +202,8 @@ function serverSetupInvalidate() {
   serverSetupRender();
 }
 function serverSetupReset() {
+  for (const controller of serverSetup.chainInstallerRequests) controller.abort();
+  serverSetup.chainInstallerRequests = new Set();
   globalThis.agentFeaturesReset?.();
   serverSetupInvalidate();
   globalThis.sovagridDirectSSH?.clearJump?.();
@@ -277,10 +280,10 @@ function serverSetupExplain(error) {
   if (code === "SSH_TIMEOUT") return "SSH-сервер не ответил вовремя.";
   return "Не удалось выполнить запрос. Обновите состояние установки перед повтором.";
 }
-async function serverSetupApi(path, value, timeoutMs, seq) {
+async function serverSetupApi(path, value, timeoutMs, seq, controllers = serverSetup.controllers) {
   if (!serverSetupAllowed() || !$("addServerDialog").open || seq !== serverSetup.seq) throw new Error("STALE_REQUEST");
   const controller = new AbortController();
-  serverSetup.controllers.add(controller);
+  controllers.add(controller);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const body = JSON.stringify(value);
   for (const key of ["password", "private_key", "passphrase"]) if (Object.hasOwn(value, key)) value[key] = "";
@@ -314,7 +317,7 @@ async function serverSetupApi(path, value, timeoutMs, seq) {
   } catch (error) {
     if (error.name === "AbortError") throw new Error("SSH_TIMEOUT");
     throw error;
-  } finally { clearTimeout(timer); serverSetup.controllers.delete(controller); }
+  } finally { clearTimeout(timer); controllers.delete(controller); }
 }
 async function serverSetupInspect() {
   if (globalThis.sovagridDirectSSH?.jumpEnabled?.()) return globalThis.sovagridDirectSSH.inspectTargetViaJump();
