@@ -1191,15 +1191,15 @@ test("direct terminal HTTP operations require secure same-origin unrestricted ad
   assert.equal(adminChecks, 0);
   const opened = await call(handler, { path: path + "open", payload: statusInput(), headers });
   assert.equal(opened.status, 200);
-  assert.equal(adminChecks, 2);
+  assert.equal(adminChecks, 3);
   assert.equal((await call(handler, { path: path + "events", payload: {
     session_id: opened.body.session_id, cursor: 0 }, headers: {
     authorization: "Bearer " + "x".repeat(43) } })).status, 404);
-  assert.equal(adminChecks, 3);
+  assert.equal(adminChecks, 5);
   allowed = false;
   assert.equal((await call(handler, { path: path + "events", payload: {
     session_id: opened.body.session_id, cursor: 0 }, headers })).status, 403);
-  assert.equal(adminChecks, 4);
+  assert.equal(adminChecks, 6);
   assert.equal(sessions.sessions.size, 0);
 
   const revokedState = { input: [] };
@@ -1207,12 +1207,48 @@ test("direct terminal HTTP operations require secure same-origin unrestricted ad
     clientFactory: () => fakeDirectClient(revokedState) });
   let openChecks = 0;
   const revokedDuringHandshake = createHandler({ directTerminals: revokedSessions,
-    admin: async () => { if (++openChecks === 2) throw new Error("ADMIN_FORBIDDEN"); } });
+    admin: async () => { if (++openChecks === 3) throw new Error("ADMIN_FORBIDDEN"); } });
   assert.equal((await call(revokedDuringHandshake, { path: path + "open",
     payload: statusInput(), headers })).status, 403);
-  assert.equal(openChecks, 2);
+  assert.equal(openChecks, 3);
   assert.equal(revokedSessions.sessions.size, 0);
   assert.equal(revokedState.destroyed, true);
+});
+
+test("gateway checks current admin before dispatching local SSH operations", async () => {
+  const authorization = "Bearer " + TOKEN;
+  for (const action of ["open", "events", "input", "resize", "target-status"]) {
+    const calls = [];
+    const dispatch = () => { calls.push("dispatch"); return { ok: true }; };
+    const handler = createHandler({
+      admin: async (token) => {
+        assert.equal(token, authorization);
+        calls.push("authorization");
+        if (calls.length === 2) throw new Error("ADMIN_FORBIDDEN");
+      },
+      directTerminals: {
+        open: dispatch,
+        operate: dispatch,
+        closeOwned: (token) => {
+          assert.equal(token, authorization);
+          calls.push("close sessions");
+        },
+      },
+      targetStatus: dispatch,
+    });
+    const direct = action !== "target-status";
+    const prefix = "/api/v1/browser-ssh/";
+    const response = await call(handler, {
+      path: prefix + (direct ? "direct-terminal/" : "") + action,
+      payload: direct ? {} : statusInput(),
+      headers: { authorization },
+    });
+    assert.equal(response.status, 403, action);
+    assert.deepEqual(response.body, { error: "ADMIN_FORBIDDEN" }, action);
+    assert.deepEqual(calls, direct
+      ? ["authorization", "authorization", "close sessions"]
+      : ["authorization", "authorization"], action);
+  }
 });
 
 test("pre-auth HTTP route refuses cross-site origins and limits credential attempts", async () => {

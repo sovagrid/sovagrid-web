@@ -57,9 +57,10 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     const provisionAction = /^\/api\/v1\/browser-ssh\/amnezia-provision\/(preview|apply|recover)$/.exec(req.url || "")?.[1];
     const directAction = /^\/api\/v1\/browser-ssh\/direct-terminal\/(open|events|input|resize|close)$/.exec(req.url || "")?.[1];
     const restoreAction = /^\/api\/v1\/browser-ssh\/restore\/(import-init|import-status|import-chunk|import-delete|prepare|status|list|inspect|preview|start|recover|retry)$/.exec(req.url || "")?.[1];
-    const isAdminRoute = Boolean(vpnAction) || isTargetProbe || isTargetStatus || isInstallPreview ||
-      Boolean(agentAction) || Boolean(agentFeaturesAction) || Boolean(vpnSourceAction) || Boolean(wgControlAction) ||
-      Boolean(provisionAction) || Boolean(directAction) || Boolean(restoreAction);
+    const usesAgentBroker = Boolean(agentAction || agentFeaturesAction || vpnSourceAction ||
+      wgControlAction || provisionAction);
+    const isAdminRoute = Boolean(vpnAction || directAction || restoreAction) ||
+      isTargetProbe || isTargetStatus || isInstallPreview || usesAgentBroker;
     if (req.method !== "POST" || (!["/api/v1/browser-ssh/host-key", "/api/v1/browser-ssh/login",
         "/api/v1/browser-ssh/target-host-key", "/api/v1/browser-ssh/target-status",
         "/api/v1/browser-ssh/target-install-preview"].includes(req.url) && !agentAction && !agentFeaturesAction && !vpnAction && !vpnSourceAction && !wgControlAction && !provisionAction && !directAction && !restoreAction) ||
@@ -117,6 +118,9 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
         MAX_JUMP_BODY : MAX_BODY);
       clearTimeout(bodyTimer);
       try {
+        // A role or session can change while the body is being read. The
+        // Agent broker checks the current session itself on receipt.
+        if (isAdminRoute && !usesAgentBroker) await admin(req.headers.authorization);
         if (directAction) {
           if (directAction === "open") {
             const opened = await directTerminals.open(value, req.headers.authorization);
@@ -127,7 +131,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
           } else {
             json(res, 200, directTerminals.operate(directAction, value, req.headers.authorization));
           }
-        } else if (agentAction || agentFeaturesAction || vpnSourceAction || wgControlAction || provisionAction) {
+        } else if (usesAgentBroker) {
           const token = BEARER.exec(req.headers.authorization || "")?.[1];
           if (!token) throw new Error("AUTH_REQUIRED");
           const action = agentAction || (agentFeaturesAction ? `agent-features-${agentFeaturesAction}` : vpnSourceAction ? `vpn-source-${vpnSourceAction}` :

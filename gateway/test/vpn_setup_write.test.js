@@ -344,7 +344,7 @@ test("write routes require same-origin unrestricted admin and recheck immediatel
     { authorization: "" })).status, 401);
   assert.equal((await call(handler, path, input)).status, 200);
   assert.equal(writes, 1);
-  assert.equal(checks, 3);
+  assert.equal(checks, 4);
   const restricted = createHandler({ admin: async () => { throw new Error("ADMIN_FORBIDDEN"); },
     enroll: async () => { throw new Error("unexpected write"); } });
   assert.equal((await call(restricted, path, input)).status, 403);
