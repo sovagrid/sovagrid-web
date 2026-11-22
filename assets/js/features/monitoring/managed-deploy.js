@@ -66,7 +66,8 @@ async function monitoringDeploy(apply) {
     if (!monitoringWizardCurrent(wizard)) return;
     if (!monitoringDeployResult(result, apply)) throw new Error("INVALID_RESPONSE");
     if (result.state === "ready") {
-      $("monitoringDeployStatus").textContent = `Prometheus ${result.image_version} работает. Выберите его для этого сервера.`;
+      const next = wizard.id ? "Выберите его для этого сервера." : "Графики можно настроить после добавления сервера.";
+      $("monitoringDeployStatus").textContent = `Prometheus ${result.image_version} работает. ${next}`;
       await monitoringWizardLoad(wizard);
     } else {
       $("monitoringDeployStatus").textContent = "";

@@ -55,8 +55,8 @@
   <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/detailed-metrics.js?v=2" defer></script>
-  <script src="assets/js/features/monitoring/source-wizard.js?v=1" defer></script>
-  <script src="assets/js/features/monitoring/managed-deploy.js?v=1" defer></script>
+  <script src="assets/js/features/monitoring/source-wizard.js?v=2" defer></script>
+  <script src="assets/js/features/monitoring/managed-deploy.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
   <script src="assets/js/core/selection.js?v=1" defer></script>
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
@@ -294,7 +294,7 @@
         <div class="start-grid">
           <section class="panel start-card" aria-labelledby="startServersHeading"><div class="start-card-heading"><h3 id="startServersHeading">Linux-серверы</h3><span id="startServersBadge" class="status-badge waiting">Нет серверов</span></div><p id="startServersText">Добавьте сервер и дождитесь первого отчёта Agent.</p><button id="startServersAction" class="secondary-button" type="button" data-start-action="add">Добавить сервер</button></section>
           <section class="panel start-card" aria-labelledby="startTelegramHeading"><div class="start-card-heading"><h3 id="startTelegramHeading">Telegram</h3><span id="startTelegramBadge" class="status-badge waiting">Проверяем</span></div><p id="startTelegramText">Вставьте токен BotFather в разделе Telegram, затем выдайте людям роли.</p><button class="secondary-button" type="button" data-start-action="telegram">Настроить бота</button></section>
-          <section class="panel start-card" aria-labelledby="startMonitoringHeading"><div class="start-card-heading"><h3 id="startMonitoringHeading">Мониторинг</h3><span id="startMonitoringBadge" class="status-badge waiting">Ожидает Agent</span></div><p id="startMonitoringText">Метрики и тревоги появятся после первого отчёта сервера. Пороги можно менять в настройках.</p><button class="secondary-button" type="button" data-start-action="settings">Настроить пороги</button></section>
+          <section class="panel start-card" aria-labelledby="startMonitoringHeading"><div class="start-card-heading"><h3 id="startMonitoringHeading">Мониторинг</h3><span id="startMonitoringBadge" class="status-badge waiting">Ожидает Agent</span></div><p id="startMonitoringText">Метрики и тревоги появятся после первого отчёта сервера. Пороги можно менять в настройках.</p><button class="secondary-button" type="button" data-start-action="settings">Настроить пороги</button> <button id="startMonitoringWizard" class="secondary-button" type="button" data-global-admin-only hidden>Настроить Prometheus</button></section>
           <section class="panel start-card" aria-labelledby="startCommandsHeading"><div class="start-card-heading"><h3 id="startCommandsHeading">Команды и терминал</h3><span id="startCommandsBadge" class="status-badge waiting">Проверка доступа</span></div><p id="startCommandsText">Нужны разрешение команд в Hub и локальное разрешение на Agent. Терминал включается отдельно.</p><button class="secondary-button" type="button" data-start-action="commands">Открыть команды</button></section>
           <section class="panel start-card" aria-labelledby="startFilesHeading"><div class="start-card-heading"><h3 id="startFilesHeading">Файлы</h3><span id="startFilesBadge" class="status-badge waiting">Проверьте доступ</span></div><p id="startFilesText">Agent показывает только явно разрешённые каталоги: текстовый редактор и двоичные файлы до 4 МБ.</p><button class="secondary-button" type="button" data-start-action="files">Открыть файлы</button></section>
           <section class="panel start-card" aria-labelledby="startVpnHeading"><div class="start-card-heading"><h3 id="startVpnHeading">VPN и Amnezia</h3><span id="startVpnBadge" class="status-badge waiting">Проверьте раздел</span></div><p id="startVpnText">В разделе VPN можно подключить существующий AmneziaWG или WireGuard на хосте панели и управлять профилями после отдельной проверки.</p><button class="secondary-button" type="button" data-start-action="vpn">Открыть VPN</button></section>
@@ -1054,7 +1054,7 @@
         <button id="monitoringDeployApply" class="primary-button" type="button" disabled>Установить Prometheus</button>
       </div>
     </section>
-    <section class="monitoring-source-options" aria-labelledby="monitoringSourceHeading">
+    <section id="monitoringSourceOptions" class="monitoring-source-options" aria-labelledby="monitoringSourceHeading">
       <h3 id="monitoringSourceHeading">Источник для выбранного сервера</h3>
       <p id="monitoringWizardStatus" class="monitoring-wizard-note" role="status"></p>
       <label for="monitoringWizardSource">Доступные экземпляры Prometheus</label>

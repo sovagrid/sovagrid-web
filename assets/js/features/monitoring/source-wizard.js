@@ -9,7 +9,7 @@ let monitoringWizard = null;
 
 function monitoringWizardCurrent(wizard) {
   return monitoringWizard === wizard && state.token === wizard.token && state.base === wizard.base &&
-    state.selectedId === wizard.id && hubCanGlobalAdmin();
+    (selectedServer()?.id ?? null) === wizard.id && hubCanGlobalAdmin();
 }
 
 function monitoringWizardReset() {
@@ -26,7 +26,9 @@ function monitoringWizardReset() {
 
 function monitoringWizardSync() {
   const button = $("monitoringWizardOpen");
-  if (button) button.disabled = !state.token || !hubCanGlobalAdmin() || !selectedServer();
+  if (button) button.disabled = !state.token || !hubCanGlobalAdmin() || (!selectedServer() && !serverSetupAllowed());
+  const startButton = $("startMonitoringWizard");
+  if (startButton) startButton.hidden = !serverSetupAllowed();
   if (monitoringWizard && !monitoringWizardCurrent(monitoringWizard)) monitoringWizardReset();
 }
 
@@ -115,10 +117,12 @@ async function monitoringWizardLoad(wizard) {
   try {
     const options = { signal: wizard.controller.signal };
     const [list, binding] = await Promise.all([
-      request("/api/v1/monitoring/detailed/sources", options), request(wizard.path, options),
+      request("/api/v1/monitoring/detailed/sources", options),
+      wizard.path ? request(wizard.path, options) : null,
     ]);
     if (!monitoringWizardCurrent(wizard)) return;
     wizard.sources = monitoringSourceList(list);
+    if (!wizard.id) return;
     const selected = monitoringSourceBinding(binding, wizard.id);
     const dropdown = $("monitoringWizardSource");
     const placeholder = document.createElement("option");
@@ -151,13 +155,16 @@ async function monitoringWizardLoad(wizard) {
 
 function openMonitoringWizard() {
   const server = selectedServer();
-  if (!hubCanGlobalAdmin() || !state.token || !server || !DETAILED_TARGET.test(server.id) || monitoringWizard) return;
+  if (!hubCanGlobalAdmin() || !state.token || monitoringWizard ||
+      (server ? !DETAILED_TARGET.test(server.id) : !serverSetupAllowed())) return;
   detailedMetricsReset();
-  const wizard = { id: server.id, token: state.token, base: state.base, controller: new AbortController(),
-    path: `/api/v1/servers/${encodeURIComponent(server.id)}/metrics/detailed/source`,
+  const wizard = { id: server?.id ?? null, token: state.token, base: state.base, controller: new AbortController(),
+    path: server ? `/api/v1/servers/${encodeURIComponent(server.id)}/metrics/detailed/source` : null,
     sources: [], binding: null, preview: null, busy: false, deployReview: null, deployApplying: false };
   monitoringWizard = wizard;
-  $("monitoringWizardServer").textContent = server.name || server.id;
+  $("monitoringWizardServer").textContent = server ? server.name || server.id :
+    "Установите Prometheus на Hub. После добавления сервера здесь появится настройка его графиков.";
+  $("monitoringSourceOptions").hidden = !server;
   $("monitoringWizardSource").replaceChildren();
   $("monitoringWizardDialog").showModal();
   void monitoringWizardLoad(wizard);
@@ -223,6 +230,7 @@ function monitoringWizardOnEdit() {
 }
 
 $("monitoringWizardOpen")?.addEventListener("click", openMonitoringWizard);
+$("startMonitoringWizard")?.addEventListener("click", openMonitoringWizard);
 $("detailedMetricsSetup")?.addEventListener("click", openMonitoringWizard);
 $("monitoringWizardClose")?.addEventListener("click", monitoringWizardReset);
 $("monitoringWizardDialog")?.addEventListener("close", () => {

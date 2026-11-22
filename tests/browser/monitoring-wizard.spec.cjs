@@ -67,3 +67,44 @@ test('the monitoring wizard validates bindings and confirms managed installation
     { source_id: 'sovagrid-managed', target: null, revision: 1 },
   ]);
 });
+
+test('a new Hub can deploy Prometheus before it has a server to bind', async ({ page }) => {
+  const review = 'b'.repeat(64);
+  let installed = false;
+  const unexpectedBindings = [];
+  await page.route('**/api/v1/servers', (route) => route.fulfill({ json: { servers: [] } }));
+  await page.route('**/api/v1/servers/*/metrics/detailed/source**', (route) => {
+    unexpectedBindings.push(route.request().url());
+    return route.abort();
+  });
+  await page.route('**/api/v1/monitoring/detailed/sources', (route) => route.fulfill({ json: {
+    sources: installed ? [{ id: 'sovagrid-managed', name: 'Prometheus SovaGrid', mode: 'managed' }] : [],
+  } }));
+  await page.route('**/api/v1/browser-ssh/managed-monitoring/*', (route) => {
+    if (route.request().url().endsWith('/preview')) {
+      return route.fulfill({ json: { protocol: 1, action: 'preview', state: 'absent',
+        image_version: '3.16.0', review_sha256: review } });
+    }
+    expect(route.request().postDataJSON()).toEqual({ confirm: true, expected_review_sha256: review });
+    installed = true;
+    return route.fulfill({ json: { protocol: 1, action: 'applied', state: 'ready', image_version: '3.16.0' } });
+  });
+
+  await page.goto('/');
+  await page.locator('#hubLoginMode').click();
+  await page.locator('#username').fill('owner');
+  await page.locator('#password').fill('fixture-owner-passphrase');
+  await page.locator('#loginButton').click();
+  await expect(page.locator('#appView')).toBeVisible();
+  await page.locator('#startMonitoringWizard').click();
+  const dialog = page.getByRole('dialog', { name: 'Настроить Prometheus' });
+  await expect(dialog.locator('#monitoringSourceOptions')).toBeHidden();
+  await dialog.getByRole('button', { name: 'Развернуть Prometheus' }).click();
+  await dialog.getByLabel('Подтверждаю установку на этом Hub').check();
+  await dialog.getByRole('button', { name: 'Установить Prometheus' }).click();
+  await expect(dialog.locator('#monitoringDeployStatus')).toContainText(
+    'Prometheus 3.16.0 работает. Графики можно настроить после добавления сервера.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Проверить установку Prometheus' })).toBeEnabled();
+  expect(unexpectedBindings).toEqual([]);
+});
