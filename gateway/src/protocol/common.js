@@ -32,8 +32,8 @@ export function exactFields(value, fields) {
     Object.keys(value).length === fields.length && fields.every((key) => Object.hasOwn(value, key));
 }
 
-export function validAgentFeatures(value) {
+export function validAgentFeatures(value, independentTerminal = false) {
   return exactFields(value, ["commands", "terminal", "files"]) &&
     ["commands", "terminal", "files"].every((key) => typeof value[key] === "boolean") &&
-    (value.commands || !value.terminal && !value.files);
+    (value.commands || !value.files && (independentTerminal || !value.terminal));
 }

@@ -12,13 +12,20 @@ export function validateAgentPayload(action, value) {
   if (!AGENT_ACTIONS.has(action)) throw new Error("INVALID_INPUT");
   if (action.startsWith("agent-features-")) {
     const apply = action === "agent-features-apply";
-    const target = validateVpnActionRoute(value, ["server_id", "features",
+    const terminal = Object.hasOwn(value ?? {}, "permission");
+    const selection = terminal ? ["permission", "terminal_enabled"] : ["features"];
+    const target = validateVpnActionRoute(value, ["server_id", ...selection,
       ...(apply ? ["expected_review_sha256", "confirm"] : [])]);
+    const validSelection = terminal ? value.permission === "terminal" &&
+      (typeof value.terminal_enabled === "boolean" || value.terminal_enabled === null && !apply) :
+      value.features === null && !apply || validAgentFeatures(value.features);
     if (typeof value.server_id !== "string" || !UUID.test(value.server_id) ||
-        !(value.features === null && !apply || validAgentFeatures(value.features)) ||
+        !validSelection ||
         apply && (value.confirm !== true || typeof value.expected_review_sha256 !== "string" ||
           !HEX_SHA.test(value.expected_review_sha256))) throw new Error("INVALID_INPUT");
-    return { ...target, server_id: value.server_id, features: value.features === null ? null : { ...value.features },
+    return { ...target, server_id: value.server_id,
+      ...(terminal ? { permission: "terminal", terminal_enabled: value.terminal_enabled } :
+        { features: value.features === null ? null : { ...value.features } }),
       ...(apply ? { expected_review_sha256: value.expected_review_sha256, confirm: true } : {}) };
   }
   if (action.startsWith("amnezia-provision-")) {
@@ -352,34 +359,55 @@ export function safeAgentFeaturesResult(action, value) {
   const operation = action === "agent-features-preview" ? "preview" : "applied";
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("INSTALLER_UNAVAILABLE");
   const route = safeVpnJumpPins(value);
+  const terminal = Object.hasOwn(value, "permission");
   const baseFields = ["protocol", "action", "scope", "host", "port", "host_key_fingerprint", ...route.fields,
-    "server_id", "kind", "current", "desired", "hub_enabled", "hub_revision", "source_manifest_sha256"];
+    "server_id", "kind", "current", "desired", "hub_enabled", "hub_revision", "source_manifest_sha256",
+    ...(terminal ? ["permission", "terminal_access"] : [])];
   const fields = operation === "preview" ? ["can_apply", "change_required", "recovery_required",
     "pending_features", "review_sha256", "temporary_writes", "activation_writes"] :
     ["applied", "changed", "fresh_metric_verified", "cleanup_required"];
   if (!exactFields(value, [...baseFields, ...fields]) || value.protocol !== 1 || value.action !== operation ||
       value.scope !== "entered_target" || value.kind !== "agent_only" ||
       typeof value.server_id !== "string" || !UUID.test(value.server_id) ||
-      !FINGERPRINT.test(value.host_key_fingerprint) || !validAgentFeatures(value.current) ||
-      !validAgentFeatures(value.desired) || typeof value.hub_enabled !== "boolean" ||
+      !FINGERPRINT.test(value.host_key_fingerprint) || !validAgentFeatures(value.current, terminal) ||
+      !validAgentFeatures(value.desired, terminal) || typeof value.hub_enabled !== "boolean" ||
       !Number.isSafeInteger(value.hub_revision) || value.hub_revision < 0 ||
       typeof value.source_manifest_sha256 !== "string" || !HEX_SHA.test(value.source_manifest_sha256)) {
+    throw new Error("INSTALLER_UNAVAILABLE");
+  }
+  const policy = value.terminal_access;
+  if (terminal && (value.permission !== "terminal" || !exactFields(policy, ["enabled", "mode"]) ||
+      typeof policy.enabled !== "boolean" || !["legacy", "explicit"].includes(policy.mode) ||
+      (policy.mode === "legacy" && policy.enabled !== value.hub_enabled) ||
+      ["commands", "files"].some((key) => value.current[key] !== value.desired[key]))) {
     throw new Error("INSTALLER_UNAVAILABLE");
   }
   const endpoint = validateTargetHostKey({ host: value.host, port: value.port });
   if (operation === "preview" ?
       ["can_apply", "change_required", "recovery_required"].some((key) => typeof value[key] !== "boolean") ||
-      value.pending_features !== null && !validAgentFeatures(value.pending_features) ||
+      value.pending_features !== null && !validAgentFeatures(value.pending_features, terminal) ||
       value.review_sha256 !== null && (typeof value.review_sha256 !== "string" || !HEX_SHA.test(value.review_sha256)) ||
       value.can_apply && value.review_sha256 === null ||
       value.temporary_writes !== true || value.activation_writes !== false :
       value.applied !== true || typeof value.changed !== "boolean" || value.fresh_metric_verified !== true ||
-      value.cleanup_required !== false || value.hub_enabled !== value.desired.commands ||
+      value.cleanup_required !== false ||
+      (terminal ? policy.mode !== "explicit" || policy.enabled !== value.desired.terminal :
+        value.hub_enabled !== value.desired.commands) ||
       ["commands", "terminal", "files"].some((key) => value.current[key] !== value.desired[key])) {
     throw new Error("INSTALLER_UNAVAILABLE");
   }
   return { ...Object.fromEntries([...baseFields, ...fields].map((key) => [key, value[key]])),
     host: endpoint.host, ...route.values };
+}
+
+export function agentFeaturesMatchesRequest(result, payload) {
+  if (result.permission !== payload.permission || result.server_id !== payload.server_id) return false;
+  const terminal = payload.permission === "terminal";
+  const selected = terminal ? payload.terminal_enabled : payload.features;
+  if (selected === null) return result.action === "preview" && result.can_apply === false &&
+    result.review_sha256 === null;
+  if (terminal) return result.desired.terminal === selected;
+  return ["commands", "terminal", "files"].every((key) => result.desired[key] === selected[key]);
 }
 
 export function validServerPlatform(platform) {

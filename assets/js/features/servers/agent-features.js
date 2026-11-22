@@ -6,25 +6,14 @@
 // Reuse the reviewed Add Server SSH route, including its separate jump pins.
 // SSH secrets live only in its visible inputs and per-request objects.
 const agentFeatures = { active: false, generation: 0, session: 0, token: null, current: null,
-  plan: null, selectionKey: "", selected: "", identity: null, servers: null, intent: null };
-const AGENT_FEATURE_FLAGS = ["commands", "terminal", "files"];
+  plan: null, selectionKey: "", selected: "", identity: null, servers: null, intent: null, terminalOnly: false };
 const AGENT_FEATURE_LABELS = { commands: "Команды Agent", terminal: "Терминал", files: "Файлы" };
-const AGENT_FEATURE_UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const afElement = (id) => document.getElementById(id);
 
-function agentFeaturesFlags(value) {
-  return !!value && typeof value === "object" && !Array.isArray(value) &&
-    JSON.stringify(Object.keys(value).sort()) === JSON.stringify([...AGENT_FEATURE_FLAGS].sort()) &&
-    AGENT_FEATURE_FLAGS.every((key) => typeof value[key] === "boolean");
-}
 function agentFeaturesDesired() {
+  if (agentFeatures.terminalOnly) return afElement("agentFeaturesTerminal").checked;
   return Object.fromEntries(AGENT_FEATURE_FLAGS.map((key) => [key,
     afElement("agentFeatures" + key[0].toUpperCase() + key.slice(1)).checked]));
-}
-function agentFeaturesDependencies(value) { return value.commands || (!value.terminal && !value.files); }
-function agentFeaturesSameFlags(left, right) {
-  return agentFeaturesFlags(left) && agentFeaturesFlags(right) &&
-    AGENT_FEATURE_FLAGS.every((key) => left[key] === right[key]);
 }
 function agentFeaturesAllowed() { return serverSetupAllowed(); }
 function agentFeaturesServer() {
@@ -44,6 +33,7 @@ function agentFeaturesInvalidate() {
   agentFeatures.current = null;
   agentFeatures.identity = null;
   agentFeaturesClearPlan();
+  afElement("agentFeaturesReturnTerminal").hidden = true;
   afElement("agentFeaturesNotice").textContent = "";
   agentFeaturesError();
 }
@@ -52,6 +42,7 @@ function agentFeaturesReset() {
   agentFeaturesInvalidate();
   agentFeatures.active = false;
   agentFeatures.intent = null;
+  agentFeatures.terminalOnly = false;
   agentFeatures.token = null;
   agentFeatures.selectionKey = "";
   agentFeatures.selected = "";
@@ -109,8 +100,12 @@ function agentFeaturesRender() {
   afElement("agentFeaturesTerminalHelp").hidden = true;
   if (!agentFeatures.active) return;
   const fromTerminal = agentFeatures.intent === "terminal";
+  const terminalOnly = agentFeatures.terminalOnly;
   afElement("addServerHeading").textContent = fromTerminal ? "Настроить терминал" : "Настроить разрешения Agent";
   afElement("agentFeaturesTerminalHelp").hidden = !fromTerminal;
+  afElement("agentFeaturesTerminalHelp").textContent = terminalOnly ?
+    "Укажите SSH-адрес выбранного сервера и сверьте его ключ. Затем проверьте права и подтвердите доступ к терминалу." :
+    "Сверьте SSH-ключ и проверьте текущие разрешения. Мастер покажет план и попросит подтверждение.";
   afElement("addServerEyebrow").textContent = "Доступ к серверу";
   afElement("serverSetupTabs").hidden = true;
   afElement("serverSetupIntro").hidden = true;
@@ -140,12 +135,19 @@ function agentFeaturesRender() {
   afElement("agentFeaturesRead").disabled = busy || !ready;
   afElement("agentFeaturesRead").textContent = serverSetup.phase === "features_read" ? "Проверяем Agent…" : "2. Проверить Agent и текущие разрешения";
   afElement("agentFeaturesOptions").hidden = !agentFeatures.current;
+  afElement("agentFeaturesOptionsHeading").textContent = terminalOnly ? "Доступ к терминалу" : "Что разрешить на Agent";
+  afElement("agentFeaturesChoicesLegend").textContent = terminalOnly ? "Терминал" : "Новые локальные разрешения";
+  afElement("agentFeaturesCommandsRow").hidden = terminalOnly;
+  afElement("agentFeaturesFilesRow").hidden = terminalOnly;
+  afElement("agentFeaturesGeneralHelp").hidden = terminalOnly;
   for (const key of AGENT_FEATURE_FLAGS) afElement("agentFeatures" + key[0].toUpperCase() + key.slice(1)).disabled = busy;
-  afElement("agentFeaturesDependency").hidden = agentFeaturesDependencies(desired);
-  afElement("agentFeaturesPreview").disabled = busy || !ready || !agentFeatures.current || !agentFeaturesDependencies(desired);
+  const selectionValid = agentFeaturesValidSelection(desired, terminalOnly);
+  afElement("agentFeaturesDependency").hidden = terminalOnly || selectionValid;
+  afElement("agentFeaturesPreview").disabled = busy || !ready || !agentFeatures.current || !selectionValid;
   if (agentFeatures.plan && !agentFeaturesSameRoute(agentFeatures.plan.route)) agentFeaturesClearPlan();
   const plan = agentFeatures.plan;
-  const validPlan = plan && agentFeaturesSameRoute(plan.route) && agentFeaturesSameFlags(plan.reply.desired, desired);
+  const validPlan = plan && agentFeaturesSameRoute(plan.route) &&
+    agentFeaturesMatchesSelection(plan.reply.desired, desired, terminalOnly);
   afElement("agentFeaturesReview").hidden = !validPlan;
   afElement("agentFeaturesConfirm").disabled = busy || !validPlan;
   afElement("agentFeaturesApply").disabled = busy || !validPlan || !plan.reply.can_apply ||
@@ -158,6 +160,8 @@ function agentFeaturesOpen(serverId = state.selectedId, target = null, { intent 
   serverSetupReset();
   agentFeatures.active = true;
   agentFeatures.intent = intent;
+  agentFeatures.terminalOnly = intent === "terminal" &&
+    agentTerminalPolicy(state.servers.find((server) => server.id === serverId)?.terminal_access);
   agentFeatures.token = state.token;
   agentFeatures.selected = AGENT_FEATURE_UUID.test(serverId || "") ? serverId : "";
   if (target) {
@@ -213,35 +217,6 @@ async function agentFeaturesAfterEnrollment() {
   await refresh();
   if (state.token === token && agentFeaturesAllowed()) agentFeaturesOpen(serverId || "", target);
 }
-function agentFeaturesReply(value, route, action, desired) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const common = ["protocol", "action", "scope", "host", "port", "host_key_fingerprint", "server_id", "kind",
-    "current", "desired", "hub_enabled", "hub_revision", "source_manifest_sha256"];
-  const fields = action === "preview" ? [...common, "can_apply", "change_required", "recovery_required", "pending_features",
-    "review_sha256", "temporary_writes", "activation_writes"] : [...common, "applied", "changed", "fresh_metric_verified", "cleanup_required"];
-  if (route.jump) fields.push("jump_host", "jump_port", "jump_host_key_fingerprint");
-  if (JSON.stringify(Object.keys(value).sort()) !== JSON.stringify(fields.sort()) || value.protocol !== 1 ||
-      value.action !== action || value.scope !== "entered_target" || value.kind !== "agent_only" ||
-      value.host !== route.reviewed.host || value.port !== route.reviewed.port ||
-      value.host_key_fingerprint !== route.reviewed.fingerprint || value.server_id !== route.server_id ||
-      !agentFeaturesFlags(value.current) || !agentFeaturesFlags(value.desired) || typeof value.hub_enabled !== "boolean" ||
-      !Number.isSafeInteger(value.hub_revision) || value.hub_revision < 0 ||
-      !/^[0-9a-f]{64}$/.test(value.source_manifest_sha256 || "")) return false;
-  if (route.jump && (value.jump_host !== route.jump.host || value.jump_port !== route.jump.port ||
-      value.jump_host_key_fingerprint !== route.jump.fingerprint)) return false;
-  if (action === "preview") {
-    return typeof value.can_apply === "boolean" && typeof value.change_required === "boolean" &&
-      typeof value.recovery_required === "boolean" &&
-      (value.pending_features === null || agentFeaturesFlags(value.pending_features)) &&
-      value.temporary_writes === true && value.activation_writes === false &&
-      (desired === null ? value.review_sha256 === null && value.can_apply === false &&
-        agentFeaturesSameFlags(value.desired, value.pending_features || value.current) :
-        /^[0-9a-f]{64}$/.test(value.review_sha256 || "") && agentFeaturesSameFlags(value.desired, desired));
-  }
-  return value.applied === true && typeof value.changed === "boolean" && value.fresh_metric_verified === true &&
-    value.cleanup_required === false && value.hub_enabled === desired.commands &&
-    agentFeaturesSameFlags(value.current, desired) && agentFeaturesSameFlags(value.desired, desired);
-}
 function agentFeaturesExplain(error, apply = false) {
   const messages = { AGENT_NOT_ENROLLED: "Этот мастер работает с отдельным Agent, установленным через SSH из панели или Connect. Полная установка Hub здесь не изменяется.",
     ROOT_REQUIRED: "Нужен root или пользователь с уже разрешённым sudo без пароля. Пароль sudo не используется.",
@@ -254,7 +229,12 @@ function agentFeaturesExplain(error, apply = false) {
     INVALID_RESPONSE: "Hub вернул несовместимый ответ. Обновите серверную часть перед изменением разрешений.",
     INVALID_USERNAME: "Введите корректное имя SSH-пользователя.", INVALID_KEY: "Выберите SSH-ключ до 64 КиБ.",
     KEY_NOT_SAVED: "Сначала сохраните созданный приватный ключ.", FILE_READ_FAILED: "Не удалось прочитать выбранный SSH-ключ.",
-    PASSWORD_INVALID: "Введите пароль SSH длиной до 1024 символов." };
+    PASSWORD_INVALID: "Введите пароль SSH длиной до 1024 символов.",
+    AGENT_UPDATE_REQUIRED: "Для отдельного доступа к терминалу нужно обновить Agent на выбранном сервере.",
+    TERMINAL_PERMISSION_UNAVAILABLE: "Отдельный доступ к терминалу пока недоступен на этом Hub. Проверьте версию серверного пакета и статус обновления." };
+  if (agentFeatures.terminalOnly && error?.status === 400 && error?.message === "INVALID_INPUT") {
+    return messages.TERMINAL_PERMISSION_UNAVAILABLE;
+  }
   if (error?.status === 404) return "Этот Hub ещё не поддерживает настройку разрешений Agent через Web. Обновите серверную часть.";
   if (error?.message === "SSH_TIMEOUT" || error?.message === "APPLY_UNCERTAIN") return apply ?
     "Ответ потерян. Разрешения могли измениться: сначала проверьте Agent снова. Новый запуск требует нового плана." :
@@ -262,6 +242,10 @@ function agentFeaturesExplain(error, apply = false) {
   return messages[error?.message] || serverSetupExplain(error);
 }
 function agentFeaturesShowCurrent(reply) {
+  if (agentFeatures.terminalOnly) {
+    afElement("agentFeaturesCurrent").textContent = `В Hub: ${reply.terminal_access.enabled ? "разрешён" : "выключен"} · На Agent: ${reply.current.terminal ? "включён" : "выключен"}.`;
+    return;
+  }
   afElement("agentFeaturesCurrent").textContent = AGENT_FEATURE_FLAGS.map((key) =>
     `${AGENT_FEATURE_LABELS[key]}: ${reply.current[key] ? "включены" : "выключены"}`).join(" · ") +
     ` · Допуск Hub: ${reply.hub_enabled ? "включён" : "выключен"}.`;
@@ -270,12 +254,17 @@ function agentFeaturesShowPlan(reply, route) {
   agentFeatures.plan = { reply, route };
   const server = agentFeaturesServer();
   afElement("agentFeaturesScope").textContent = `${server?.name || route.server_id} · SSH ${route.reviewed.host}:${route.reviewed.port}`;
-  const lines = AGENT_FEATURE_FLAGS.map((key) => `${AGENT_FEATURE_LABELS[key]}: ${reply.current[key] ? "включено" : "выключено"} → ${reply.desired[key] ? "включено" : "выключено"}`);
-  lines.push(`Допуск команд в Hub: ${reply.hub_enabled ? "включён" : "выключен"} → ${reply.desired.commands ? "включён" : "выключен"}`);
+  const terminalOnly = agentFeatures.terminalOnly;
+  const keys = terminalOnly ? ["terminal"] : AGENT_FEATURE_FLAGS;
+  const lines = keys.map((key) => `${AGENT_FEATURE_LABELS[key]}: ${reply.current[key] ? "включено" : "выключено"} → ${reply.desired[key] ? "включено" : "выключено"}`);
+  const hubAccess = terminalOnly ? reply.terminal_access.enabled : reply.hub_enabled;
+  const hubDesired = terminalOnly ? reply.desired.terminal : reply.desired.commands;
+  lines.push(`Допуск ${terminalOnly ? "терминала" : "команд"} в Hub: ${hubAccess ? "включён" : "выключен"} → ${hubDesired ? "включён" : "выключен"}`);
   afElement("agentFeaturesChanges").replaceChildren(...lines.map((text) => {
     const item = document.createElement("li"); item.textContent = text; return item;
   }));
-  afElement("agentFeaturesConfirmText").textContent = reply.desired.commands ?
+  afElement("agentFeaturesConfirmText").textContent = terminalOnly ?
+    `Подтверждаю ${hubDesired ? "включение" : "отключение"} терминала на этом сервере` : reply.desired.commands ?
     "Я проверил этот сервер и разрешаю произвольные команды на Agent и их допуск в Hub по этому плану" :
     "Я проверил этот сервер и подтверждаю отключение команд и указанный план разрешений";
   afElement("agentFeaturesConfirm").checked = false;
@@ -288,9 +277,11 @@ async function agentFeaturesRequest(action, desired) {
   const route = agentFeaturesRoute();
   if (!route || !agentFeaturesServer() || !AGENT_FEATURE_UUID.test(route.server_id)) { agentFeaturesError("Выберите отдельный Agent в Hub и сверьте SSH-ключ выбранного адреса."); return; }
   const plan = agentFeatures.plan;
+  const terminalOnly = agentFeatures.terminalOnly;
   if (action === "apply" && (!plan || !afElement("agentFeaturesConfirm").checked || !plan.reply.can_apply ||
-      !plan.reply.change_required || !agentFeaturesSameRoute(plan.route) || !agentFeaturesSameFlags(plan.reply.desired, desired))) return;
-  if (desired !== null && (!agentFeaturesFlags(desired) || !agentFeaturesDependencies(desired))) {
+      !plan.reply.change_required || !agentFeaturesSameRoute(plan.route) ||
+      !agentFeaturesMatchesSelection(plan.reply.desired, desired, terminalOnly))) return;
+  if (desired !== null && !agentFeaturesValidSelection(desired, terminalOnly)) {
     agentFeaturesError("Для терминала и файлов требуется явно разрешить команды."); return;
   }
   const generation = ++agentFeatures.generation;
@@ -298,6 +289,7 @@ async function agentFeaturesRequest(action, desired) {
   const token = state.token;
   serverSetup.busy = true;
   serverSetup.phase = action === "apply" ? "features_apply" : desired === null ? "features_read" : "features_preview";
+  afElement("agentFeaturesReturnTerminal").hidden = true;
   agentFeaturesError();
   serverSetupRender();
   let credentials;
@@ -310,11 +302,15 @@ async function agentFeaturesRequest(action, desired) {
       credentials.host_key_blob = route.reviewed.host_key_blob;
     }
     if (!current()) throw new Error("STALE_REQUEST");
-    const payload = { ...credentials, server_id: route.server_id, features: desired };
+    const payload = agentFeaturesPayload(credentials, route.server_id, desired, terminalOnly);
     if (action === "apply") Object.assign(payload, { expected_review_sha256: plan.reply.review_sha256, confirm: true });
     const reply = await serverSetupApi(`/api/v1/browser-ssh/agent-features/${action}`, payload, 510000, seq);
     if (!current()) return;
-    if (!agentFeaturesReply(reply, route, action === "apply" ? "applied" : "preview", desired)) throw new Error("INVALID_RESPONSE");
+    if (!agentFeaturesReply(reply, route, action === "apply" ? "applied" : "preview", desired, terminalOnly) ||
+        (terminalOnly && action === "apply" &&
+          !agentFeaturesPreserveOtherAccess(reply, plan.reply.current, plan.reply.hub_enabled))) {
+      throw new Error("INVALID_RESPONSE");
+    }
     serverSetupSavePin(route.reviewed.host, route.reviewed.port, route.reviewed.fingerprint);
     agentFeatures.current = reply;
     agentFeatures.identity = route;
@@ -323,14 +319,18 @@ async function agentFeaturesRequest(action, desired) {
       agentFeaturesClearPlan();
       serverSetupClearSecrets();
       globalThis.sovagridDirectSSH?.clearCredentials?.();
-      afElement("agentFeaturesNotice").textContent = "Разрешения применены. Agent перезапущен, подтвердил новые метрики и параметры из плана.";
+      afElement("agentFeaturesNotice").textContent = terminalOnly ?
+        `Терминал ${desired ? "включён" : "выключен"}. Agent подтвердил состояние и отправил свежую метрику.` :
+        "Разрешения применены. Agent перезапущен, подтвердил новые метрики и параметры из плана.";
+      afElement("agentFeaturesReturnTerminal").hidden = !terminalOnly;
       void refresh();
     } else if (desired === null) {
       agentFeaturesClearPlan();
       for (const key of AGENT_FEATURE_FLAGS) afElement("agentFeatures" + key[0].toUpperCase() + key.slice(1)).checked = reply.desired[key];
       afElement("agentFeaturesNotice").textContent = reply.recovery_required ?
         "Найдена незавершённая смена разрешений. Предложены её параметры: проверьте их и запросите новый план." :
-        "Agent проверен. Выберите разрешения и посмотрите план перед применением.";
+        terminalOnly ? "Agent проверен. Выберите состояние терминала и посмотрите план." :
+          "Agent проверен. Выберите разрешения и посмотрите план перед применением.";
     } else agentFeaturesShowPlan(reply, route);
   } catch (error) {
     if (current()) {
@@ -363,6 +363,7 @@ afElement("agentFeaturesRead").addEventListener("click", () => { void agentFeatu
 afElement("agentFeaturesPreview").addEventListener("click", () => { void agentFeaturesRequest("preview", agentFeaturesDesired()); });
 afElement("agentFeaturesConfirm").addEventListener("change", agentFeaturesRender);
 afElement("agentFeaturesApply").addEventListener("click", () => { void agentFeaturesRequest("apply", agentFeaturesDesired()); });
+afElement("agentFeaturesReturnTerminal").addEventListener("click", () => afElement("addServerDialog").close());
 globalThis.agentFeaturesActive = () => agentFeatures.active;
 globalThis.agentFeaturesRead = () => agentFeaturesRequest("preview", null);
 globalThis.agentFeaturesRender = agentFeaturesRender;

@@ -18,6 +18,7 @@
     "assets/js/features/vpn/inventory.js",
     "assets/js/features/commands/commands.js",
     "assets/js/features/vpn/actions.js",
+    "assets/js/features/servers/agent-features-contract.js",
     "assets/js/features/servers/setup.js",
     "assets/js/app/bootstrap.js"
   ],

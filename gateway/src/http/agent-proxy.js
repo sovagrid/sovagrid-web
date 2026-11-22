@@ -3,7 +3,7 @@
  */
 "use strict";
 
-import { safeAgentResult } from "../protocol/agent.js";
+import { agentFeaturesMatchesRequest, safeAgentResult } from "../protocol/agent.js";
 import { exactFields } from "../protocol/common.js";
 import { AGENT_ACTIONS, AGENT_ERRORS, AGENT_SOCKET, MAX_AGENT_REPLY, RESTORE_ERRORS, UUID, VPN_JUMP_RESULT_FIELDS } from "../protocol/constants.js";
 import { safeRestoreResult, validateRestorePayload } from "../protocol/restore.js";
@@ -62,7 +62,8 @@ export function proxyAgent(action, payload, token, { socketPath = AGENT_SOCKET,
         if (!response || typeof response !== "object" || Array.isArray(response)) throw new Error();
         if (response.ok === true && Object.keys(response).length === 2 && Object.hasOwn(response, "result")) {
           const result = safeAgentResult(action, response.result);
-          if ((action.startsWith("vpn-source-") || action.startsWith("wg-control-") ||
+          const agentFeatures = action.startsWith("agent-features-");
+          if ((agentFeatures || action.startsWith("vpn-source-") || action.startsWith("wg-control-") ||
                action.startsWith("amnezia-provision-")) &&
               (result.host !== payload.host || result.port !== payload.port ||
                result.host_key_fingerprint !== payload.fingerprint ||
@@ -70,6 +71,9 @@ export function proxyAgent(action, payload, token, { socketPath = AGENT_SOCKET,
                  result.jump_host !== payload.jump.host || result.jump_port !== payload.jump.port ||
                    result.jump_host_key_fingerprint !== payload.jump.fingerprint :
                  VPN_JUMP_RESULT_FIELDS.some((field) => Object.hasOwn(result, field))))) {
+            throw new Error("INSTALLER_UNAVAILABLE");
+          }
+          if (agentFeatures && !agentFeaturesMatchesRequest(result, payload)) {
             throw new Error("INSTALLER_UNAVAILABLE");
           }
           if ((action === "amnezia-provision-preview" && result.state_revision !== undefined) ||

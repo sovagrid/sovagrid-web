@@ -51,18 +51,19 @@
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
   <script src="assets/js/features/vpn/sealed-profile.js?v=1" defer></script>
   <script src="assets/js/features/commands/history.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/setup.js?v=2" defer></script>
+  <script src="assets/js/features/terminal/setup.js?v=3" defer></script>
   <script src="assets/js/features/terminal/terminal.js?v=5" defer></script>
   <script src="assets/js/features/events/activity.js?v=1" defer></script>
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
+  <script src="assets/js/features/servers/agent-features-contract.js?v=1" defer></script>
   <script src="assets/js/features/servers/setup.js?v=2" defer></script>
   <script src="assets/js/app/bootstrap.js?v=3" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=4" defer></script>
   <script src="assets/js/features/terminal/ssh-route-editor.js?v=1" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=4" defer></script>
-  <script src="assets/js/features/servers/agent-features.js?v=2" defer></script>
+  <script src="assets/js/features/servers/agent-features.js?v=3" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups.js?v=2" defer></script>
   <script src="assets/js/features/backups/backups-restore.js?v=1" defer></script>
@@ -1076,13 +1077,13 @@
         <section id="agentFeaturesOptions" hidden aria-labelledby="agentFeaturesOptionsHeading">
           <h3 id="agentFeaturesOptionsHeading">Что разрешить на Agent</h3>
           <p id="agentFeaturesCurrent" class="field-help"></p>
-          <fieldset class="agent-features-choices"><legend>Новые локальные разрешения</legend>
-            <label><input id="agentFeaturesCommands" type="checkbox">Произвольные команды <span>Включает локальный допуск Agent и допуск команд в Hub. Команды выполняются от пользователя Agent без sudo; этот допуск нужен также для заданий WireGuard.</span></label>
+          <fieldset class="agent-features-choices"><legend id="agentFeaturesChoicesLegend">Новые локальные разрешения</legend>
+            <label id="agentFeaturesCommandsRow"><input id="agentFeaturesCommands" type="checkbox">Произвольные команды <span>Включает локальный допуск Agent и допуск команд в Hub. Команды выполняются от пользователя Agent без sudo; этот допуск нужен также для заданий WireGuard.</span></label>
             <label><input id="agentFeaturesTerminal" type="checkbox">Интерактивный терминал <span>Дополнительное разрешение PTY для отдельного пользователя терминала.</span></label>
-            <label><input id="agentFeaturesFiles" type="checkbox">Файлы <span>Доступ только к управляемому каталогу Agent. Существующие файлы сохраняются.</span></label>
+            <label id="agentFeaturesFilesRow"><input id="agentFeaturesFiles" type="checkbox">Файлы <span>Доступ только к управляемому каталогу Agent. Существующие файлы сохраняются.</span></label>
           </fieldset>
           <p id="agentFeaturesDependency" class="field-help" hidden>Для терминала и файлов сначала явно разрешите произвольные команды. Мастер не включает их автоматически.</p>
-          <p class="field-help">Мониторинг контейнеров и специальные брокеры настраиваются отдельно. Этот мастер предназначен для отдельных Agent, подключённых через SSH; полная установка Hub здесь не изменяется.</p>
+          <p id="agentFeaturesGeneralHelp" class="field-help">Мониторинг контейнеров и специальные брокеры настраиваются отдельно. Этот мастер предназначен для отдельных Agent, подключённых через SSH; полная установка Hub здесь не изменяется.</p>
           <button id="agentFeaturesPreview" class="secondary-button" type="button">3. Показать план</button>
         </section>
         <section id="agentFeaturesReview" class="agent-features-review" aria-labelledby="agentFeaturesReviewHeading" hidden>
@@ -1092,6 +1093,7 @@
           <label class="agent-features-confirm"><input id="agentFeaturesConfirm" type="checkbox"><span id="agentFeaturesConfirmText">Я проверил сервер и подтверждаю этот план</span></label>
           <button id="agentFeaturesApply" class="primary-button" type="button" disabled>4. Применить разрешения</button>
         </section>
+        <button id="agentFeaturesReturnTerminal" class="secondary-button" type="button" hidden>Вернуться к терминалу</button>
         <p class="field-help">При потере связи изменения могли завершиться. Подключитесь снова и сначала проверьте текущее состояние Agent; повторное применение требует нового плана.</p>
       </section>
       <section id="serverSetupInstallPanel" class="server-setup-install" aria-labelledby="serverSetupInstallHeading" hidden>

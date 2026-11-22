@@ -1939,6 +1939,32 @@ test("Agent feature Web routes enforce admin and origin and forget route credent
   assert.equal(selected.passphrase, "");
 });
 
+test("independent terminal changes accept only the terminal selector and preserve other flags", () => {
+  const server_id = "11111111-1111-4111-8111-111111111111";
+  const request = { ...statusInput(), server_id, permission: "terminal", terminal_enabled: true };
+  const apply = { ...request, expected_review_sha256: "a".repeat(64), confirm: true };
+  assert.equal(validateAgentPayload("agent-features-apply", apply).terminal_enabled, true);
+  assert.equal(validateAgentPayload("agent-features-preview",
+    { ...request, terminal_enabled: null }).terminal_enabled, null);
+  for (const invalid of [{ ...apply, terminal_enabled: null }, { ...apply, features: null },
+    { ...apply, permission: "files" }, { ...apply, terminal_enabled: 1 }, { ...apply, confirm: false }]) {
+    assert.throws(() => validateAgentPayload("agent-features-apply", invalid), /INVALID_INPUT/);
+  }
+  const flags = { commands: false, terminal: true, files: false };
+  const applied = { protocol: 1, action: "applied", scope: "entered_target", host: "remote.example", port: 22022,
+    host_key_fingerprint: FINGERPRINT, server_id, kind: "agent_only", current: flags, desired: flags,
+    hub_enabled: true, hub_revision: 2, source_manifest_sha256: "b".repeat(64),
+    permission: "terminal", terminal_access: { enabled: true, mode: "explicit" },
+    applied: true, changed: true, fresh_metric_verified: true, cleanup_required: false };
+  assert.deepEqual(safeAgentResult("agent-features-apply", applied), applied);
+  for (const invalid of [{ ...applied, permission: "files" },
+    { ...applied, terminal_access: { enabled: true, mode: "legacy" } },
+    { ...applied, desired: { ...flags, commands: true } },
+    { ...applied, current: { ...flags, files: true } }]) {
+    assert.throws(() => safeAgentResult("agent-features-apply", invalid), /INSTALLER_UNAVAILABLE/);
+  }
+});
+
 test("WireGuard broker accepts exact pinned payloads and sanitizes fixed results", () => {
   const login = statusInput({ host: "remote.example" });
   const expected = { state_revision: "a".repeat(64), source_revision: "b".repeat(64) };

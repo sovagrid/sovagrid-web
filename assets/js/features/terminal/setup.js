@@ -9,7 +9,7 @@ function terminalStartBlocker(server) {
   if (!server.online) return "offline";
   const policy = server.terminal_access;
   if (policy === undefined) return server.remote_commands_enabled === true ? null : "permission";
-  if (!policy || typeof policy.enabled !== "boolean" || !["legacy", "explicit"].includes(policy.mode)) {
+  if (!agentTerminalPolicy(policy)) {
     return "policy";
   }
   if (policy.enabled) return null;
@@ -29,12 +29,10 @@ const TERMINAL_SETUP_MESSAGES = {
 function renderTerminalSetup(terminal, blocker, slowStart) {
   const setup = $("terminalSetup");
   const button = $("terminalAgentFeaturesButton");
-  const policy = terminalServer()?.terminal_access;
-  const legacySetup = policy === undefined || policy?.mode === "legacy";
   const reason = blocker || (slowStart || terminal.closeReason === "agent_start_timeout" ? "agent" : null);
   const sessionInProgress = terminal.startInFlight || Boolean(terminal.pendingStart ||
     (terminal.sessionId && terminal.status !== "closed"));
-  const canConfigure = Boolean(legacySetup && (!reason || reason === "permission" || reason === "agent") &&
+  const canConfigure = Boolean((!reason || ["permission", "terminal_permission", "agent"].includes(reason)) &&
     !sessionInProgress && typeof agentFeaturesOpen === "function" && serverSetupAllowed());
 
   setup.hidden = !reason && !canConfigure;

@@ -62,8 +62,8 @@ function harness({ page = 'https://hub.example/sovagrid/monitoring/', role = 'ad
   state.servers = [{ id: SERVER, name: 'Agent A', online: true, remote_commands_enabled: false }]; state.selectedId = SERVER;
   context.refresh = async () => {};
   vm.runInContext(readWebSource('agent-features.js', 'utf8'), context);
-  const trusted = async () => {
-    await context.agentFeaturesOpen(SERVER);
+  const trusted = async (settings = {}) => {
+    await context.agentFeaturesOpen(SERVER, null, settings);
     element('serverSetupHost').value = 'agent.example'; element('serverSetupPort').value = '22';
     element('serverSetupUsername').value = 'operator'; element('serverSetupAuthPassword').checked = true;
     element('serverSetupAuthKey').checked = false; element('serverSetupTrust').checked = true;
@@ -118,6 +118,55 @@ test('reading preserves permissions; a fresh explicit plan and confirmation prec
   assert.equal(h.internal().plan, null);
   assert.match(h.element('agentFeaturesNotice').textContent, /применены/);
   assert.equal(JSON.stringify([...h.storage]).includes('temporary-ssh-secret'), false);
+});
+
+test('the terminal-only wizard reviews and enables terminal access with commands and files disabled', async () => {
+  const h = harness();
+  const policy = { enabled: false, mode: 'legacy' };
+  h.state.servers[0].terminal_access = policy;
+  await h.trusted({ intent: 'terminal' });
+  h.hook((_path, body) => {
+    assert.equal(body.permission, 'terminal');
+    assert.equal(Object.hasOwn(body, 'features'), false);
+    const applied = body.confirm === true;
+    const desired = { ...OFF, terminal: body.terminal_enabled === true };
+    const result = reply(body.terminal_enabled === null ? null : desired, applied ? 'applied' : 'preview', {
+      permission: 'terminal',
+      terminal_access: applied ? { enabled: true, mode: 'explicit' } : policy,
+      ...(!applied ? { change_required: desired.terminal } : {}),
+    });
+    return { ok: true, status: 200, json: async () => result };
+  });
+
+  await h.context.agentFeaturesRequest('preview', null);
+  assert.equal(h.element('agentFeaturesOptions').hidden, false);
+  assert.equal(h.element('agentFeaturesCommandsRow').hidden, true);
+  assert.equal(h.element('agentFeaturesFilesRow').hidden, true);
+  assert.equal(h.element('agentFeaturesTerminal').checked, false);
+  assert.match(h.element('agentFeaturesCurrent').textContent, /В Hub: выключен · На Agent: выключен/);
+  h.element('agentFeaturesTerminal').checked = true;
+  await h.context.agentFeaturesRequest('preview', true);
+  assert.match(h.element('agentFeaturesChanges').children.at(-1).textContent, /Допуск терминала в Hub: выключен → включён/);
+  await h.context.agentFeaturesRequest('apply', true);
+  assert.deepEqual(h.calls.map(({ body }) => body.terminal_enabled), [null, true]);
+  h.element('agentFeaturesConfirm').checked = true;
+  await h.context.agentFeaturesRequest('apply', true);
+  assert.deepEqual(h.calls.map(({ body }) => body.terminal_enabled), [null, true, true]);
+  assert.equal(h.calls[2].body.expected_review_sha256, 'c'.repeat(64));
+  assert.equal(h.element('agentFeaturesReturnTerminal').hidden, false);
+  assert.match(h.element('agentFeaturesNotice').textContent, /Терминал включён/);
+});
+
+test('the terminal-only wizard rejects a plan that changes another permission', async () => {
+  const h = harness();
+  h.state.servers[0].terminal_access = { enabled: false, mode: 'explicit' };
+  await h.trusted({ intent: 'terminal' });
+  h.hook(() => ({ ok: true, status: 200, json: async () => reply(ON, 'preview', {
+    permission: 'terminal', terminal_access: { enabled: false, mode: 'explicit' },
+  }) }));
+  await h.context.agentFeaturesRequest('preview', true);
+  assert.equal(h.internal().plan, null);
+  assert.match(h.element('agentFeaturesError').textContent, /несовместимый ответ/);
 });
 
 test('read and apply remain unavailable to restricted admins and remote plain HTTP', async () => {
