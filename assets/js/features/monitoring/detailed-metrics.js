@@ -106,6 +106,7 @@ async function loadDetailedMetrics() {
   context.controller = controller;
   context.result = null;
   detailedMetricsClearChart(context);
+  $("detailedMetricsSetup").hidden = true;
   $("detailedMetricsStatus").textContent = "Загружаем историю…";
   const token = state.token, base = state.base;
   const current = () => detailedMetrics === context && context.controller === controller &&
@@ -120,6 +121,7 @@ async function loadDetailedMetrics() {
     detailedMetricsChart(context);
   } catch (error) {
     if (!current()) return;
+    $("detailedMetricsSetup").hidden = !([404, 503].includes(error.status) && hubCanGlobalAdmin());
     $("detailedMetricsStatus").textContent = [404, 503].includes(error.status) ?
       "Источник подробных метрик ещё не подключён." : error.status === 403 ? "Доступ к серверу изменился." :
         error.status === 429 ? "Источник занят. Повторите запрос через несколько секунд." :

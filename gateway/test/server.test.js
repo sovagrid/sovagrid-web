@@ -1965,6 +1965,33 @@ test("independent terminal changes accept only the terminal selector and preserv
   }
 });
 
+test("managed Prometheus install forwards only confirmed fixed plans from a valid administrator", async () => {
+  const expected_review_sha256 = "a".repeat(64);
+  const preview = { protocol: 1, action: "preview", state: "absent", image_version: "3.16.0",
+    review_sha256: expected_review_sha256 };
+  const applied = { protocol: 1, action: "applied", state: "ready", image_version: "3.16.0" };
+  const base = "/api/v1/browser-ssh/managed-monitoring";
+  const install = { confirm: true, expected_review_sha256 };
+  const forwarded = [];
+  const handler = createHandler({ admin: async (authorization) => {
+    if (authorization !== "Bearer " + TOKEN) throw new Error("AUTH_REQUIRED");
+  }, agent: async (action, payload) => {
+    forwarded.push([action, payload]);
+    return action.endsWith("preview") ? preview : applied;
+  } });
+  const headers = { authorization: "Bearer " + TOKEN };
+  assert.equal((await call(handler, { path: base + "/preview", payload: {} })).status, 401);
+  assert.equal((await call(handler, { path: base + "/apply", payload: { ...install, image: "fixture" }, headers })).status, 400);
+  assert.equal((await call(handler, { path: base + "/apply", payload: { ...install, confirm: false }, headers })).status, 400);
+  assert.deepEqual(forwarded, []);
+  assert.deepEqual((await call(handler, { path: base + "/preview", payload: {}, headers })).body, preview);
+  assert.deepEqual((await call(handler, { path: base + "/apply", payload: install, headers })).body, applied);
+  assert.deepEqual(forwarded, [["managed-monitoring-preview", {}], ["managed-monitoring-apply", install]]);
+  assert.deepEqual(safeAgentResult("managed-monitoring-apply", applied), applied);
+  assert.throws(() => safeAgentResult("managed-monitoring-preview", { ...preview, bearer: "fixture" }),
+    /INSTALLER_UNAVAILABLE/);
+});
+
 test("WireGuard broker accepts exact pinned payloads and sanitizes fixed results", () => {
   const login = statusInput({ host: "remote.example" });
   const expected = { state_revision: "a".repeat(64), source_revision: "b".repeat(64) };

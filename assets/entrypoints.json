@@ -12,6 +12,8 @@
     "assets/js/features/monitoring/overview.js",
     "assets/js/features/monitoring/history-chart.js",
     "assets/js/features/monitoring/detailed-metrics.js",
+    "assets/js/features/monitoring/source-wizard.js",
+    "assets/js/features/monitoring/managed-deploy.js",
     "assets/js/features/events/incidents.js",
     "assets/js/core/selection.js",
     "assets/js/features/commands/target.js",

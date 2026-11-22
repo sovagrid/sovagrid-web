@@ -10,6 +10,8 @@ import { safeRestoreResult, validateRestorePayload } from "../protocol/restore.j
 import net from "node:net";
 
 export function agentTimeoutMs(action) {
+  if (action === "managed-monitoring-preview") return 36000;
+  if (action === "managed-monitoring-apply") return 305000;
   if (action === "agent-features-preview") return 240000;
   if (action === "agent-features-apply") return 480000;
   if (action === "amnezia-provision-preview") return 120000;

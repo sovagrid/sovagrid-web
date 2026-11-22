@@ -72,6 +72,7 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}
 
 export const AGENT_ACTIONS = new Set(["prepare", "apply", "resume", "cleanup", "interrupt", "status", "list",
   "agent-features-preview", "agent-features-apply",
+  "managed-monitoring-preview", "managed-monitoring-apply",
   "vpn-source-preview", "vpn-source-apply", "vpn-source-recover",
   "wg-control-preview", "wg-control-apply", "wg-control-recover",
   "amnezia-provision-preview", "amnezia-provision-apply", "amnezia-provision-recover"]);
@@ -94,7 +95,7 @@ export const AGENT_ERRORS = new Set(["AUTH_REQUIRED", "ADMIN_FORBIDDEN", "HUB_UN
   "INVALID_ROUTE", "PREVIEW_STALE", "AWG_RUNTIME_UNVERIFIED", "MANUAL_RECOVERY_REQUIRED",
   "CONFIRMATION_REQUIRED", "AMNEZIA_PROVISION_FAILED", "UDP_PORT_BUSY", "SOURCE_BUSY",
   "INSTALLATION_DRIFT", "AGENT_NOT_ENROLLED", "AGENT_UPDATE_REQUIRED", "FEATURES_UNAVAILABLE",
-  "SERVICE_FAILED", "METRIC_UNCONFIRMED", "TERMINAL_PERMISSION_UNAVAILABLE"]);
+  "SERVICE_FAILED", "METRIC_UNCONFIRMED", "TERMINAL_PERMISSION_UNAVAILABLE", "MONITORING_UNAVAILABLE", "MONITORING_UNCERTAIN"]);
 
 export const WG_DEPENDENCIES = new Set(["wg", "wg-quick", "ip", "python3-cryptography", "apparmor_parser"]);
 

@@ -10,6 +10,17 @@ import { AGENT_ACTIONS, FINGERPRINT, HEX_SHA, PROVISION_FULL_REASONS, PROVISION_
 
 export function validateAgentPayload(action, value) {
   if (!AGENT_ACTIONS.has(action)) throw new Error("INVALID_INPUT");
+  if (action === "managed-monitoring-preview") {
+    if (!exactFields(value, [])) throw new Error("INVALID_INPUT");
+    return {};
+  }
+  if (action === "managed-monitoring-apply") {
+    if (!exactFields(value, ["confirm", "expected_review_sha256"]) || value.confirm !== true ||
+        typeof value.expected_review_sha256 !== "string" || !HEX_SHA.test(value.expected_review_sha256)) {
+      throw new Error("INVALID_INPUT");
+    }
+    return { confirm: true, expected_review_sha256: value.expected_review_sha256 };
+  }
   if (action.startsWith("agent-features-")) {
     const apply = action === "agent-features-apply";
     const terminal = Object.hasOwn(value ?? {}, "permission");
@@ -430,6 +441,15 @@ export function validServerPlatform(platform) {
 }
 
 export function safeAgentResult(action, value) {
+  if (action.startsWith("managed-monitoring-")) {
+    const preview = action === "managed-monitoring-preview";
+    const fields = ["protocol", "action", "state", "image_version", ...(preview ? ["review_sha256"] : [])];
+    if (!exactFields(value, fields) || value.protocol !== 1 || value.image_version !== "3.16.0" ||
+        (preview ? value.action !== "preview" || !["absent", "ready", "needs_reconcile"].includes(value.state) ||
+          typeof value.review_sha256 !== "string" || !HEX_SHA.test(value.review_sha256) :
+          value.action !== "applied" || value.state !== "ready")) throw new Error("INSTALLER_UNAVAILABLE");
+    return Object.fromEntries(fields.map((key) => [key, value[key]]));
+  }
   if (action.startsWith("agent-features-")) return safeAgentFeaturesResult(action, value);
   if (action.startsWith("amnezia-provision-")) return safeAmneziaProvisionResult(action, value);
   if (action.startsWith("wg-control-")) return safeWgControlResult(action, value);

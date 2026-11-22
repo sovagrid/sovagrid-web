@@ -20,7 +20,7 @@
   <script src="assets/js/features/install/install.js?v=3" defer></script>
   <link rel="stylesheet" href="vendor/xterm.css?v=1">
   <link rel="stylesheet" href="vendor/uplot.css?v=1.6.32">
-  <link rel="stylesheet" href="assets/css/features/detailed-metrics.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/detailed-metrics.css?v=2">
   <link rel="stylesheet" href="assets/css/core/styles.css?v=4">
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=3">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
@@ -48,13 +48,15 @@
   <script src="assets/js/features/terminal/state.js?v=2" defer></script>
   <script src="assets/js/core/http.js?v=2" defer></script>
   <script src="assets/js/features/session/mfa-login.js?v=1" defer></script>
-  <script src="assets/js/features/session/session.js?v=2" defer></script>
+  <script src="assets/js/features/session/session.js?v=3" defer></script>
   <script src="assets/js/features/session/mfa-settings.js?v=1" defer></script>
-  <script src="assets/js/core/workspace.js?v=4" defer></script>
+  <script src="assets/js/core/workspace.js?v=5" defer></script>
   <script src="assets/js/features/monitoring/metric-chart.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
-  <script src="assets/js/features/monitoring/detailed-metrics.js?v=1" defer></script>
+  <script src="assets/js/features/monitoring/detailed-metrics.js?v=2" defer></script>
+  <script src="assets/js/features/monitoring/source-wizard.js?v=1" defer></script>
+  <script src="assets/js/features/monitoring/managed-deploy.js?v=1" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
   <script src="assets/js/core/selection.js?v=1" defer></script>
   <script src="assets/js/features/commands/target.js?v=1" defer></script>
@@ -789,6 +791,11 @@
 
       <main id="auditView" data-view-panel="audit" hidden><section class="panel audit-panel"><div class="panel-heading"><div><p class="eyebrow">Безопасность</p><h2>Журнал действий</h2></div><span id="auditCount" class="count-pill">0</span></div><p class="panel-intro">Последние действия с серверами и заданиями. Текст команд в журнале не показывается.</p><div id="auditList" class="audit-list"></div></section></main>
       <main id="settingsView" data-view-panel="settings" hidden>
+        <section class="panel settings-panel" aria-labelledby="monitoringWizardEntryHeading" data-global-admin-only>
+          <div class="panel-heading"><h2 id="monitoringWizardEntryHeading">Подробный мониторинг</h2></div>
+          <p class="panel-intro">Разверните Prometheus рядом с Hub или подключите доступный экземпляр для выбранного сервера.</p>
+          <button id="monitoringWizardOpen" class="secondary-button" type="button" disabled>Настроить Prometheus</button>
+        </section>
         <section class="hero-card settings-hero"><div><div class="hero-kicker"><span class="section-tag">Настройки</span></div><h2>Мониторинг и доступ</h2><p>Настройте оповещения и пароль прямо в панели.</p></div></section>
         <section class="panel settings-panel theme-settings" aria-labelledby="themeSettingsHeading"><div class="panel-heading"><div><p class="eyebrow">Внешний вид</p><h2 id="themeSettingsHeading">Тема панели</h2></div></div><label class="theme-picker" for="settingsThemeSelect">Отображение <select id="settingsThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><p class="field-help">Выбор сохраняется только на этом устройстве. В режиме «Как в системе» панель меняется вместе с темой устройства.</p></section>
         <section id="localWebPanel" class="panel settings-panel local-web-panel" aria-labelledby="localWebHeading" data-global-admin-only hidden>
@@ -1029,9 +1036,42 @@
       <button id="detailedMetricsReload" class="secondary-button" type="button">Обновить графики</button>
     </div>
     <p id="detailedMetricsStatus" class="detailed-metrics-status" role="status"></p>
+    <button id="detailedMetricsSetup" class="secondary-button" type="button" hidden>Настроить Prometheus</button>
     <div id="detailedMetricsChart" class="detailed-metrics-chart" aria-label="История CPU, памяти и диска в процентах" hidden></div>
     <dl id="detailedMetricsLatest" class="detailed-metrics-latest" aria-label="Последние измерения за период" hidden></dl>
     <div class="modal-actions"><button id="detailedMetricsClose" class="secondary-button" type="button">Закрыть</button></div>
+  </dialog>
+  <dialog id="monitoringWizardDialog" class="modal monitoring-wizard" aria-labelledby="monitoringWizardHeading">
+    <div class="modal-heading"><h2 id="monitoringWizardHeading">Настроить Prometheus</h2></div>
+    <p id="monitoringWizardServer" class="monitoring-wizard-note"></p>
+    <section id="monitoringDeployPanel" class="monitoring-deploy" aria-labelledby="monitoringDeployHeading" hidden>
+      <h3 id="monitoringDeployHeading">Установка на хосте Hub</h3>
+      <button id="monitoringDeployPreview" class="secondary-button" type="button">Развернуть Prometheus</button>
+      <p id="monitoringDeployStatus" class="monitoring-wizard-note" role="status"></p>
+      <div id="monitoringDeployReview" hidden>
+        <p id="monitoringDeployPlan" class="monitoring-wizard-note"></p>
+        <label class="check-enabled"><input id="monitoringDeployConfirm" type="checkbox">Подтверждаю установку на этом Hub</label>
+        <button id="monitoringDeployApply" class="primary-button" type="button" disabled>Установить Prometheus</button>
+      </div>
+    </section>
+    <section class="monitoring-source-options" aria-labelledby="monitoringSourceHeading">
+      <h3 id="monitoringSourceHeading">Источник для выбранного сервера</h3>
+      <p id="monitoringWizardStatus" class="monitoring-wizard-note" role="status"></p>
+      <label for="monitoringWizardSource">Доступные экземпляры Prometheus</label>
+      <select id="monitoringWizardSource" disabled></select>
+      <div id="monitoringWizardTargetRow" hidden>
+        <label for="monitoringWizardTarget">Метка server_id в Prometheus</label>
+        <input id="monitoringWizardTarget" type="text" maxlength="128" autocomplete="off" spellcheck="false">
+      </div>
+      <p id="monitoringWizardPreview" class="monitoring-wizard-note" role="status"></p>
+      <div class="monitoring-wizard-actions">
+        <button id="monitoringWizardCheck" class="secondary-button" type="button" disabled>Проверить источник</button>
+        <button id="monitoringWizardSave" class="primary-button" type="button" disabled>Подключить источник</button>
+        <button id="monitoringWizardRemove" class="secondary-button" type="button" hidden>Отвязать источник</button>
+      </div>
+    </section>
+    <p id="monitoringWizardError" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions"><button id="monitoringWizardClose" class="secondary-button" type="button">Закрыть</button></div>
   </dialog>
   <dialog id="addServerDialog" class="modal server-setup-modal" aria-labelledby="addServerHeading">
     <div class="modal-heading"><p id="addServerEyebrow" class="eyebrow">Новый сервер</p><h2 id="addServerHeading">Добавить Linux-сервер</h2></div>

@@ -232,6 +232,7 @@ function setNavigationExpanded(expanded) {
 
 function renderWorkspace() {
   globalThis.detailedMetricsSelectionChanged?.();
+  globalThis.monitoringWizardSync?.();
   applyHubPermissions();
   const hasServer = state.servers.length > 0;
   const globalView = ["start", "audit", "vpn", "telegram", "settings"].includes(state.view);

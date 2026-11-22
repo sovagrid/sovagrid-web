@@ -126,3 +126,41 @@ dialog.detailed-metrics p.detailed-metrics-status:not(.form-error) {
   margin: 4px 0 0;
   color: var(--sg-text);
 }
+
+.monitoring-wizard {
+  width: min(540px, calc(100vw - 28px));
+  max-height: calc(100dvh - 32px);
+}
+
+.monitoring-wizard h3 {
+  margin: 16px 0 8px;
+  color: var(--sg-text);
+}
+
+dialog.monitoring-wizard p.monitoring-wizard-note:not(.form-error) {
+  color: var(--sg-muted);
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+
+.monitoring-wizard-note:empty {
+  display: none;
+}
+
+.monitoring-wizard select {
+  width: 100%;
+  min-height: 44px;
+  margin: 6px 0;
+  padding: 4px 10px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: 8px;
+  background: var(--sg-surface);
+  color: var(--sg-text);
+}
+
+.monitoring-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
