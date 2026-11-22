@@ -15,6 +15,7 @@ import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[2]
+PORT = int(os.environ.get('SOVAGRID_TEST_BROWSER_PORT', '8900'))
 sys.path.insert(0, os.environ.get('SOVAGRID_TEST_HUB', str(ROOT.parent / 'sovagrid-hub')))
 from sovagrid_hub.store import Store
 from sovagrid_hub.http_api import HubApp, make_server
@@ -117,7 +118,7 @@ def main():
                     self.wfile.write(self.PORTABLE_IMAGE)
                 elif self.path.startswith('/api/') or self.path == '/healthz':
                     self.proxy()
-                elif self.path == '/' and self.headers.get('Host') == 'localhost:8900':
+                elif self.path == '/' and self.headers.get('Host') == f'localhost:{PORT}':
                     # A second loopback origin models the public `untouched`
                     # rule without changing older tests of the local listener.
                     self.send_error(404)
@@ -139,7 +140,7 @@ def main():
 
             do_POST = do_PATCH = do_DELETE = proxy
 
-        ui = ThreadingHTTPServer(('127.0.0.1', 8900), Handler)
+        ui = ThreadingHTTPServer(('127.0.0.1', PORT), Handler)
 
         def stop(_signal, _frame):
             raise KeyboardInterrupt()

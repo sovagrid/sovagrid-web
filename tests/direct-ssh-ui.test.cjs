@@ -106,11 +106,10 @@ async function reviewed(h) {
 
 test('direct terminal is offered after trusted host-key review and only to an unrestricted admin', async () => {
   const html = readWebSource('index.html', 'utf8');
-  const sw = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="serverSetupDirectTerminalButton"/);
   assert.match(html, /id="directSshScreen"/);
-  assert.match(html, /direct-ssh\.js\?v=3/);
-  assert.match(sw, /direct-ssh\.js\?v=3/);
+  assertHTMLShellAsset('direct-ssh.js');
+  assertHTMLShellAsset('ssh-route-editor.js');
   assertHTMLShellAsset('direct-ssh.css');
   const h = harness();
   assert.equal(h.element('serverSetupDirectTerminalButton').disabled, true);

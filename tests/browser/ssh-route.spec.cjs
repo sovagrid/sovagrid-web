@@ -1,0 +1,183 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+const { createHash } = require('node:crypto');
+const http = require('node:http');
+const { test, expect } = require('@playwright/test');
+const { openNavigation } = require('./helpers/navigation.cjs');
+
+const prefix = '/api/v1/browser-ssh/';
+const real = process.env.SOVAGRID_TEST_REAL_SSH_ROUTE === '1';
+
+function syntheticNode(username, port) {
+  return { host: '127.0.0.1', port, username, password: `${username}-secret`,
+    fingerprint: 'SHA256:' + createHash('sha256').update(username).digest('base64').replace(/=+$/, '') };
+}
+
+async function lab(baseURL, cleanup) {
+  if (!real) return syntheticLab();
+  const { fixture, HOST } = await import('../../gateway/test/fixtures/ssh-route.js');
+  const { createHandler, requireUnrestrictedAdmin } = await import('../../gateway/server.js');
+  const { startNode } = fixture((stop) => cleanup.push(stop));
+  const target = await startNode('target');
+  const relay = await startNode('relay', target());
+  const entry = await startNode('entry', relay());
+  const gateway = http.createServer(createHandler({ admin: (authorization) =>
+    requireUnrestrictedAdmin(authorization, { fetchImpl: (_url, options) =>
+      fetch(baseURL + '/api/v1/session/access', options) }) }));
+  await new Promise((resolve, reject) => {
+    gateway.once('error', reject);
+    gateway.listen(0, HOST, resolve);
+  });
+  cleanup.push(() => new Promise((resolve) => gateway.close(resolve)));
+  const gatewayOrigin = `http://${HOST}:${gateway.address().port}`;
+  return { nodes: [entry(), relay(), target()], async respond(action, payload, authorization) {
+    const reply = await fetch(gatewayOrigin + prefix + action, { method: 'POST',
+      body: JSON.stringify(payload), headers: { authorization, origin: gatewayOrigin,
+        'Content-Type': 'application/json', 'X-Forwarded-Proto': 'http', 'X-SovaGrid-Client-IP': HOST } });
+    return { status: reply.status, json: await reply.json() };
+  } };
+}
+
+function syntheticLab() {
+  const nodes = ['entry', 'relay', 'target'].map((name, index) => syntheticNode(name, 22001 + index));
+  const summary = ({ host, port, fingerprint }) => ({ host, port, fingerprint });
+  return { nodes, respond(action, payload) {
+    const route = payload.hops?.map(summary);
+    const node = nodes.find((item) => item.port === payload.port);
+    if (action === 'route-capabilities') return { json: { protocol: 1, max_hops: 16, max_body_bytes: 1228800,
+      operations: ['target-host-key', 'target-status', 'direct-terminal'] } };
+    if (action === 'target-host-key') return { json: { protocol: 1, scope: 'entered_target',
+      reverify_required: true, key_type: 'ssh-ed25519', ...summary(node), hops: route } };
+    if (action === 'target-status') return { json: { protocol: 1, scope: 'entered_target',
+      kind: 'agent_only', host: node.host, port: node.port, host_key_fingerprint: node.fingerprint, hops: route } };
+    if (action === 'direct-terminal/open') return { json: { session_id: 'a'.repeat(43),
+      next_cursor: 0, host_key_fingerprint: node.fingerprint, hops: route } };
+    if (action === 'direct-terminal/events') return payload.cursor === 0 ?
+      { json: { events: [{ cursor: 1, data: Buffer.from('ready\r\n').toString('base64') }],
+        next_cursor: 1, closed: false } } : { json: { events: [], next_cursor: 1, closed: false } };
+    return { json: { accepted: true } };
+  } };
+}
+
+async function openWizard(page, baseURL) {
+  await page.goto('/');
+  await page.locator('#hubLoginMode').click();
+  await page.locator('#hubUrl').fill(baseURL);
+  await page.locator('#username').fill('owner');
+  await page.locator('#password').fill('fixture-owner-passphrase');
+  await page.locator('#loginButton').click();
+  await expect(page.locator('#appView')).toBeVisible();
+  await openNavigation(page);
+  await page.locator('#addServerButton').click();
+  await expect(page.locator('#addServerDialog')).toBeVisible();
+}
+
+function hopFields(page, index) {
+  const row = page.locator('#sshRouteHops > li').nth(index);
+  return (name) => row.locator(`[data-hop="${name}"]`);
+}
+
+async function verifyHop(hop, node) {
+  await hop('host').fill(node.host);
+  await hop('port').fill(String(node.port));
+  await hop('inspect').click();
+  await expect(hop('fingerprint')).toHaveText(node.fingerprint);
+  await hop('trust').check();
+  await hop('username').fill(node.username);
+  await hop('password').fill(node.password);
+}
+
+test('Add Server verifies two hops and opens the terminal at a reverse-tunnel address', async ({ page, baseURL }, testInfo) => {
+  const cleanup = [], traces = [];
+  try {
+    const { nodes: [entry, relay, target], respond } = await lab(baseURL, cleanup);
+    await page.route('**/api/v1/browser-ssh/**', async (route) => {
+      const action = new URL(route.request().url()).pathname.slice(prefix.length);
+      if (action === 'agent/list') return route.fulfill({ json: [] });
+      const payload = route.request().postDataJSON();
+      if (payload.hops) traces.push({ action, ports: payload.hops.map(({ port }) => port) });
+      const reply = await respond(action, payload, route.request().headers().authorization);
+      await route.fulfill(reply);
+    });
+    await openWizard(page, baseURL);
+    await page.locator('#sshRouteEnable').click();
+    await expect(page.locator('#sshRoutePanel')).toBeVisible();
+    const first = hopFields(page, 0), second = hopFields(page, 1);
+    await expect(second('inspect')).toBeDisabled();
+    await expect(page.locator('#serverSetupInspect')).toBeDisabled();
+    await verifyHop(first, entry);
+    await second('title').click();
+    await verifyHop(second, relay);
+    await page.locator('#sshRouteReverse').click();
+    await expect(page.locator('#serverSetupHost')).toHaveValue('127.0.0.1');
+    await expect(page.locator('#serverSetupPort')).toHaveValue('');
+    await expect(page.locator('#sshRouteReverseHelp')).toBeVisible();
+    await page.locator('#serverSetupPort').fill(String(target.port));
+    await page.locator('#serverSetupInspect').click();
+    await expect(page.locator('#serverSetupFingerprint')).toHaveText(target.fingerprint);
+    await page.locator('#serverSetupTrust').check();
+    expect(await page.locator('#addServerDialog').evaluate((dialog) =>
+      dialog.scrollWidth - dialog.clientWidth)).toBeLessThanOrEqual(1);
+    if (real) {
+      await page.locator('#sshRouteHeading').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath('route-editor.png') });
+    }
+    await page.locator('#serverSetupUsername').fill(target.username);
+    await page.locator('#serverSetupPassword').fill(target.password);
+    await page.locator('#serverSetupStatusButton').click();
+    await expect(page.locator('#serverSetupResultTitle')).toHaveText('Найден отдельный Agent');
+    await expect(page.locator('#serverSetupInstallPanel')).toBeHidden();
+    await expect(first('password')).toHaveValue('');
+    await expect(second('password')).toHaveValue('');
+    await first('title').click();
+    await second('title').click();
+    await first('password').fill(entry.password);
+    await second('password').fill(relay.password);
+    await page.locator('#serverSetupPassword').fill(target.password);
+    await page.locator('#serverSetupDirectTerminalButton').click();
+    await expect(page.locator('#directSshStatus')).toContainText('Соединение установлено');
+    await expect(page.locator('#directSshConnectionMode')).toHaveText('SSH через цепочку');
+    await expect(page.locator('#directSshScreen')).toContainText('ready');
+    if (real) {
+      await page.locator('#directSshLine').fill('ping');
+      await page.locator('#directSshLineSend').click();
+      await expect(page.locator('#directSshScreen')).toContainText('echo:ping');
+    }
+    await page.locator('#directSshClose').click();
+    await expect(first('password')).toHaveValue('');
+    await expect(second('password')).toHaveValue('');
+    await expect(page.locator('#serverSetupPassword')).toHaveValue('');
+    expect(traces).toEqual([
+      { action: 'target-host-key', ports: [] },
+      { action: 'target-host-key', ports: [entry.port] },
+      { action: 'target-host-key', ports: [entry.port, relay.port] },
+      { action: 'target-status', ports: [entry.port, relay.port] },
+      { action: 'direct-terminal/open', ports: [entry.port, relay.port] },
+    ]);
+    await second('up').click();
+    await expect(first('port')).toHaveValue(String(relay.port));
+    await expect(first('trust')).not.toBeChecked();
+    await expect(second('inspect')).toBeDisabled();
+    await expect(page.locator('#serverSetupInspect')).toBeDisabled();
+  } finally {
+    for (const close of cleanup.reverse()) await close();
+  }
+});
+
+test('An older gateway leaves the previous SSH modes available', async ({ page, baseURL }) => {
+  const actions = [];
+  await page.route('**/api/v1/browser-ssh/**', async (route) => {
+    const action = new URL(route.request().url()).pathname.slice(prefix.length);
+    actions.push(action);
+    if (action === 'agent/list') return route.fulfill({ json: [] });
+    await route.fulfill({ status: 404, json: { error: 'NOT_FOUND' } });
+  });
+  await openWizard(page, baseURL);
+  await page.locator('#sshRouteEnable').click();
+  await expect(page.locator('#sshRouteNotice')).toContainText('Цепочка требует обновления');
+  await expect(page.locator('#sshRoutePanel')).toBeHidden();
+  await expect(page.locator('#directSshUseJump')).toBeVisible();
+  await expect(page.locator('#serverSetupInspect')).toBeEnabled();
+  expect(actions).toEqual(['agent/list', 'route-capabilities']);
+});

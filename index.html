@@ -34,7 +34,7 @@
   <link rel="stylesheet" href="assets/css/features/external-agent-update.css?v=3">
   <link rel="stylesheet" href="assets/css/features/public-web.css?v=4">
   <link rel="stylesheet" href="assets/css/features/vpn-jump.css?v=3">
-  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=3">
+  <link rel="stylesheet" href="assets/css/features/direct-ssh.css?v=4">
   <link rel="stylesheet" href="assets/css/features/agent-features.css?v=4">
   <script src="vendor/xterm.js?v=1" defer></script>
   <script src="vendor/addon-fit.js?v=2" defer></script>
@@ -57,9 +57,10 @@
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
   <script src="assets/js/features/vpn/actions.js?v=1" defer></script>
-  <script src="assets/js/features/servers/setup.js?v=1" defer></script>
+  <script src="assets/js/features/servers/setup.js?v=2" defer></script>
   <script src="assets/js/app/bootstrap.js?v=3" defer></script>
-  <script src="assets/js/features/terminal/direct-ssh.js?v=3" defer></script>
+  <script src="assets/js/features/terminal/direct-ssh.js?v=4" defer></script>
+  <script src="assets/js/features/terminal/ssh-route-editor.js?v=1" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=4" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=2" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
@@ -953,6 +954,60 @@
         <p id="serverSetupRecoveryChoice" class="field-help" role="status"></p>
       </section>
       <p id="serverSetupNotice" class="field-help" role="status" hidden></p>
+      <div id="sshRouteChoice" class="ssh-route-choice" hidden>
+        <button id="sshRouteEnable" class="secondary-button" type="button">Настроить цепочку SSH</button>
+        <p id="sshRouteNotice" class="field-help" role="status" hidden></p>
+      </div>
+      <section id="sshRoutePanel" class="ssh-route-panel" aria-labelledby="sshRouteHeading" hidden>
+        <div class="ssh-route-heading">
+          <h3 id="sshRouteHeading">SSH-маршрут</h3>
+          <button id="sshRouteDisable" class="text-button" type="button">Убрать цепочку</button>
+        </div>
+        <p class="field-help">Сверяйте ключи по порядку. Каждый следующий адрес открывается из сети предыдущего узла.</p>
+        <ol id="sshRouteHops" class="ssh-route-hops"></ol>
+        <div class="ssh-route-actions">
+          <button id="sshRouteAdd" class="secondary-button" type="button">Добавить переход</button>
+          <button id="sshRouteReverse" class="secondary-button" type="button">Цель за обратным туннелем</button>
+        </div>
+        <p id="sshRouteReverseHelp" class="field-help" hidden>Укажите порт уже настроенного обратного туннеля на последнем узле. Адрес 127.0.0.1 относится к этому узлу.</p>
+        <p class="field-help">Через цепочку можно проверить сервер и открыть терминал. Для установки Agent выберите прямой маршрут или один переход.</p>
+        <p id="sshRouteError" class="form-error" role="alert" hidden></p>
+      </section>
+      <template id="sshRouteHopTemplate">
+        <li class="ssh-route-step">
+          <details data-hop="details" open>
+          <summary data-hop="title"></summary>
+          <fieldset data-hop="fields">
+            <div class="server-setup-target">
+              <label>Адрес узла<input data-hop="host" type="text" inputmode="url" maxlength="253" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label>Порт SSH<input data-hop="port" type="number" min="1" max="65535" inputmode="numeric" value="22"></label>
+            </div>
+            <div class="ssh-route-actions">
+              <button data-hop="inspect" class="secondary-button" type="button">Проверить ключ</button>
+              <button data-hop="up" class="text-button" type="button">Выше</button>
+              <button data-hop="down" class="text-button" type="button">Ниже</button>
+              <button data-hop="remove" class="text-button" type="button">Убрать</button>
+            </div>
+            <div data-hop="review" class="server-setup-review" hidden>
+              <p data-hop="reviewHint" class="field-help"></p>
+              <code data-hop="fingerprint"></code>
+              <label class="server-setup-trust"><input data-hop="trust" type="checkbox"> Я сверил отпечаток по доверенному источнику</label>
+            </div>
+            <div data-hop="login" class="ssh-route-login" hidden>
+              <label>Пользователь SSH<input data-hop="username" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+              <label>Способ входа
+                <select data-hop="method"><option value="password">Пароль SSH</option><option value="private_key">Приватный ключ</option></select>
+              </label>
+              <label data-hop="passwordLabel">Пароль SSH<input data-hop="password" type="password" maxlength="1024" autocomplete="off"></label>
+              <div data-hop="keyFields" hidden>
+                <label>Файл приватного ключа<input data-hop="file" type="file" accept=".pem,.key,.txt,.openssh,text/plain"></label>
+                <label>Парольная фраза, если есть<input data-hop="passphrase" type="password" maxlength="1024" autocomplete="off"></label>
+              </div>
+            </div>
+          </fieldset>
+          </details>
+        </li>
+      </template>
       <div id="serverSetupTarget" class="server-setup-target">
         <label for="serverSetupHost">Адрес сервера<input id="serverSetupHost" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" placeholder="server.example.org или IP"></label>
         <label for="serverSetupPort">Порт SSH<input id="serverSetupPort" type="number" min="1" max="65535" step="1" value="22" inputmode="numeric"></label>
@@ -1000,7 +1055,7 @@
         <div class="direct-ssh-entry-actions"><button id="serverSetupDirectTerminalButton" class="primary-button" type="button" disabled>2. Открыть SSH-терминал</button><button id="serverSetupStatusButton" class="secondary-button" type="submit" disabled>Проверить состояние без изменений (для Agent)</button></div>
       </form>
       <section id="directSshPanel" class="direct-ssh-panel" aria-labelledby="directSshHeading" hidden>
-        <div class="direct-ssh-heading"><div><p class="eyebrow">Прямое подключение</p><h3 id="directSshHeading">SSH-терминал · <span id="directSshTarget"></span></h3></div><div class="direct-ssh-heading-actions"><button id="directSshReconnect" class="secondary-button" type="button" hidden>Продолжить вывод</button><button id="directSshClose" class="secondary-button" type="button">Отключиться</button></div></div>
+        <div class="direct-ssh-heading"><div><p id="directSshConnectionMode" class="eyebrow">Прямое подключение</p><h3 id="directSshHeading">SSH-терминал · <span id="directSshTarget"></span></h3></div><div class="direct-ssh-heading-actions"><button id="directSshReconnect" class="secondary-button" type="button" hidden>Продолжить вывод</button><button id="directSshClose" class="secondary-button" type="button">Отключиться</button></div></div>
         <p id="directSshStatus" class="field-help" role="status">Подключаемся…</p>
         <div id="directSshScreen" class="direct-ssh-screen" aria-label="Вывод SSH-терминала"></div>
         <div class="direct-ssh-keys" aria-label="Клавиши терминала"><button type="button" data-direct-ssh-key="escape">Esc</button><button type="button" data-direct-ssh-key="tab">Tab</button><button type="button" data-direct-ssh-key="ctrl-c">Ctrl C</button><button type="button" data-direct-ssh-key="ctrl-d">Ctrl D</button><button type="button" data-direct-ssh-key="up">↑</button><button type="button" data-direct-ssh-key="down">↓</button><button type="button" data-direct-ssh-key="enter">Enter</button></div>

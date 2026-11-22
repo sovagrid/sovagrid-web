@@ -12,6 +12,105 @@
   gap: 8px;
 }
 
+.ssh-route-choice {
+  margin: 12px 0;
+}
+
+.ssh-route-panel {
+  padding: 16px;
+  margin: 16px 0;
+  border: 1px solid var(--sg-border);
+  border-radius: 12px;
+}
+
+.ssh-route-heading, .ssh-route-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ssh-route-heading {
+  justify-content: space-between;
+}
+
+.ssh-route-heading h3 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.ssh-route-hops {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0;
+  padding: 0 0 0 16px;
+  border-inline-start: 1px solid var(--sg-border);
+  list-style: none;
+}
+
+.ssh-route-step {
+  position: relative;
+  min-width: 0;
+}
+
+.ssh-route-step::before {
+  content: "";
+  position: absolute;
+  inset: 12px auto auto -20px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sg-border);
+}
+
+.ssh-route-step[data-verified="true"]::before {
+  background: var(--sg-accent);
+}
+
+.ssh-route-panel fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.ssh-route-panel summary {
+  padding: 4px 0;
+  margin-bottom: 4px;
+  color: var(--sg-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ssh-route-panel summary:focus-visible {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 2px;
+}
+
+.ssh-route-panel .server-setup-target {
+  margin: 0 0 8px;
+}
+
+.ssh-route-panel .server-setup-review {
+  margin: 8px 0;
+}
+
+.ssh-route-login {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.ssh-route-login[hidden] {
+  display: none;
+}
+
+.ssh-route-actions .text-button, .ssh-route-heading .text-button {
+  min-height: 40px;
+}
+
 .server-setup-modal .direct-ssh-jump-toggle {
   display: flex;
   align-items: flex-start;

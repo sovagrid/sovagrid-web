@@ -134,6 +134,8 @@ function directSshRender() {
     "directSshJumpPrivateKey", "directSshJumpPassphrase", "directSshJumpTrust"])
     $(id).disabled = active || serverSetup.busy;
   $("directSshPanel").hidden = !active;
+  $("directSshConnectionMode").textContent = serverSetup.reviewed?.hops ? "SSH через цепочку" :
+    jump ? "SSH через промежуточный узел" : "Прямое подключение";
   $("addServerDialog").classList?.toggle("direct-ssh-active", active);
   if (active) {
     for (const id of ["serverSetupRecovery", "serverSetupNotice", "serverSetupInspect", "serverSetupReview",
@@ -161,6 +163,7 @@ function directSshRender() {
     $("directSshLineError").textContent = "";
     directSshError("");
   }
+  globalThis.sovagridSshRoute?.render();
 }
 function directSshAccessChanged() {
   if (directSshActive() && !serverSetupAllowed()) directSshReset();
@@ -204,6 +207,7 @@ function directSshReset({ render = true } = {}) {
   if (wasActive) {
     serverSetupClearSecrets();
     directSshJumpClearSecrets();
+    globalThis.sovagridSshRoute?.clearSecrets();
     globalThis.sovagridSSHKeygen?.clear?.("setup");
   }
   if (directSSH.hiddenSnapshot) {
@@ -294,6 +298,7 @@ function directSshValidateOpen(reply, reviewed, jump = null) {
   return reply && directSshSessionIdPattern.test(reply.session_id || "") && reply.next_cursor === 0 &&
     reply.host_key_fingerprint === reviewed.fingerprint &&
     (!jump || reply.jump_host_key_fingerprint === jump.fingerprint) &&
+    (!reviewed.hops || globalThis.sovagridSshRoute?.matches(reply.hops, reviewed.hops)) &&
     (reply.expires_at === undefined || typeof reply.expires_at === "string" ||
       Number.isSafeInteger(reply.expires_at));
 }
@@ -451,6 +456,9 @@ async function directSshOpen() {
       !serverSetup.reviewed || serverSetup.changedPin || !$("serverSetupTrust").checked ||
       !$("addServerDialog").open || serverSetup.mode !== "ssh") return;
   const reviewed = { ...serverSetup.reviewed };
+  const route = globalThis.sovagridSshRoute;
+  const prefix = reviewed.hops;
+  if (route?.enabled() && !route.matches(route.confirmed(), prefix)) return;
   const useJump = directSshJumpEnabled();
   const jump = useJump ? { ...directSSH.jump.reviewed } : null;
   const jumpPin = useJump && jump?.host ? serverSetupPin(jump.host, jump.port) : null;
@@ -483,7 +491,7 @@ async function directSshOpen() {
   if (method === "private_key" && !generated && (!file || file.size < 1 || file.size > 65536)) {
     serverSetupError("Выберите приватный ключ размером до 64 КиБ."); return;
   }
-  const pin = serverSetupPin(reviewed.host, reviewed.port);
+  const pin = serverSetupPin(reviewed.host, reviewed.port, prefix);
   const seq = ++serverSetup.seq;
   const generation = ++directSSH.generation;
   const token = state.token;
@@ -497,7 +505,7 @@ async function directSshOpen() {
   serverSetupClearError();
   $("directSshTarget").textContent = `${username}@${reviewed.host.includes(":") ? `[${reviewed.host}]` : reviewed.host}:${reviewed.port}`;
   serverSetupRender();
-  let password = "", private_key = "", passphrase = "";
+  let password = "", private_key = "", passphrase = "", hopCredentials;
   try {
     directSshOpenScreen();
     if (method === "private_key") {
@@ -509,14 +517,15 @@ async function directSshOpen() {
     } else password = $("serverSetupPassword").value;
     if (generation !== directSSH.generation || seq !== serverSetup.seq || token !== state.token ||
         !serverSetupAllowed() || !$("addServerDialog").open || serverSetup.mode !== "ssh" ||
-        serverSetupPin(reviewed.host, reviewed.port) !== pin ||
+        serverSetupPin(reviewed.host, reviewed.port, prefix) !== pin ||
         !$("serverSetupTrust").checked || serverSetup.changedPin) throw new Error("STALE_REQUEST");
     if (method === "password" && (!password || password.length > 1024)) throw new Error("PASSWORD_INVALID");
     if (passphrase.length > 1024) throw new Error("PASSPHRASE_INVALID");
     serverSetupClearSecrets();
     const jumpCredentials = useJump ? await directSshJumpCredentials(seq, jump) : null;
+    if (prefix) hopCredentials = await route.readCredentials(prefix, seq);
     if (generation !== directSSH.generation || seq !== serverSetup.seq || token !== state.token ||
-        serverSetupPin(reviewed.host, reviewed.port) !== pin ||
+        serverSetupPin(reviewed.host, reviewed.port, prefix) !== pin ||
         (useJump && serverSetupPin(jump.host, jump.port) !== jumpPin))
       throw new Error("STALE_REQUEST");
     const payload = { host: reviewed.host, port: reviewed.port, username, method,
@@ -524,6 +533,7 @@ async function directSshOpen() {
       cols: Math.max(20, Math.min(300, directSSH.term?.cols || 80)),
       rows: Math.max(10, Math.min(120, directSSH.term?.rows || 24)) };
     if (jumpCredentials) payload.jump = jumpCredentials;
+    if (prefix) payload.hops = hopCredentials;
     password = private_key = passphrase = "";
     const reply = await serverSetupApi("/api/v1/browser-ssh/direct-terminal/open", payload, 30000, seq);
     if (generation !== directSSH.generation || seq !== serverSetup.seq || token !== state.token ||
@@ -537,7 +547,7 @@ async function directSshOpen() {
         directSshCloseRemote({ id: reply.session_id, token });
       throw new Error("INVALID_RESPONSE");
     }
-    serverSetupSavePin(reviewed.host, reviewed.port, reviewed.fingerprint);
+    serverSetupSavePin(reviewed.host, reviewed.port, reviewed.fingerprint, prefix);
     if (jump) serverSetupSavePin(jump.host, jump.port, jump.fingerprint);
     globalThis.sovagridSSHKeygen?.clear?.("setup");
     directSSH.session = { id: reply.session_id, token, generation, setupSeq: seq,
@@ -554,18 +564,24 @@ async function directSshOpen() {
     void directSshPoll(directSSH.session);
   } catch (error) {
     if (generation === directSSH.generation) {
+      directSshReset({ render: false });
+      if (prefix && (error.hop || ["HOST_KEY_CHANGED", "ROUTE_TOO_LARGE"].includes(error.message))) {
+        route.handleError(error, { target: true });
+        serverSetupRender();
+        return;
+      }
       const message = error.message === "FILE_READ_FAILED" ? "Не удалось прочитать приватный ключ." :
         error.message === "PASSWORD_INVALID" ? "Введите пароль SSH длиной до 1024 символов." :
         error.message === "PASSPHRASE_INVALID" ? "Парольная фраза слишком длинная." :
         error.message === "STALE_REQUEST" ? "Параметры SSH изменились. Сверьте ключ заново." :
         error.message === "INVALID_RESPONSE" ? "SSH-шлюз вернул неверный ответ. Соединение не открыто." :
         error.message.startsWith("Компонент терминала") ? error.message : serverSetupExplain(error);
-      directSshReset({ render: false });
       serverSetupError(message);
       serverSetupRender();
     }
   } finally {
     password = private_key = passphrase = "";
+    route?.wipePayload(hopCredentials);
     directSshJumpClearSecrets();
     if (generation === directSSH.generation) serverSetupClearSecrets();
   }

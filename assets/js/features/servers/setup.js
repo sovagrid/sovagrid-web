@@ -52,12 +52,15 @@ function serverSetupReason() {
     return "Откройте панель по HTTPS или через локальный SSH-туннель. На обычном HTTP SSH-пароль и ключ передавать нельзя.";
   return "";
 }
-function serverSetupPinName(host, port) { return `sovagrid.target-ssh-host-key:${location.origin}:${host}:${port}`; }
-function serverSetupPin(host, port) {
-  try { return localStorage.getItem(serverSetupPinName(host, port)); } catch { return null; }
+function serverSetupPinName(host, port, hops) {
+  if (hops) return `sovagrid.route-ssh-host-key:${location.origin}:${JSON.stringify([hops, host, port])}`;
+  return `sovagrid.target-ssh-host-key:${location.origin}:${host}:${port}`;
 }
-function serverSetupSavePin(host, port, fingerprint) {
-  try { localStorage.setItem(serverSetupPinName(host, port), fingerprint); } catch { /* Private browsing may disable storage. */ }
+function serverSetupPin(host, port, hops) {
+  try { return localStorage.getItem(serverSetupPinName(host, port, hops)); } catch { return null; }
+}
+function serverSetupSavePin(host, port, fingerprint, hops) {
+  try { localStorage.setItem(serverSetupPinName(host, port, hops), fingerprint); } catch { /* Private browsing may disable storage. */ }
 }
 function serverSetupClearSecrets() {
   $("serverSetupPassword").value = "";
@@ -190,6 +193,7 @@ function serverSetupReset() {
   globalThis.agentFeaturesReset?.();
   serverSetupInvalidate();
   globalThis.sovagridDirectSSH?.clearJump?.();
+  globalThis.sovagridSshRoute?.reset();
   globalThis.sovagridSSHKeygen?.clear?.("setup");
   serverSetup.mode = "ssh";
   serverSetup.jobs = [];
@@ -209,19 +213,28 @@ function serverSetupReset() {
 function serverSetupMode(mode) {
   if (serverSetup.busy) return;
   serverSetupInvalidate();
-  if (mode !== "ssh") globalThis.sovagridDirectSSH?.clearJump?.();
+  if (mode !== "ssh") {
+    globalThis.sovagridDirectSSH?.clearJump?.();
+    globalThis.sovagridSshRoute?.reset();
+  }
   serverSetup.mode = mode;
   serverSetupRender();
   (mode === "ssh" ? $("serverSetupHost") : $("newServerName")).focus?.();
 }
 function serverSetupTarget() {
-  const host = $("serverSetupHost").value.trim();
-  const rawPort = $("serverSetupPort").value;
+  return serverSetupSshAddress($("serverSetupHost").value.trim(), $("serverSetupPort").value);
+}
+function serverSetupSshAddress(host, rawPort) {
   if (!host || host.length > 253 || !/^[A-Za-z0-9.:-]+$/.test(host) || host.includes("..") ||
       !/^[0-9]{1,5}$/.test(rawPort)) throw new Error("Укажите корректный адрес и порт SSH (1–65535). Для IPv6 не добавляйте скобки.");
   const port = Number(rawPort);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw new Error("Порт SSH должен быть от 1 до 65535.");
-  return { host: host.toLowerCase(), port };
+  let canonical = host.toLowerCase();
+  if (host.includes(":")) {
+    try { canonical = new URL(`http://[${host}]/`).hostname.slice(1, -1); }
+    catch { throw new Error("Для IPv6 укажите адрес без скобок."); }
+  }
+  return { host: canonical, port };
 }
 function serverSetupExplain(error) {
   const code = error?.message;
@@ -261,7 +274,14 @@ async function serverSetupApi(path, value, timeoutMs, seq) {
   for (const key of ["password", "private_key", "passphrase"]) if (Object.hasOwn(value, key)) value[key] = "";
   if (value.jump && typeof value.jump === "object")
     for (const key of ["password", "private_key", "passphrase"]) if (Object.hasOwn(value.jump, key)) value.jump[key] = "";
+  globalThis.sovagridSshRoute?.wipePayload(value.hops);
   try {
+    if (value.hops) {
+      const bytes = new TextEncoder().encode(body);
+      const withinLimit = bytes.byteLength <= globalThis.sovagridSshRoute?.maximumBytes();
+      bytes.fill(0);
+      if (!withinLimit) throw new Error("ROUTE_TOO_LARGE");
+    }
     const response = await fetch(path, { method: "POST", credentials: "omit", cache: "no-store",
       redirect: "error", referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/json", Accept: "application/json", Authorization: `Bearer ${state.token}` },
@@ -272,6 +292,7 @@ async function serverSetupApi(path, value, timeoutMs, seq) {
       const failure = new Error(typeof payload?.error === "string" ? payload.error : "SSH_UNAVAILABLE");
       failure.status = response.status;
       if (typeof payload?.request_id === "string") failure.requestId = payload.request_id;
+      if (Number.isInteger(payload?.hop)) failure.hop = payload.hop;
       throw failure;
     }
     return payload;
@@ -284,6 +305,9 @@ async function serverSetupInspect() {
   if (globalThis.sovagridDirectSSH?.jumpEnabled?.()) return globalThis.sovagridDirectSSH.inspectTargetViaJump();
   if (serverSetup.busy) return;
   if (!serverSetupAllowed()) { serverSetupError(serverSetupReason()); return; }
+  const route = globalThis.sovagridSshRoute;
+  const prefix = route?.enabled() ? route.confirmed() : undefined;
+  if (prefix === null) return;
   let target;
   try { target = serverSetupTarget(); } catch (error) { serverSetupError(error.message); return; }
   serverSetupInvalidate();
@@ -292,28 +316,38 @@ async function serverSetupInspect() {
   serverSetup.busy = true;
   serverSetup.phase = "inspect";
   serverSetupRender();
+  let hops;
   try {
-    const reply = await serverSetupApi("/api/v1/browser-ssh/target-host-key", target, 12000, seq);
+    if (prefix) hops = await route.readCredentials(prefix, seq);
+    if (state.token !== token) throw new Error("STALE_REQUEST");
+    const reply = await serverSetupApi("/api/v1/browser-ssh/target-host-key",
+      prefix ? { ...target, hops } : target, prefix ? 35000 : 12000, seq);
     if (seq !== serverSetup.seq || !$("addServerDialog").open || !serverSetupAllowed() || state.token !== token) return;
     if (reply?.protocol !== 1 || reply.scope !== "entered_target" || reply.reverify_required !== true ||
         reply.host !== target.host || reply.port !== target.port ||
         typeof reply.key_type !== "string" || !/^[A-Za-z0-9@._-]{4,96}$/.test(reply.key_type) ||
         typeof reply.fingerprint !== "string" || !serverSetupFingerprintPattern.test(reply.fingerprint) ||
-        (Object.hasOwn(reply, "host_key_blob") && !serverSetupHostKeyBlobValid(reply.host_key_blob))) {
+        (Object.hasOwn(reply, "host_key_blob") && !serverSetupHostKeyBlobValid(reply.host_key_blob)) ||
+        (prefix && !route.matches(reply.hops, prefix))) {
       throw new Error("INVALID_RESPONSE");
     }
     serverSetup.reviewed = { ...target, fingerprint: reply.fingerprint,
-      host_key_blob: reply.host_key_blob };
+      host_key_blob: reply.host_key_blob, ...(prefix ? { hops: prefix } : {}) };
+    if (prefix) route.collapse();
     $("serverSetupReviewedHost").textContent = target.host.includes(":") ?
       `[${target.host}]:${target.port}` : `${target.host}:${target.port}`;
     $("serverSetupFingerprint").textContent = reply.fingerprint;
     $("serverSetupKeyType").textContent = `Алгоритм: ${reply.key_type}`;
-    serverSetup.changedPin = Boolean(serverSetupPin(target.host, target.port) &&
-      serverSetupPin(target.host, target.port) !== reply.fingerprint);
+    const savedPin = serverSetupPin(target.host, target.port, prefix);
+    serverSetup.changedPin = Boolean(savedPin && savedPin !== reply.fingerprint);
     if (serverSetup.changedPin) serverSetupError("Закреплённый SSH-ключ изменился. Сверьте новый отпечаток независимо.");
   } catch (error) {
-    if (seq === serverSetup.seq) serverSetupError(serverSetupExplain(error));
+    if (seq === serverSetup.seq) {
+      if (prefix) route.handleError(error, { target: true });
+      else serverSetupError(serverSetupExplain(error));
+    }
   } finally {
+    route?.wipePayload(hops);
     if (seq === serverSetup.seq) { serverSetup.busy = false; serverSetup.phase = null; serverSetupRender(); }
   }
 }
@@ -329,6 +363,9 @@ async function serverSetupStatus(event) {
   if (serverSetup.busy || !serverSetupAllowed() || !serverSetup.reviewed || serverSetup.changedPin ||
       !$("serverSetupTrust").checked || !$("addServerDialog").open) return;
   const reviewed = { ...serverSetup.reviewed };
+  const route = globalThis.sovagridSshRoute;
+  const prefix = reviewed.hops;
+  if (route?.enabled() && !route.matches(route.confirmed(), prefix)) return;
   const jump = useJump ? globalThis.sovagridDirectSSH?.reviewedJump?.() : null;
   if ((useJump && (!jump || !reviewed.viaJump || reviewed.jumpHost !== jump.host ||
       reviewed.jumpPort !== jump.port || reviewed.jumpFingerprint !== jump.fingerprint)) ||
@@ -353,7 +390,7 @@ async function serverSetupStatus(event) {
   if (method === "private_key" && !generated && (!file || file.size < 1 || file.size > 65536)) {
     serverSetupError("Создайте ключ здесь или выберите файл приватного ключа размером до 64 КиБ."); return;
   }
-  const priorPin = serverSetupPin(reviewed.host, reviewed.port);
+  const priorPin = serverSetupPin(reviewed.host, reviewed.port, prefix);
   const seq = ++serverSetup.seq;
   const token = state.token;
   serverSetup.busy = true;
@@ -361,7 +398,7 @@ async function serverSetupStatus(event) {
   serverSetupClearError();
   $("serverSetupResult").hidden = true;
   serverSetupRender();
-  let password = "", private_key = "", passphrase = "", jumpCredentials;
+  let password = "", private_key = "", passphrase = "", jumpCredentials, hopCredentials;
   try {
     if (method === "private_key") {
       if (generated) private_key = generated.privateKey;
@@ -371,7 +408,7 @@ async function serverSetupStatus(event) {
       }
     } else password = $("serverSetupPassword").value;
     if (seq !== serverSetup.seq || !serverSetupAllowed() || !$("addServerDialog").open ||
-        state.token !== token || serverSetupPin(reviewed.host, reviewed.port) !== priorPin ||
+        state.token !== token || serverSetupPin(reviewed.host, reviewed.port, prefix) !== priorPin ||
         !$("serverSetupTrust").checked || serverSetup.changedPin ||
         $("serverSetupUsername").value.trim() !== username ||
         (($("serverSetupAuthKey").checked ? "private_key" : "password") !== method) ||
@@ -394,24 +431,37 @@ async function serverSetupStatus(event) {
       const { host_key_blob: _blob, ...statusJump } = jumpCredentials;
       payload.jump = statusJump;
     }
+    if (prefix) {
+      hopCredentials = await route.readCredentials(prefix, seq);
+      if (state.token !== token || serverSetupPin(reviewed.host, reviewed.port, prefix) !== priorPin)
+        throw new Error("STALE_REQUEST");
+      payload.hops = hopCredentials;
+    }
     password = private_key = passphrase = "";
-    const reply = await serverSetupApi("/api/v1/browser-ssh/target-status", payload, 30000, seq);
+    const reply = await serverSetupApi("/api/v1/browser-ssh/target-status", payload, prefix ? 45000 : 30000, seq);
     if (seq !== serverSetup.seq || !$("addServerDialog").open || !serverSetupAllowed() ||
-        state.token !== token || serverSetupPin(reviewed.host, reviewed.port) !== priorPin) return;
+        state.token !== token || serverSetupPin(reviewed.host, reviewed.port, prefix) !== priorPin) return;
     if (reply?.protocol !== 1 || reply.scope !== "entered_target" || reply.host !== reviewed.host ||
         reply.port !== reviewed.port || reply.host_key_fingerprint !== reviewed.fingerprint ||
         !Object.hasOwn(serverSetupKinds, reply.kind) ||
         (jump && (reply.jump_host !== jump.host || reply.jump_port !== jump.port ||
-          reply.jump_host_key_fingerprint !== jump.fingerprint))) throw new Error("INVALID_RESPONSE");
-    serverSetupSavePin(reviewed.host, reviewed.port, reviewed.fingerprint);
+          reply.jump_host_key_fingerprint !== jump.fingerprint)) ||
+        (prefix && !route.matches(reply.hops, prefix))) throw new Error("INVALID_RESPONSE");
+    serverSetupSavePin(reviewed.host, reviewed.port, reviewed.fingerprint, prefix);
     serverSetup.kind = reply.kind;
     if (reply.kind === "missing" && !$("serverSetupInstallName").value)
       $("serverSetupInstallName").value = reviewed.host.slice(0, 80);
     $("serverSetupResultTitle").textContent = serverSetupKinds[reply.kind][0];
-    $("serverSetupResultText").textContent = serverSetupKinds[reply.kind][1];
+    $("serverSetupResultText").textContent = prefix && reply.kind === "missing" ?
+      "Linux-сервер отвечает через этот маршрут. Проверка завершена, можно открыть SSH-терминал." :
+      serverSetupKinds[reply.kind][1];
     $("serverSetupResult").hidden = false;
   } catch (error) {
     if (seq === serverSetup.seq) {
+      if (prefix && (error.hop || ["HOST_KEY_CHANGED", "ROUTE_TOO_LARGE"].includes(error.message))) {
+        route.handleError(error, { target: true });
+        return;
+      }
       if (error.message === "HOST_KEY_CHANGED") serverSetupInvalidate();
       serverSetupError(
         error.message === "FILE_READ_FAILED" ? "Не удалось прочитать файл приватного ключа." :
@@ -421,9 +471,11 @@ async function serverSetupStatus(event) {
         serverSetupExplain(error));
     }
   } finally {
+    route?.wipePayload(hopCredentials);
     password = private_key = passphrase = "";
     if (jumpCredentials) for (const key of ["password", "private_key", "passphrase"]) jumpCredentials[key] = "";
     if (seq === serverSetup.seq) {
+      if (prefix) route.clearSecrets();
       serverSetupClearSecrets(); serverSetup.busy = false; serverSetup.phase = null; serverSetupRender();
     }
   }
@@ -533,6 +585,7 @@ function serverSetupInstallFields() {
   return { name, hub_host, hub_port, local_port };
 }
 async function serverSetupPrepare() {
+  if (serverSetup.reviewed?.hops || globalThis.sovagridSshRoute?.enabled()) return;
   const useJump = Boolean(globalThis.sovagridDirectSSH?.jumpEnabled?.());
   if (serverSetup.busy || !serverSetupAllowed() || !serverSetup.reviewed ||
       !$("serverSetupTrust").checked || serverSetup.changedPin || serverSetup.job) return;

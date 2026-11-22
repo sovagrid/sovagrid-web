@@ -42,6 +42,7 @@
     "container-control.js": "assets/js/features/containers/container-control.js",
     "container-logs.js": "assets/js/features/containers/container-logs.js",
     "direct-ssh.js": "assets/js/features/terminal/direct-ssh.js",
+    "ssh-route-editor.js": "assets/js/features/terminal/ssh-route-editor.js",
     "external-agent-update.js": "assets/js/features/updates/external-agent-update.js",
     "files.js": "assets/js/features/files/files.js",
     "filesystem-alerts.js": "assets/js/features/monitoring/filesystem-alerts.js",
