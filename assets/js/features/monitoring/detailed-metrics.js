@@ -13,6 +13,8 @@ function detailedMetricsClearChart(context) {
   $("detailedMetricsLatest").replaceChildren();
   $("detailedMetricsChart").hidden = true;
   $("detailedMetricsLatest").hidden = true;
+  $("detailedMetricsSummaryRows").replaceChildren();
+  $("detailedMetricsSummary").hidden = true;
   $("detailedMetricsPointControls").hidden = true;
   $("detailedMetricsPoint").oninput = null;
   const time = $("detailedMetricsPointTime");
@@ -45,11 +47,34 @@ function detailedMetricsCurrent(context) {
     state.token === context.token && state.base === context.base;
 }
 
+function renderDetailedMetricsSummary(values) {
+  const rows = $("detailedMetricsSummaryRows");
+  for (const [index, [, label]] of DETAILED_SERIES.entries()) {
+    const row = rows.insertRow();
+    const name = document.createElement("th");
+    name.scope = "row";
+    name.textContent = label;
+    row.append(name);
+
+    const stats = summarizeDetailedValues(values[index]);
+    if (stats) {
+      for (const value of [stats.min, stats.average, stats.max]) {
+        row.insertCell().textContent = metricPercent(value);
+      }
+    } else {
+      const empty = row.insertCell();
+      empty.colSpan = 3;
+      empty.textContent = "Нет данных";
+    }
+  }
+  $("detailedMetricsSummary").hidden = false;
+}
+
 function detailedMetricsChart(context) {
   const restorePickerFocus = document.activeElement === $("detailedMetricsPoint");
   detailedMetricsClearChart(context);
   const result = context.result;
-  if (!result || result.latestIndex < 0) return;
+  if (!detailedMetricsCurrent(context) || !result || result.latestIndex < 0) return;
   const [timestamps, ...values] = result.data;
   const container = $("detailedMetricsChart");
   const latest = $("detailedMetricsLatest");
@@ -87,6 +112,7 @@ function detailedMetricsChart(context) {
   showPoint(context.pointIndex);
   $("detailedMetricsPointControls").hidden = false;
   latest.hidden = false;
+  renderDetailedMetricsSummary(values);
   container.hidden = false;
   context.chart = mountMetricPlot(container, result.data,
     DETAILED_SERIES.map(([, label, stroke]) => ({ label, stroke })), {

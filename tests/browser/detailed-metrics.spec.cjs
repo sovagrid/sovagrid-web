@@ -29,11 +29,12 @@ test('a viewer inspects a point and exports the current history period', async (
     const middle = end - seconds / 2;
     const call = observed.push({ id, period, end, middle });
     if (call === 2) await waitForRange;
-    if (call === 3) return route.fulfill({ status: 503, json: { error: 'Monitoring source unavailable' } });
-    const series = call === 4 ? { cpu_percent: [], memory_percent: [], disk_percent: [] } : {
+    if (call === 3) return route.fulfill({ status: 403, json: { error: 'Access denied' } });
+    if (call === 4) return route.fulfill({ status: 503, json: { error: 'Monitoring source unavailable' } });
+    const series = call === 5 ? { cpu_percent: [], memory_percent: [], disk_percent: [] } : {
       cpu_percent: [[middle - step, 0], [middle, 0], [middle + step, 0], [end - step, 28], [end, 38]],
       memory_percent: [[end - step, 42], [end, 52]],
-      disk_percent: [[end - step, 39], [end, 39]],
+      disk_percent: call === 2 ? [] : [[end - step, 39], [end, 39]],
     };
     return route.fulfill({ json: { server_id: id, period, start: end - seconds, end, step_seconds: step,
       series,
@@ -48,9 +49,19 @@ test('a viewer inspects a point and exports the current history period', async (
   const utc = (timestamp) => new Date(timestamp * 1000).toISOString();
   const time = dialog.locator('#detailedMetricsPointTime');
   const values = dialog.locator('#detailedMetricsLatest dd');
+  const summary = dialog.locator('#detailedMetricsSummary');
   const downloadButton = dialog.locator('#detailedMetricsExport');
   await expect(time).toHaveAttribute('datetime', utc(observed[0].end));
   await expect(values).toHaveText(['38%', '52%', '39%']);
+  await expect(summary).toHaveAccessibleName('Сводка за период');
+  await expect(summary.getByRole('row', { name: /^CPU/ }).getByRole('cell')).toHaveText(['0%', '13,2%', '38%']);
+  await expect(summary.getByRole('row', { name: /^Память/ }).getByRole('cell')).toHaveText(['42%', '47%', '52%']);
+  await expect(summary.getByRole('row', { name: /^Диск/ }).getByRole('cell')).toHaveText(['39%', '39%', '39%']);
+  if (process.env.SOVAGRID_CHART_SCREENSHOTS) {
+    await summary.screenshot({
+      path: path.join(process.env.SOVAGRID_CHART_SCREENSHOTS, `sovagrid-period-summary-${isMobile ? 'mobile' : 'desktop'}.png`),
+    });
+  }
 
   const overlay = dialog.locator('.u-over');
   await overlay.scrollIntoViewIfNeeded();
@@ -60,6 +71,7 @@ test('a viewer inspects a point and exports the current history period', async (
   else await page.mouse.move(x, y);
   await expect(time).not.toHaveAttribute('datetime', utc(observed[0].end));
   await expect(values).toHaveText(['0%', 'Нет данных', 'Нет данных']);
+  await expect(summary.getByRole('row', { name: /^CPU/ }).getByRole('cell')).toHaveText(['0%', '13,2%', '38%']);
 
   const point = dialog.getByRole('slider', { name: 'Точка графика' });
   await point.press('End');
@@ -75,6 +87,8 @@ test('a viewer inspects a point and exports the current history period', async (
   await dialog.getByRole('combobox', { name: 'Период', exact: true }).selectOption('6h');
   try {
     await expect(time).toBeHidden();
+    await expect(summary).toBeHidden();
+    await expect(summary.locator('tbody tr')).toHaveCount(0);
     await expect(downloadButton).toBeDisabled();
   } finally {
     releaseRange();
@@ -83,6 +97,8 @@ test('a viewer inspects a point and exports the current history period', async (
   await expect.poll(() => observed.map(({ period }) => period)).toEqual(['1h', '6h']);
   expect(observed.every(({ id }) => id === server.id)).toBe(true);
   await expect(time).toHaveAttribute('datetime', utc(observed[1].end));
+  await expect(summary).toBeVisible();
+  await expect(summary.getByRole('row', { name: /^Диск/ }).getByRole('cell')).toHaveText('Нет данных');
   await expect(downloadButton).toBeEnabled();
 
   const downloadEvent = page.waitForEvent('download');
@@ -92,15 +108,21 @@ test('a viewer inspects a point and exports the current history period', async (
   const rows = (await readFile(await download.path(), 'utf8')).split('\r\n');
   expect(rows[0]).toBe('timestamp_utc,cpu_percent,memory_percent,disk_percent');
   expect(rows).toContain(`${utc(observed[1].middle)},0,,`);
-  expect(rows.at(-2)).toBe(`${utc(observed[1].end)},38,52,39`);
+  expect(rows.at(-2)).toBe(`${utc(observed[1].end)},38,52,`);
   await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await dialog.getByRole('button', { name: 'Обновить графики' }).click();
+  await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('Доступ к серверу изменился.');
+  await expect(summary).toBeHidden();
+  await expect(summary.locator('tbody tr')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Обновить графики' }).click();
   await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('Источник подробных метрик ещё не подключён.');
   await expect(dialog.locator('.uplot')).toHaveCount(0);
   await expect(time).toBeHidden();
+  await expect(summary).toBeHidden();
   await expect(downloadButton).toBeDisabled();
   await dialog.getByRole('button', { name: 'Обновить графики' }).click();
   await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('За этот период пока нет измерений.');
+  await expect(summary).toBeHidden();
   await expect(downloadButton).toBeDisabled();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();

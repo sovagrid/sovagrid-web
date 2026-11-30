@@ -44,6 +44,17 @@ function alignDetailedMetrics(payload, serverId, period) {
   return { data: [grid, ...series], latestIndex, period };
 }
 
+function summarizeDetailedValues(values) {
+  const measurements = values.filter((value) => value !== null);
+  if (!measurements.length) return null;
+
+  return {
+    min: Math.min(...measurements),
+    average: measurements.reduce((total, value) => total + value, 0) / measurements.length,
+    max: Math.max(...measurements),
+  };
+}
+
 function detailedMetricsCsv(data) {
   const [timestamps, ...series] = data;
   const rows = [["timestamp_utc", ...DETAILED_SERIES.map(([key]) => key)].join(",")];

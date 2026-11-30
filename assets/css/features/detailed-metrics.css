@@ -149,6 +149,38 @@ dialog.detailed-metrics p.detailed-metrics-status:not(.form-error) {
   color: var(--sg-text);
 }
 
+.detailed-metrics-summary {
+  width: 100%;
+  margin: 16px 0 0;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.detailed-metrics-summary caption {
+  padding-bottom: 8px;
+  color: var(--sg-text);
+  font-weight: 600;
+  text-align: left;
+}
+
+.detailed-metrics-summary th, .detailed-metrics-summary td {
+  padding: 8px clamp(4px, 1.5vw, 12px);
+  border-bottom: 1px solid var(--sg-border);
+}
+
+.detailed-metrics-summary tbody th {
+  background: transparent;
+  color: var(--sg-text);
+}
+
+.detailed-metrics-summary th:not(:first-child), .detailed-metrics-summary td {
+  text-align: right;
+}
+
+.detailed-metrics-summary td[colspan] {
+  color: var(--sg-muted);
+}
+
 .monitoring-wizard {
   width: min(540px, calc(100vw - 28px));
   max-height: calc(100dvh - 32px);

@@ -26,6 +26,13 @@ test('sparse range values leave gaps and malformed points cannot be plotted', ()
   assert.throws(() => context.alignDetailedMetrics(data, 'another-server', '1h'), /INVALID_RESPONSE/);
 });
 
+test('period summary uses zero measurements and leaves missing measurements out', () => {
+  const summary = context.summarizeDetailedValues([null, 0, 15, null, 30]);
+  assert.deepEqual({ ...summary }, { min: 0, average: 15, max: 30 });
+  assert.deepEqual({ ...context.summarizeDetailedValues([null, 0, null]) }, { min: 0, average: 0, max: 0 });
+  assert.equal(context.summarizeDetailedValues([null, null]), null);
+});
+
 test('CSV preserves the query window, UTC timestamps, zeros and gaps', () => {
   const target = '11111111-1111-4111-8111-111111111111';
   const metric = { server_id: target, period: '1h', start: 0, end: 3600, step_seconds: 15,
