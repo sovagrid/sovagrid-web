@@ -16,7 +16,7 @@ function metricPointTime(seconds) {
   return metricDateFormat.format(new Date(seconds * 1000));
 }
 
-function mountMetricPlot(container, data, series, { legend = true, onPoint = null } = {}) {
+function mountMetricPlot(container, data, series, { legend = true, onPoint = null, initialPoint = null } = {}) {
   if (typeof uPlot !== "function") return null;
   const first = data[0][0], last = data[0].at(-1);
   const duration = last - first;
@@ -34,11 +34,14 @@ function mountMetricPlot(container, data, series, { legend = true, onPoint = nul
   const width = () => Math.max(160, Math.floor(container.clientWidth));
   const height = (pixels) => pixels < 480 ? 224 : 288;
   let pixels = width();
+  const moveCursor = (plot, index) => {
+    plot.setCursor({ left: plot.valToPos(data[0][index], "x"), top: 0 }, false);
+  };
   const chart = new uPlot({
     width: pixels, height: height(pixels),
     legend: { show: legend },
     cursor: { drag: { x: false, y: false } },
-    hooks: onPoint ? { setCursor: [(plot) => onPoint(plot.cursor.idx)] } : {},
+    hooks: initialPoint === null ? {} : { ready: [(plot) => moveCursor(plot, initialPoint)] },
     scales: { y: { range: [0, 100] } },
     axes: [
       { ...axis(), space: duration >= 86400 ? 112 : showSeconds ? 64 : 48,
@@ -58,16 +61,28 @@ function mountMetricPlot(container, data, series, { legend = true, onPoint = nul
     chart.setSize({ width: pixels, height: height(pixels) });
   }) : null;
   observer?.observe(container);
-  // Tap placement reuses uPlot's cursor lookup, including a gap at this index.
   const pickPoint = (event) => {
-    if (!onPoint) return;
     const area = chart.over.getBoundingClientRect();
-    chart.setCursor({ left: event.clientX - area.left, top: event.clientY - area.top });
+    const left = event.clientX - area.left;
+    if (event.type === "click") chart.setCursor({ left, top: event.clientY - area.top }, false);
+    onPoint(chart.posToIdx(left));
   };
-  chart.over.addEventListener("click", pickPoint);
-  return { destroy() {
-    observer?.disconnect();
-    chart.over.removeEventListener("click", pickPoint);
-    chart.destroy();
-  } };
+  const leavePlot = () => onPoint(null);
+  if (onPoint) {
+    chart.over.addEventListener("mousemove", pickPoint);
+    chart.over.addEventListener("mouseleave", leavePlot);
+    chart.over.addEventListener("click", pickPoint);
+  }
+  return {
+    selectPoint(index) {
+      moveCursor(chart, index);
+    },
+    destroy() {
+      observer?.disconnect();
+      chart.over.removeEventListener("mousemove", pickPoint);
+      chart.over.removeEventListener("mouseleave", leavePlot);
+      chart.over.removeEventListener("click", pickPoint);
+      chart.destroy();
+    },
+  };
 }

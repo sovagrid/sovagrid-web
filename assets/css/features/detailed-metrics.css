@@ -104,6 +104,28 @@ dialog.detailed-metrics p.detailed-metrics-status:not(.form-error) {
   white-space: normal;
 }
 
+.detailed-metrics-point-controls:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-top: 12px;
+}
+
+.detailed-metrics-point-controls time {
+  color: var(--sg-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.detailed-metrics-point-controls input {
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--sg-accent);
+}
+
 .detailed-metrics-latest {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));

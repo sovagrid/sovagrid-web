@@ -1,6 +1,45 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
  */
+.server-filters:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.server-filters input,
+.server-filters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  background: var(--sg-surface-soft);
+  border: 1px solid var(--sg-border-strong);
+  border-radius: 8px;
+  color: var(--sg-text);
+  font-size: .875rem;
+}
+
+.server-filters input::placeholder {
+  color: var(--sg-muted);
+}
+
+.server-filter-status {
+  margin: 0;
+  color: var(--sg-muted);
+  font-size: .8rem;
+  line-height: 1.4;
+}
+
+.server-filter-status:empty {
+  position: absolute;
+}
+
+.server-filters-clear {
+  justify-self: start;
+  min-height: 40px;
+}
+
 .chart-tabs {
   display: flex;
   gap: 3px;
@@ -362,10 +401,34 @@
     color: var(--sg-accent);
   }
 
+  #appSidebar .server-filters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+    align-items: center;
+    margin: 0;
+  }
+
+  .server-filters input,
+  .server-filters select {
+    font-size: 1rem;
+  }
+
+  .server-filters input,
+  .server-filters select,
+  .server-filters-clear {
+    min-height: 44px;
+  }
+
+  .server-filter-status,
+  .server-filters-clear {
+    grid-column: 1 / -1;
+  }
+
   #appSidebar .server-list {
     display: flex;
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
     min-width: 0;
     gap: 8px;
     padding: 0;
@@ -378,7 +441,7 @@
 
   #appSidebar .add-server-button {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: 3;
     justify-self: end;
     justify-content: center;
     width: 44px;
@@ -394,7 +457,7 @@
   #appSidebar .workspace-nav {
     display: none;
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 4;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
     margin: 8px 0 0;
@@ -423,7 +486,7 @@
   #appSidebar .sidebar-bottom {
     display: none;
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     margin: 0;
     padding: 8px 0 0;
   }

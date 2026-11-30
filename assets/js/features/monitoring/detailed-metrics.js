@@ -3,48 +3,8 @@
  */
 "use strict";
 
-const DETAILED_PERIODS = {
-  "1h": [3600, 15], "6h": [21600, 60], "24h": [86400, 300], "7d": [604800, 1800],
-};
-const DETAILED_SERIES = [
-  ["cpu_percent", "CPU", "--sg-plot-cpu"],
-  ["memory_percent", "Память", "--sg-plot-memory"],
-  ["disk_percent", "Диск", "--sg-plot-disk"],
-];
 const DETAILED_TARGET = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 let detailedMetrics = null;
-
-function alignDetailedMetrics(payload, serverId, period) {
-  const [seconds, step] = DETAILED_PERIODS[period];
-  const start = payload?.start, end = payload?.end;
-  if (!payload || payload.server_id !== serverId || payload.period !== period || payload.step_seconds !== step ||
-      !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(end) ||
-      end > 8_640_000_000_000 || end - start !== seconds || !payload.series ||
-      Object.keys(payload.series).length !== DETAILED_SERIES.length) {
-    throw new Error("INVALID_RESPONSE");
-  }
-  const count = seconds / step + 1;
-  const grid = Array.from({ length: count }, (_, index) => start + index * step);
-  const latest = [];
-  const series = DETAILED_SERIES.map(([key]) => {
-    const points = payload.series[key];
-    if (!Array.isArray(points) || points.length > count) throw new Error("INVALID_RESPONSE");
-    const values = Array(count).fill(null);
-    let previous = -1;
-    for (const point of points) {
-      if (!Array.isArray(point) || point.length !== 2) throw new Error("INVALID_RESPONSE");
-      const [timestamp, value] = point;
-      const index = (timestamp - start) / step;
-      if (!Number.isSafeInteger(timestamp) || !Number.isInteger(index) || index <= previous || index >= count ||
-          !Number.isFinite(value) || value < 0 || value > 100) throw new Error("INVALID_RESPONSE");
-      values[index] = value;
-      previous = index;
-    }
-    latest.push(points.at(-1) ?? null);
-    return values;
-  });
-  return { data: [grid, ...series], latest };
-}
 
 function detailedMetricsClearChart(context) {
   context.chart?.destroy();
@@ -53,6 +13,12 @@ function detailedMetricsClearChart(context) {
   $("detailedMetricsLatest").replaceChildren();
   $("detailedMetricsChart").hidden = true;
   $("detailedMetricsLatest").hidden = true;
+  $("detailedMetricsPointControls").hidden = true;
+  $("detailedMetricsPoint").oninput = null;
+  const time = $("detailedMetricsPointTime");
+  time.textContent = "";
+  time.removeAttribute("datetime");
+  $("detailedMetricsExport").disabled = true;
 }
 
 function detailedMetricsReset() {
@@ -68,31 +34,90 @@ function detailedMetricsSelectionChanged() {
   const server = selectedServer();
   const trigger = $("detailedMetricsOpen");
   if (trigger) trigger.disabled = !state.token || !server || !DETAILED_TARGET.test(server.id);
-  if (detailedMetrics && (!state.token || state.view !== "overview" || server?.id !== detailedMetrics.id)) {
+  if (detailedMetrics && (state.view !== "overview" || server?.id !== detailedMetrics.id ||
+      !detailedMetricsCurrent(detailedMetrics))) {
     detailedMetricsReset();
   }
 }
 
+function detailedMetricsCurrent(context) {
+  return detailedMetrics === context && state.selectedId === context.id &&
+    state.token === context.token && state.base === context.base;
+}
+
 function detailedMetricsChart(context) {
+  const restorePickerFocus = document.activeElement === $("detailedMetricsPoint");
   detailedMetricsClearChart(context);
-  if (!context.result || !context.result.latest.some(Boolean)) return;
+  const result = context.result;
+  if (!result || result.latestIndex < 0) return;
+  const [timestamps, ...values] = result.data;
   const container = $("detailedMetricsChart");
   const latest = $("detailedMetricsLatest");
-  for (const [index, [, label]] of DETAILED_SERIES.entries()) {
-    const point = context.result.latest[index];
+  const time = $("detailedMetricsPointTime");
+  const picker = $("detailedMetricsPoint");
+  picker.max = String(timestamps.length - 1);
+
+  const details = DETAILED_SERIES.map(([, label]) => {
     const item = document.createElement("div"), term = document.createElement("dt"), detail = document.createElement("dd");
     term.textContent = label;
-    detail.textContent = point ? `${metricPercent(point[1])} · ${metricPointTime(point[0])}` : "Нет данных";
     item.append(term, detail);
     latest.append(item);
-  }
+    return detail;
+  });
+  const showPoint = (index) => {
+    if (!detailedMetricsCurrent(context) || context.result !== result) return;
+    const point = index ?? result.latestIndex;
+    context.pointIndex = point;
+    picker.valueAsNumber = point;
+    const timestamp = timestamps[point];
+    time.dateTime = new Date(timestamp * 1000).toISOString();
+    time.textContent = metricPointTime(timestamp);
+    const metricDescriptions = details.map((detail, series) => {
+      const value = values[series][point];
+      detail.textContent = value === null ? "Нет данных" : metricPercent(value);
+      return `${DETAILED_SERIES[series][1]}: ${detail.textContent}`;
+    });
+    picker.setAttribute("aria-valuetext", [time.textContent, ...metricDescriptions].join(", "));
+  };
+  picker.oninput = () => {
+    const point = picker.valueAsNumber;
+    showPoint(point);
+    context.chart?.selectPoint(point);
+  };
+  showPoint(context.pointIndex);
+  $("detailedMetricsPointControls").hidden = false;
   latest.hidden = false;
   container.hidden = false;
-  context.chart = mountMetricPlot(container, context.result.data,
-    DETAILED_SERIES.map(([, label, stroke]) => ({ label, stroke })));
+  context.chart = mountMetricPlot(container, result.data,
+    DETAILED_SERIES.map(([, label, stroke]) => ({ label, stroke })), {
+      initialPoint: context.pointIndex,
+      onPoint(index) { if (index != null) showPoint(index); },
+    });
+  if (restorePickerFocus) picker.focus({ preventScroll: true });
+  $("detailedMetricsExport").disabled = false;
   if (!context.chart) {
     container.hidden = true;
-    $("detailedMetricsStatus").textContent = "График не загрузился. Последние значения показаны ниже.";
+    $("detailedMetricsStatus").textContent = "График не загрузился. Значения можно посмотреть ниже.";
+  }
+}
+
+function exportDetailedMetrics() {
+  const context = detailedMetrics;
+  if (!context || !detailedMetricsCurrent(context) || context.controller ||
+      !context.result || context.result.latestIndex < 0 ||
+      context.result.period !== $("detailedMetricsPeriod").value || !$("detailedMetricsDialog").open) return;
+  const file = new Blob([detailedMetricsCsv(context.result.data)], { type: "text/csv;charset=utf-8" });
+  const anchor = document.createElement("a");
+  const url = URL.createObjectURL(file);
+  anchor.href = url;
+  anchor.download = `sovagrid-metrics-${context.id}-${context.result.period}.csv`;
+  anchor.hidden = true;
+  document.body.append(anchor);
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 }
 
@@ -105,22 +130,23 @@ async function loadDetailedMetrics() {
   const controller = new AbortController();
   context.controller = controller;
   context.result = null;
+  context.pointIndex = null;
   detailedMetricsClearChart(context);
   $("detailedMetricsSetup").hidden = true;
   $("detailedMetricsStatus").textContent = "Загружаем историю…";
-  const token = state.token, base = state.base;
-  const current = () => detailedMetrics === context && context.controller === controller &&
-    state.selectedId === context.id && token === state.token && base === state.base;
+  const current = () => detailedMetricsCurrent(context) && context.controller === controller;
   try {
     const payload = await request(`/api/v1/servers/${encodeURIComponent(context.id)}/metrics/detailed?period=${period}`,
       { signal: controller.signal, redirect: "error" });
     if (!current()) return;
     const result = alignDetailedMetrics(payload, context.id, period);
     context.result = result;
-    $("detailedMetricsStatus").textContent = result.latest.some(Boolean) ? "" : "За этот период пока нет измерений.";
+    $("detailedMetricsStatus").textContent = result.latestIndex < 0 ? "За этот период пока нет измерений." : "";
     detailedMetricsChart(context);
   } catch (error) {
     if (!current()) return;
+    context.result = null;
+    detailedMetricsClearChart(context);
     $("detailedMetricsSetup").hidden = !([404, 503].includes(error.status) && hubCanGlobalAdmin());
     $("detailedMetricsStatus").textContent = [404, 503].includes(error.status) ?
       "Источник подробных метрик ещё не подключён." : error.status === 403 ? "Доступ к серверу изменился." :
@@ -134,7 +160,9 @@ async function loadDetailedMetrics() {
 function openDetailedMetrics() {
   const server = selectedServer();
   if (!state.token || !server || !DETAILED_TARGET.test(server.id) || detailedMetrics) return;
-  detailedMetrics = { id: server.id, controller: null, chart: null, result: null };
+  detailedMetrics = {
+    id: server.id, token: state.token, base: state.base, controller: null, chart: null, result: null, pointIndex: null,
+  };
   $("detailedMetricsServer").textContent = server.name || server.id;
   $("detailedMetricsPeriod").value = "1h";
   $("detailedMetricsDialog").showModal();
@@ -145,6 +173,7 @@ $("detailedMetricsOpen")?.addEventListener("click", openDetailedMetrics);
 $("detailedMetricsClose")?.addEventListener("click", detailedMetricsReset);
 $("detailedMetricsPeriod")?.addEventListener("change", () => { void loadDetailedMetrics(); });
 $("detailedMetricsReload")?.addEventListener("click", () => { void loadDetailedMetrics(); });
+$("detailedMetricsExport")?.addEventListener("click", exportDetailedMetrics);
 $("detailedMetricsDialog")?.addEventListener("close", () => {
   if (!$("detailedMetricsDialog").open) detailedMetricsReset();
 });

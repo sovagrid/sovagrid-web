@@ -46,3 +46,38 @@ test('desktop navigation stays visible while phone navigation opens, dismisses a
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(navigation).toBeHidden();
 });
+
+test('the sidebar filters authorized servers while keeping the selected overview open', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#hubLoginMode').click();
+  await page.locator('#username').fill('reader');
+  await page.locator('#password').fill('fixture-reader-passphrase');
+  await page.locator('#loginButton').click();
+
+  const search = page.getByRole('searchbox', { name: 'Поиск серверов по имени или ID' });
+  const status = page.getByRole('combobox', { name: 'Состояние сервера' });
+  const list = page.getByRole('navigation', { name: 'Серверы', exact: true });
+  const overview = page.getByRole('region', { name: 'Выбранный сервер' });
+  const selected = list.locator('[aria-current="page"]');
+  await expect(selected).toBeVisible();
+  const name = await selected.innerText();
+
+  await search.fill(name.toUpperCase());
+  await expect(selected).toBeVisible();
+  await expect(page.locator('#serverFilterStatus')).toContainText('Показано');
+  await search.fill('no-match-fleet-selector-qa');
+  await expect(list.getByRole('button')).toHaveCount(0);
+  await expect(page.locator('#serverFilterStatus')).toContainText('Серверы не найдены');
+  await expect(overview.getByRole('heading', { name, exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Сбросить фильтры' }).click();
+  await expect(search).toBeFocused();
+  await expect(selected).toBeVisible();
+  await status.selectOption('pending');
+  await expect(selected).toHaveCount(0);
+  await expect(overview.getByRole('heading', { name, exact: true })).toBeVisible();
+  await status.selectOption('all');
+  await expect(selected).toBeVisible();
+  await expect.poll(() => page.locator('#appSidebar').evaluate((node) => node.scrollWidth <= node.clientWidth + 1))
+    .toBe(true);
+});

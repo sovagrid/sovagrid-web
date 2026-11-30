@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 
 async function dashboardForViewer(page) {
@@ -14,20 +15,28 @@ async function dashboardForViewer(page) {
   return (await (await serverResponse).json()).servers[0];
 }
 
-test('a viewer opens and changes the range of the selected server chart', async ({ page }) => {
+test('a viewer inspects a point and exports the current history period', async ({ page, isMobile }) => {
   const observed = [];
-  await page.route('**/api/v1/servers/*/metrics/detailed?*', (route) => {
+  let releaseRange;
+  const waitForRange = new Promise((resolve) => { releaseRange = resolve; });
+  await page.route('**/api/v1/servers/*/metrics/detailed?*', async (route) => {
     const url = new URL(route.request().url());
     const id = url.pathname.split('/')[4];
     const period = url.searchParams.get('period');
     const step = period === '1h' ? 15 : 60;
     const seconds = period === '1h' ? 3600 : 21600;
     const end = Math.floor(Date.now() / 1000);
-    observed.push({ id, period });
-    if (observed.length === 3) return route.fulfill({ status: 503, json: { error: 'Monitoring source unavailable' } });
+    const middle = end - seconds / 2;
+    const call = observed.push({ id, period, end, middle });
+    if (call === 2) await waitForRange;
+    if (call === 3) return route.fulfill({ status: 503, json: { error: 'Monitoring source unavailable' } });
+    const series = call === 4 ? { cpu_percent: [], memory_percent: [], disk_percent: [] } : {
+      cpu_percent: [[middle - step, 0], [middle, 0], [middle + step, 0], [end - step, 28], [end, 38]],
+      memory_percent: [[end - step, 42], [end, 52]],
+      disk_percent: [[end - step, 39], [end, 39]],
+    };
     return route.fulfill({ json: { server_id: id, period, start: end - seconds, end, step_seconds: step,
-      series: { cpu_percent: [[end - step * 10, 65], [end - step * 9, 50], [end - step, 28], [end, 38]],
-        memory_percent: [[end - step, 42], [end, 52]], disk_percent: [[end - step, 39], [end, 39]] },
+      series,
     } });
   });
   const server = await dashboardForViewer(page);
@@ -36,15 +45,63 @@ test('a viewer opens and changes the range of the selected server chart', async 
   const dialog = page.getByRole('dialog', { name: 'Подробные графики' });
   await expect(dialog.locator('#detailedMetricsServer')).toHaveText(server.name);
   await expect(dialog.locator('.uplot canvas')).toBeVisible();
-  await expect(dialog.locator('#detailedMetricsLatest')).toContainText('38%');
+  const utc = (timestamp) => new Date(timestamp * 1000).toISOString();
+  const time = dialog.locator('#detailedMetricsPointTime');
+  const values = dialog.locator('#detailedMetricsLatest dd');
+  const downloadButton = dialog.locator('#detailedMetricsExport');
+  await expect(time).toHaveAttribute('datetime', utc(observed[0].end));
+  await expect(values).toHaveText(['38%', '52%', '39%']);
+
+  const overlay = dialog.locator('.u-over');
+  await overlay.scrollIntoViewIfNeeded();
+  const bounds = await overlay.boundingBox();
+  const x = bounds.x + bounds.width / 2, y = bounds.y + 16;
+  if (isMobile) await page.touchscreen.tap(x, y);
+  else await page.mouse.move(x, y);
+  await expect(time).not.toHaveAttribute('datetime', utc(observed[0].end));
+  await expect(values).toHaveText(['0%', 'Нет данных', 'Нет данных']);
+
+  const point = dialog.getByRole('slider', { name: 'Точка графика' });
+  await point.press('End');
+  await expect(time).toHaveAttribute('datetime', utc(observed[0].end));
+  await point.press('ArrowLeft');
+  await expect(time).toHaveAttribute('datetime', utc(observed[0].end - 15));
+  await expect(values).toHaveText(['28%', '42%', '39%']);
+  await expect(dialog.locator('.u-legend')).toContainText('28%');
+  await page.evaluate(() => window.dispatchEvent(new Event('sovagridthemechange')));
+  await expect(time).toHaveAttribute('datetime', utc(observed[0].end - 15));
+  await expect(point).toBeFocused();
+
   await dialog.getByRole('combobox', { name: 'Период', exact: true }).selectOption('6h');
+  try {
+    await expect(time).toBeHidden();
+    await expect(downloadButton).toBeDisabled();
+  } finally {
+    releaseRange();
+  }
   await expect(dialog.locator('.uplot canvas')).toBeVisible();
   await expect.poll(() => observed.map(({ period }) => period)).toEqual(['1h', '6h']);
   expect(observed.every(({ id }) => id === server.id)).toBe(true);
+  await expect(time).toHaveAttribute('datetime', utc(observed[1].end));
+  await expect(downloadButton).toBeEnabled();
+
+  const downloadEvent = page.waitForEvent('download');
+  await downloadButton.click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe(`sovagrid-metrics-${server.id}-6h.csv`);
+  const rows = (await readFile(await download.path(), 'utf8')).split('\r\n');
+  expect(rows[0]).toBe('timestamp_utc,cpu_percent,memory_percent,disk_percent');
+  expect(rows).toContain(`${utc(observed[1].middle)},0,,`);
+  expect(rows.at(-2)).toBe(`${utc(observed[1].end)},38,52,39`);
   await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   await dialog.getByRole('button', { name: 'Обновить графики' }).click();
   await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('Источник подробных метрик ещё не подключён.');
   await expect(dialog.locator('.uplot')).toHaveCount(0);
+  await expect(time).toBeHidden();
+  await expect(downloadButton).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Обновить графики' }).click();
+  await expect(dialog.locator('#detailedMetricsStatus')).toHaveText('За этот период пока нет измерений.');
+  await expect(downloadButton).toBeDisabled();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
 });

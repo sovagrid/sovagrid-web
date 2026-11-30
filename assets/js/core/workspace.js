@@ -168,48 +168,33 @@ async function refresh() {
   } finally { if (current()) $("refreshButton").disabled = false; }
 }
 
-function renderSidebar() {
-  const list = $("serverList");
-  list.replaceChildren();
-  $("serverCount").textContent = String(state.servers.length);
-  for (const server of state.servers) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = `server-item ${server.online ? "online" : server.last_seen ? "offline" : ""} ${String(server.id) === String(state.selectedId) ? "active" : ""}`;
-    button.setAttribute("aria-current", String(server.id) === String(state.selectedId) ? "page" : "false");
-    const dot = document.createElement("span"); dot.className = "server-dot"; dot.setAttribute("aria-hidden", "true");
-    const name = document.createElement("span"); name.textContent = String(server.name || `Сервер ${server.id}`);
-    button.append(dot, name);
-    button.addEventListener("click", () => {
-      const notice = $("sshLandingNotice");
-      if (notice) { notice.hidden = true; notice.textContent = ""; }
-      if (String(state.selectedId) !== String(server.id)) {
-        if (globalThis.filesHasUnsavedChanges?.()) {
-          setView("files");
-          globalThis.filesWarnUnsavedChanges?.();
-          return;
-        }
-        globalThis.filesReset?.();
-        globalThis.journalReset?.();
-        globalThis.containerLogsReset?.();
-        globalThis.containerActionReset?.();
-        globalThis.containerAlertsReset?.();
-        globalThis.filesystemAlertsReset?.();
-      }
-      state.selectedId = server.id;
-      if (state.view === "vpn") state.vpnTargetId = server.id;
-      globalThis.processInventorySelectedServer?.(state.selectedId);
-      globalThis.containerLogsSelectedServer?.(state.selectedId);
-      globalThis.containerActionSelectedServer?.(state.selectedId);
-      globalThis.containerAlertsSelectedServer?.(state.selectedId);
-      globalThis.filesystemAlertsSelectedServer?.(state.selectedId);
-      globalThis.serviceControlSelectedServer?.(state.selectedId);
-      globalThis.maintenanceSelectedServer?.(state.selectedId);
-      globalThis.checksSelectedServer?.(state.selectedId);
-      renderSidebar(); renderServer(server); renderHistory([]); renderJobs(); renderEvents(); refresh();
-    });
-    list.append(button);
+function selectSidebarServer(server) {
+  const notice = $("sshLandingNotice");
+  if (notice) { notice.hidden = true; notice.textContent = ""; }
+  if (String(state.selectedId) !== String(server.id)) {
+    if (globalThis.filesHasUnsavedChanges?.()) {
+      setView("files");
+      globalThis.filesWarnUnsavedChanges?.();
+      return;
+    }
+    globalThis.filesReset?.();
+    globalThis.journalReset?.();
+    globalThis.containerLogsReset?.();
+    globalThis.containerActionReset?.();
+    globalThis.containerAlertsReset?.();
+    globalThis.filesystemAlertsReset?.();
   }
+  state.selectedId = server.id;
+  if (state.view === "vpn") state.vpnTargetId = server.id;
+  globalThis.processInventorySelectedServer?.(state.selectedId);
+  globalThis.containerLogsSelectedServer?.(state.selectedId);
+  globalThis.containerActionSelectedServer?.(state.selectedId);
+  globalThis.containerAlertsSelectedServer?.(state.selectedId);
+  globalThis.filesystemAlertsSelectedServer?.(state.selectedId);
+  globalThis.serviceControlSelectedServer?.(state.selectedId);
+  globalThis.maintenanceSelectedServer?.(state.selectedId);
+  globalThis.checksSelectedServer?.(state.selectedId);
+  renderSidebar(); renderServer(server); renderHistory([]); renderJobs(); renderEvents(); refresh();
 }
 
 const viewLabels = {

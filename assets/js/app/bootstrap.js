@@ -19,6 +19,7 @@ document.addEventListener("keydown", (event) => {
   setNavigationExpanded(false);
   $("navToggle")?.focus?.();
 });
+bindServerFilters();
 $("refreshButton").addEventListener("click", refresh);
 $("addServerButton").addEventListener("click", openAddServer);
 $("emptyAddButton").addEventListener("click", openAddServer);

@@ -251,6 +251,7 @@ function logout(revoke = true) {
   globalThis.maintenanceReset?.();
   state.view = "overview";
   state.firstLoad = true;
+  resetServerFilters();
   state.startTelegram = null;
   state.startTelegramLoading = false;
   state.pendingCommand = "";
