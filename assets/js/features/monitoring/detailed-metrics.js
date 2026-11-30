@@ -4,6 +4,10 @@
 "use strict";
 
 const DETAILED_TARGET = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const detailedWindowTime = new Intl.DateTimeFormat("ru", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+  timeZoneName: "short",
+});
 let detailedMetrics = null;
 
 function detailedMetricsClearChart(context) {
@@ -45,6 +49,43 @@ function detailedMetricsSelectionChanged() {
 function detailedMetricsCurrent(context) {
   return detailedMetrics === context && state.selectedId === context.id &&
     state.token === context.token && state.base === context.base;
+}
+
+function renderDetailedMetricsWindow(context) {
+  const { result, historyAvailable, requestedEnd, controller } = context;
+  $("detailedMetricsWindow").hidden = !result;
+  if (result) {
+    for (const [id, timestamp] of [["detailedMetricsStart", result.start], ["detailedMetricsEnd", result.end]]) {
+      const time = $(id);
+      const date = new Date(timestamp * 1000);
+      time.dateTime = date.toISOString();
+      time.textContent = detailedWindowTime.format(date);
+    }
+  }
+  $("detailedMetricsNavigation").hidden = !historyAvailable;
+  $("detailedMetricsOlder").disabled = !!controller || !result || result.start < result.earliestEnd;
+  $("detailedMetricsNewer").disabled = !!controller || !result || requestedEnd === null;
+  $("detailedMetricsCurrent").disabled = !!controller || requestedEnd === null;
+}
+
+function moveDetailedMetricsWindow(direction) {
+  const context = detailedMetrics;
+  if (!context || !detailedMetricsCurrent(context) || context.controller || !context.historyAvailable) return;
+  const result = context.result;
+  if (direction === "older") {
+    if (!result || result.start < result.earliestEnd) return;
+    context.requestedEnd = result.start;
+  } else {
+    if (context.requestedEnd === null) return;
+    if (direction === "current") {
+      context.requestedEnd = null;
+    } else {
+      if (!result) return;
+      const nextEnd = result.end + (result.end - result.start);
+      context.requestedEnd = nextEnd < context.currentEnd ? nextEnd : null;
+    }
+  }
+  void loadDetailedMetrics();
 }
 
 function renderDetailedMetricsSummary(values) {
@@ -136,7 +177,8 @@ function exportDetailedMetrics() {
   const anchor = document.createElement("a");
   const url = URL.createObjectURL(file);
   anchor.href = url;
-  anchor.download = `sovagrid-metrics-${context.id}-${context.result.period}.csv`;
+  const suffix = context.requestedEnd === null ? "" : `-${context.result.end}`;
+  anchor.download = `sovagrid-metrics-${context.id}-${context.result.period}${suffix}.csv`;
   anchor.hidden = true;
   document.body.append(anchor);
   try {
@@ -152,34 +194,48 @@ async function loadDetailedMetrics() {
   if (!context) return;
   const period = $("detailedMetricsPeriod").value;
   if (!Object.hasOwn(DETAILED_PERIODS, period)) return;
+  const requestedEnd = context.requestedEnd;
+  const query = new URLSearchParams({ period });
+  if (requestedEnd !== null) query.set("end", String(requestedEnd));
   context.controller?.abort();
   const controller = new AbortController();
   context.controller = controller;
   context.result = null;
   context.pointIndex = null;
   detailedMetricsClearChart(context);
+  renderDetailedMetricsWindow(context);
   $("detailedMetricsSetup").hidden = true;
   $("detailedMetricsStatus").textContent = "Загружаем историю…";
   const current = () => detailedMetricsCurrent(context) && context.controller === controller;
   try {
-    const payload = await request(`/api/v1/servers/${encodeURIComponent(context.id)}/metrics/detailed?period=${period}`,
+    const payload = await request(`/api/v1/servers/${encodeURIComponent(context.id)}/metrics/detailed?${query}`,
       { signal: controller.signal, redirect: "error" });
     if (!current()) return;
-    const result = alignDetailedMetrics(payload, context.id, period);
+    const result = alignDetailedMetrics(payload, context.id, period, requestedEnd);
     context.result = result;
+    context.historyAvailable = result.earliestEnd !== null;
+    if (requestedEnd === null) context.currentEnd = result.end;
     $("detailedMetricsStatus").textContent = result.latestIndex < 0 ? "За этот период пока нет измерений." : "";
     detailedMetricsChart(context);
   } catch (error) {
     if (!current()) return;
     context.result = null;
     detailedMetricsClearChart(context);
-    $("detailedMetricsSetup").hidden = !([404, 503].includes(error.status) && hubCanGlobalAdmin());
-    $("detailedMetricsStatus").textContent = [404, 503].includes(error.status) ?
-      "Источник подробных метрик ещё не подключён." : error.status === 403 ? "Доступ к серверу изменился." :
-        error.status === 429 ? "Источник занят. Повторите запрос через несколько секунд." :
-          "Не удалось получить подробные метрики. Попробуйте обновить графики.";
+    $("detailedMetricsSetup").hidden = !(error.status === 503 && hubCanGlobalAdmin());
+    const messages = {
+      403: "Доступ к серверу изменился.",
+      404: "Сервер больше недоступен. Обновите список серверов.",
+      429: "Источник занят. Повторите запрос через несколько секунд.",
+      503: "Источник подробных метрик ещё не подключён.",
+    };
+    $("detailedMetricsStatus").textContent = error.status === 400 && requestedEnd !== null ?
+      "Этот период недоступен. Вернитесь к текущему периоду." :
+      messages[error.status] ?? "Не удалось получить подробные метрики. Попробуйте обновить графики.";
   } finally {
-    if (current()) context.controller = null;
+    if (current()) {
+      context.controller = null;
+      renderDetailedMetricsWindow(context);
+    }
   }
 }
 
@@ -188,6 +244,7 @@ function openDetailedMetrics() {
   if (!state.token || !server || !DETAILED_TARGET.test(server.id) || detailedMetrics) return;
   detailedMetrics = {
     id: server.id, token: state.token, base: state.base, controller: null, chart: null, result: null, pointIndex: null,
+    historyAvailable: false, requestedEnd: null, currentEnd: null,
   };
   $("detailedMetricsServer").textContent = server.name || server.id;
   $("detailedMetricsPeriod").value = "1h";
@@ -197,7 +254,14 @@ function openDetailedMetrics() {
 
 $("detailedMetricsOpen")?.addEventListener("click", openDetailedMetrics);
 $("detailedMetricsClose")?.addEventListener("click", detailedMetricsReset);
-$("detailedMetricsPeriod")?.addEventListener("change", () => { void loadDetailedMetrics(); });
+$("detailedMetricsPeriod")?.addEventListener("change", () => {
+  if (!detailedMetrics) return;
+  detailedMetrics.requestedEnd = null;
+  void loadDetailedMetrics();
+});
+$("detailedMetricsOlder")?.addEventListener("click", () => moveDetailedMetricsWindow("older"));
+$("detailedMetricsNewer")?.addEventListener("click", () => moveDetailedMetricsWindow("newer"));
+$("detailedMetricsCurrent")?.addEventListener("click", () => moveDetailedMetricsWindow("current"));
 $("detailedMetricsReload")?.addEventListener("click", () => { void loadDetailedMetrics(); });
 $("detailedMetricsExport")?.addEventListener("click", exportDetailedMetrics);
 $("detailedMetricsDialog")?.addEventListener("close", () => {

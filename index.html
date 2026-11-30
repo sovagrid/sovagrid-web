@@ -20,7 +20,7 @@
   <script src="assets/js/features/install/install.js?v=3" defer></script>
   <link rel="stylesheet" href="vendor/xterm.css?v=1">
   <link rel="stylesheet" href="vendor/uplot.css?v=1.6.32">
-  <link rel="stylesheet" href="assets/css/features/detailed-metrics.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/detailed-metrics.css?v=5">
   <link rel="stylesheet" href="assets/css/core/styles.css?v=4">
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=4">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
@@ -55,8 +55,8 @@
   <script src="assets/js/features/monitoring/metric-chart.js?v=2" defer></script>
   <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
-  <script src="assets/js/features/monitoring/detailed-metrics-data.js?v=2" defer></script>
-  <script src="assets/js/features/monitoring/detailed-metrics.js?v=4" defer></script>
+  <script src="assets/js/features/monitoring/detailed-metrics-data.js?v=3" defer></script>
+  <script src="assets/js/features/monitoring/detailed-metrics.js?v=5" defer></script>
   <script src="assets/js/features/monitoring/source-wizard.js?v=2" defer></script>
   <script src="assets/js/features/monitoring/managed-deploy.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
@@ -1045,11 +1045,19 @@
     <div class="detailed-metrics-controls">
       <div class="detailed-metrics-period">
         <label for="detailedMetricsPeriod">Период</label>
-        <select id="detailedMetricsPeriod"><option value="1h">Последний час</option><option value="6h">Последние 6 часов</option><option value="24h">Последние 24 часа</option><option value="7d">Последние 7 дней</option></select>
+        <select id="detailedMetricsPeriod"><option value="1h">1 час</option><option value="6h">6 часов</option><option value="24h">24 часа</option><option value="7d">7 дней</option></select>
       </div>
       <button id="detailedMetricsReload" class="secondary-button" type="button">Обновить графики</button>
       <button id="detailedMetricsExport" class="secondary-button" type="button" disabled>Скачать CSV</button>
     </div>
+    <div id="detailedMetricsNavigation" class="detailed-metrics-navigation" role="group" aria-label="Навигация по истории" hidden>
+      <button id="detailedMetricsOlder" class="secondary-button" type="button" disabled>Предыдущий период</button>
+      <button id="detailedMetricsNewer" class="secondary-button" type="button" disabled>Следующий период</button>
+      <button id="detailedMetricsCurrent" class="secondary-button" type="button" disabled>К текущему периоду</button>
+    </div>
+    <p id="detailedMetricsWindow" class="detailed-metrics-window" aria-live="polite" hidden>
+      <time id="detailedMetricsStart"></time> — <time id="detailedMetricsEnd"></time>
+    </p>
     <p id="detailedMetricsStatus" class="detailed-metrics-status" role="status"></p>
     <button id="detailedMetricsSetup" class="secondary-button" type="button" hidden>Настроить Prometheus</button>
     <div id="detailedMetricsChart" class="detailed-metrics-chart" aria-label="История CPU, памяти и диска в процентах" hidden></div>

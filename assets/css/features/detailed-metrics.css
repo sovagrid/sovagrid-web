@@ -71,6 +71,23 @@ dialog.detailed-metrics p.detailed-metrics-server:not(.form-error) {
   gap: 12px;
 }
 
+.detailed-metrics-navigation:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+dialog.detailed-metrics p.detailed-metrics-window:not(.form-error) {
+  color: var(--sg-muted);
+  font-variant-numeric: tabular-nums;
+  margin: 12px 0 0;
+}
+
+.detailed-metrics-window time {
+  display: inline-block;
+}
+
 .detailed-metrics-period {
   display: grid;
   gap: 6px;

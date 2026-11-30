@@ -33,6 +33,23 @@ test('period summary uses zero measurements and leaves missing measurements out'
   assert.equal(context.summarizeDetailedValues([null, null]), null);
 });
 
+test('historical payload must match the requested end snapped to the period grid', () => {
+  const target = '11111111-1111-4111-8111-111111111111';
+  const payload = {
+    server_id: target, period: '1h', start: 3600, end: 7200, step_seconds: 15, earliest_end: 7207,
+    series: { cpu_percent: [], memory_percent: [], disk_percent: [] },
+  };
+  const result = context.alignDetailedMetrics(payload, target, '1h', 7211);
+  assert.equal(result.start, 3600);
+  assert.equal(result.end, 7200);
+  assert.equal(result.earliestEnd, 7207);
+  assert.throws(() => context.alignDetailedMetrics(payload, target, '1h', 7230), /INVALID_RESPONSE/);
+  assert.throws(() => context.alignDetailedMetrics({ ...payload, earliest_end: undefined }, target, '1h', 7211),
+    /INVALID_RESPONSE/);
+  assert.throws(() => context.alignDetailedMetrics({ ...payload, earliest_end: '7207' }, target, '1h'),
+    /INVALID_RESPONSE/);
+});
+
 test('CSV preserves the query window, UTC timestamps, zeros and gaps', () => {
   const target = '11111111-1111-4111-8111-111111111111';
   const metric = { server_id: target, period: '1h', start: 0, end: 3600, step_seconds: 15,

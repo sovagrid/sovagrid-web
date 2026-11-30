@@ -12,12 +12,15 @@ const DETAILED_SERIES = [
   ["disk_percent", "Диск", "--sg-plot-disk"],
 ];
 
-function alignDetailedMetrics(payload, serverId, period) {
+function alignDetailedMetrics(payload, serverId, period, requestedEnd = null) {
   const [seconds, step] = DETAILED_PERIODS[period];
   const start = payload?.start, end = payload?.end;
+  const earliestEnd = payload?.earliest_end ?? null;
   if (!payload || payload.server_id !== serverId || payload.period !== period || payload.step_seconds !== step ||
       !Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(end) ||
       end > 8_640_000_000_000 || end - start !== seconds || !payload.series ||
+      (earliestEnd !== null && (!Number.isSafeInteger(earliestEnd) || earliestEnd < 0 || earliestEnd >= end + step)) ||
+      (requestedEnd !== null && (earliestEnd === null || Math.floor(requestedEnd / step) * step !== end)) ||
       Object.keys(payload.series).length !== DETAILED_SERIES.length) {
     throw new Error("INVALID_RESPONSE");
   }
@@ -41,7 +44,7 @@ function alignDetailedMetrics(payload, serverId, period) {
     latestIndex = Math.max(latestIndex, previous);
     return values;
   });
-  return { data: [grid, ...series], latestIndex, period };
+  return { data: [grid, ...series], latestIndex, period, start, end, earliestEnd };
 }
 
 function summarizeDetailedValues(values) {

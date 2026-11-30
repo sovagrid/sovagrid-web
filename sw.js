@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v109`;
+const CACHE = `${CACHE_PREFIX}v110`;
 const SHELL = [
   "/",
   "/index.html",
@@ -18,7 +18,7 @@ const SHELL = [
   "/assets/js/features/install/install.js?v=3",
   "/vendor/xterm.css?v=1",
   "/vendor/uplot.css?v=1.6.32",
-  "/assets/css/features/detailed-metrics.css?v=4",
+  "/assets/css/features/detailed-metrics.css?v=5",
   "/assets/css/core/styles.css?v=4",
   "/assets/css/features/workspace.css?v=4",
   "/assets/css/features/vpn.css?v=3",
@@ -53,8 +53,8 @@ const SHELL = [
   "/assets/js/features/monitoring/metric-chart.js?v=2",
   "/assets/js/features/monitoring/overview.js?v=3",
   "/assets/js/features/monitoring/history-chart.js?v=1",
-  "/assets/js/features/monitoring/detailed-metrics-data.js?v=2",
-  "/assets/js/features/monitoring/detailed-metrics.js?v=4",
+  "/assets/js/features/monitoring/detailed-metrics-data.js?v=3",
+  "/assets/js/features/monitoring/detailed-metrics.js?v=5",
   "/assets/js/features/monitoring/source-wizard.js?v=2",
   "/assets/js/features/monitoring/managed-deploy.js?v=2",
   "/assets/js/features/events/incidents.js?v=1",

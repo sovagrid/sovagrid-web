@@ -46,6 +46,7 @@ test('a viewer inspects a point and exports the current history period', async (
   const dialog = page.getByRole('dialog', { name: 'Подробные графики' });
   await expect(dialog.locator('#detailedMetricsServer')).toHaveText(server.name);
   await expect(dialog.locator('.uplot canvas')).toBeVisible();
+  await expect(dialog.getByRole('group', { name: 'Навигация по истории' })).toBeHidden();
   const utc = (timestamp) => new Date(timestamp * 1000).toISOString();
   const time = dialog.locator('#detailedMetricsPointTime');
   const values = dialog.locator('#detailedMetricsLatest dd');
@@ -126,6 +127,86 @@ test('a viewer inspects a point and exports the current history period', async (
   await expect(downloadButton).toBeDisabled();
   await dialog.getByRole('button', { name: 'Закрыть' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('a viewer pages through history at the same resolution and can return to the present', async ({ page }) => {
+  const seconds = 3600, step = 15;
+  const currentEnd = Math.floor(Date.now() / 1000 / step) * step;
+  const earliest = currentEnd - 2 * seconds;
+  const observed = [];
+  let delayed;
+  let release;
+  const waitForPrevious = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/v1/servers/*/metrics/detailed?*', async (route) => {
+    const url = new URL(route.request().url());
+    const serverId = url.pathname.split('/')[4];
+    const endParam = url.searchParams.get('end');
+    const end = endParam === null ? currentEnd : Number(endParam);
+    const call = observed.push({ endParam, period: url.searchParams.get('period') });
+    if (call === 2) {
+      delayed = true;
+      await waitForPrevious;
+    }
+    if (call === 6) return route.fulfill({ status: 400, json: { error: 'End is out of bounds' } });
+    if (call === 8) return route.fulfill({ status: 404, json: { error: 'Server not found' } });
+    return route.fulfill({ json: {
+      server_id: serverId, period: '1h', start: end - seconds, end, step_seconds: step, earliest_end: earliest,
+      series: { cpu_percent: end === earliest ? [] : [[end, call]], memory_percent: [], disk_percent: [] },
+    } });
+  });
+  const server = await dashboardForViewer(page);
+  await page.getByRole('button', { name: 'Подробные графики' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Подробные графики' });
+  const previous = dialog.getByRole('button', { name: 'Предыдущий период' });
+  const next = dialog.getByRole('button', { name: 'Следующий период' });
+  const current = dialog.getByRole('button', { name: 'К текущему периоду' });
+  const download = dialog.getByRole('button', { name: 'Скачать CSV' });
+  const status = dialog.locator('#detailedMetricsStatus');
+  const start = dialog.locator('#detailedMetricsStart'), end = dialog.locator('#detailedMetricsEnd');
+  const utc = (timestamp) => new Date(timestamp * 1000).toISOString();
+  await expect(start).toHaveAttribute('datetime', utc(currentEnd - seconds));
+  await expect(end).toHaveAttribute('datetime', utc(currentEnd));
+  await expect(next).toBeDisabled();
+  await expect(current).toBeDisabled();
+  await previous.click();
+  try {
+    await expect.poll(() => delayed).toBe(true);
+    await expect(start).toBeHidden();
+    await expect(download).toBeDisabled();
+    await expect(previous).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(start).toHaveAttribute('datetime', utc(earliest));
+  await expect(end).toHaveAttribute('datetime', utc(currentEnd - seconds));
+  const downloadEvent = page.waitForEvent('download');
+  await download.click();
+  const file = await downloadEvent;
+  expect(file.suggestedFilename()).toBe(`sovagrid-metrics-${server.id}-1h-${currentEnd - seconds}.csv`);
+  expect((await readFile(await file.path(), 'utf8')).split('\r\n').at(-2)).toBe(`${utc(currentEnd - seconds)},2,,`);
+  await previous.click();
+  await expect(end).toHaveAttribute('datetime', utc(earliest));
+  await expect(status).toHaveText('За этот период пока нет измерений.');
+  await expect(previous).toBeDisabled();
+  await expect(download).toBeDisabled();
+  await next.click();
+  await expect(end).toHaveAttribute('datetime', utc(currentEnd - seconds));
+  await next.click();
+  await expect(end).toHaveAttribute('datetime', utc(currentEnd));
+  await previous.click();
+  await expect(status).toHaveText('Этот период недоступен. Вернитесь к текущему периоду.');
+  await expect(download).toBeDisabled();
+  await current.click();
+  await expect(end).toHaveAttribute('datetime', utc(currentEnd));
+  await dialog.getByRole('button', { name: 'Обновить графики' }).click();
+  await expect(status).toHaveText('Сервер больше недоступен. Обновите список серверов.');
+  await expect(start).toBeHidden();
+  await expect(dialog.locator('#detailedMetricsSetup')).toBeHidden();
+  expect(observed).toEqual([
+    null, String(currentEnd - seconds), String(earliest), String(currentEnd - seconds),
+    null, String(currentEnd - seconds), null, null,
+  ].map((endParam) => ({ period: '1h', endParam })));
+  await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
 });
 
 test('the main dashboard chart draws actual time and percentage ticks', async ({ page, isMobile }, testInfo) => {
