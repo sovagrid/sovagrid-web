@@ -68,7 +68,7 @@ test('process table and new asset versions are included in the offline shell', (
   assertHTMLShellAsset('styles.css');
   assert.match(html, /assets\/js\/app\/bootstrap\.js\?v=4/);
   assert.match(shell, /sovagrid-shell:\$\{encodeURIComponent\(BASE\)\}:/);
-  assert.match(shell, /\$\{CACHE_PREFIX\}v107/);
+  assert.match(shell, /\$\{CACHE_PREFIX\}v108/);
   assert.match(html, /checks\.js\?v=5/);
   assert.match(shell, /checks\.js\?v=5/);
 

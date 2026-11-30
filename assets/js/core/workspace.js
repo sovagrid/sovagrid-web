@@ -53,15 +53,7 @@ async function refresh() {
       }
     }
     if (oldSelection !== state.selectedId) renderHistory([]);
-    globalThis.processInventorySelectedServer?.(state.selectedId);
-    globalThis.containerLogsSelectedServer?.(state.selectedId);
-    globalThis.containerActionSelectedServer?.(state.selectedId);
-    globalThis.containerAlertsSelectedServer?.(state.selectedId);
-    globalThis.filesystemAlertsSelectedServer?.(state.selectedId);
-    globalThis.serviceControlSelectedServer?.(state.selectedId);
-    applyHubPermissions();
-    globalThis.maintenanceSelectedServer?.(state.selectedId);
-    globalThis.checksSelectedServer?.(state.selectedId);
+    syncSelectedServerPanels({ refreshPermissions: true });
     renderSidebar();
     renderWorkspace();
     const details = [];
@@ -166,35 +158,6 @@ async function refresh() {
       if (state.view === "overview") $("topProcessesStatus").textContent = "Не удалось обновить список процессов. Показаны последние полученные данные.";
     }
   } finally { if (current()) $("refreshButton").disabled = false; }
-}
-
-function selectSidebarServer(server) {
-  const notice = $("sshLandingNotice");
-  if (notice) { notice.hidden = true; notice.textContent = ""; }
-  if (String(state.selectedId) !== String(server.id)) {
-    if (globalThis.filesHasUnsavedChanges?.()) {
-      setView("files");
-      globalThis.filesWarnUnsavedChanges?.();
-      return;
-    }
-    globalThis.filesReset?.();
-    globalThis.journalReset?.();
-    globalThis.containerLogsReset?.();
-    globalThis.containerActionReset?.();
-    globalThis.containerAlertsReset?.();
-    globalThis.filesystemAlertsReset?.();
-  }
-  state.selectedId = server.id;
-  if (state.view === "vpn") state.vpnTargetId = server.id;
-  globalThis.processInventorySelectedServer?.(state.selectedId);
-  globalThis.containerLogsSelectedServer?.(state.selectedId);
-  globalThis.containerActionSelectedServer?.(state.selectedId);
-  globalThis.containerAlertsSelectedServer?.(state.selectedId);
-  globalThis.filesystemAlertsSelectedServer?.(state.selectedId);
-  globalThis.serviceControlSelectedServer?.(state.selectedId);
-  globalThis.maintenanceSelectedServer?.(state.selectedId);
-  globalThis.checksSelectedServer?.(state.selectedId);
-  renderSidebar(); renderServer(server); renderHistory([]); renderJobs(); renderEvents(); refresh();
 }
 
 const viewLabels = {
