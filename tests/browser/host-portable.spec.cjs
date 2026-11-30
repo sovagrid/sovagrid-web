@@ -22,7 +22,7 @@ const receipt = { protocol: 'sovagrid-portable-host-receipt-v1', host_archive_id
   exported_configs: { hub: 'sha256:' + sha('1'), web: 'sha256:' + sha('2') },
   rootfs_sha256: { hub: sha('5'), web: sha('6') }, active_units: [], unit_hashes: {} };
 
-test('phone and desktop download a verified portable image with one-use same-origin cookie', async ({ page }) => {
+test('phone and desktop download a verified portable image with one-use same-origin cookie', async ({ page, baseURL }) => {
   let grants = 0;
   const grantToken = crypto.randomBytes(16).toString('hex');
   await page.context().route('**/api/v1/host-backups/**', async (route) => {
@@ -55,7 +55,7 @@ test('phone and desktop download a verified portable image with one-use same-ori
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
@@ -73,7 +73,7 @@ test('phone and desktop download a verified portable image with one-use same-ori
   await images.getByRole('link', { name: 'Скачать' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('images.tar');
-  expect(download.url()).toBe('http://127.0.0.1:8900' + prefix + '/operations/' + id + '/portable/download/images');
+  expect(download.url()).toBe(new URL(`${prefix}/operations/${id}/portable/download/images`, baseURL).href);
   expect(fs.readFileSync(await download.path(), 'utf8')).toBe('disposable-image-archive');
   expect(grants).toBe(1);
   const replay = await page.context().request.get(download.url());
@@ -86,7 +86,7 @@ test('phone and desktop download a verified portable image with one-use same-ori
 
   await page.reload();
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

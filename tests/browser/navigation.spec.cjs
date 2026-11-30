@@ -4,10 +4,10 @@
 const { test, expect } = require('@playwright/test');
 const { openSection } = require('./helpers/navigation.cjs');
 
-test('desktop navigation stays visible while phone navigation opens, dismisses and closes after selection', async ({ page }) => {
+test('desktop navigation stays visible while phone navigation opens, dismisses and closes after selection', async ({ page, baseURL }) => {
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

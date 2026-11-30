@@ -13,7 +13,7 @@ function hostKey(seed) {
     fingerprint: `SHA256:${createHash('sha256').update(blob).digest('base64').replace(/=+$/, '')}` };
 }
 
-test('VPN ProxyJump reviews two keys, confirms WireGuard and rejects a changed route', async ({ page }) => {
+test('VPN ProxyJump reviews two keys, confirms WireGuard and rejects a changed route', async ({ page, baseURL }) => {
   const jump = { host: 'relay.example', port: 2201, ...hostKey(1) };
   const target = { host: '127.0.0.1', port: 2222, ...hostKey(2) };
   const jumpSecret = 'disposable-relay-passphrase';
@@ -63,7 +63,7 @@ test('VPN ProxyJump reviews two keys, confirms WireGuard and rejects a changed r
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

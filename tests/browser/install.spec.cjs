@@ -4,21 +4,21 @@
 const { test, expect } = require('@playwright/test');
 const { logout } = require('./helpers/navigation.cjs');
 
-async function login(page, username) {
+async function login(page, baseURL, username) {
   await page.locator('#hubLoginMode').click();
   await expect(page.locator('#hubLoginMode')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill(username);
   await page.locator('#password').fill(`fixture-${username}-passphrase`);
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
 }
 
-test('install guidance is accessible before login and for every role in both phone themes', async ({ page }, info) => {
+test('install guidance is accessible before login and for every role in both phone themes', async ({ page, baseURL }, info) => {
   await page.goto('/');
   const entry = page.locator('#loginView [data-install-open]');
   await entry.click(); await expect(page.locator('#installDialog')).toBeVisible();
-  await expect(page.locator('#installOrigin')).toHaveText('http://127.0.0.1:8900/sovagrid/monitoring/');
+  await expect(page.locator('#installOrigin')).toHaveText(new URL('/sovagrid/monitoring/', baseURL).href);
   await expect(page.locator('#installConnection')).toContainText('само SSH-соединение не создаёт');
   if (info.project.name === 'webkit-phone') {
     await expect(page.locator('#installGuideTitle')).toContainText('iPhone или iPad');
@@ -29,7 +29,7 @@ test('install guidance is accessible before login and for every role in both pho
   await page.keyboard.press('Escape'); await expect(page.locator('#installDialog')).toBeHidden();
   await expect(entry).toBeFocused();
   for (const username of ['owner', 'operator', 'reader']) {
-    await login(page, username);
+    await login(page, baseURL, username);
     await page.locator('#appView [data-install-open]').click();
     await expect(page.locator('#installDialog')).toBeVisible();
     await page.locator('#installDone').click();
@@ -73,21 +73,24 @@ test('custom button invokes a captured browser event only on click and waits for
   await expect(page.locator('#installTitle')).toHaveText('SovaGrid добавлен на устройство');
 });
 
-test('configured path opens the same full panel and shows its PWA address', async ({ page }) => {
+test('configured path opens the same full panel and shows its PWA address', async ({ page, baseURL }) => {
   await page.goto('/sovagrid/monitoring/');
   await expect(page.locator('#loginView')).toBeVisible();
   await expect(page.locator('#sshLoginMode')).toHaveAttribute('aria-selected', 'true');
   await page.locator('#loginView [data-install-open]').click();
-  await expect(page.locator('#installOrigin')).toHaveText('http://127.0.0.1:8900/sovagrid/monitoring/');
+  await expect(page.locator('#installOrigin')).toHaveText(new URL('/sovagrid/monitoring/', baseURL).href);
   const manifest = await page.evaluate(async () => (await fetch('manifest.webmanifest')).json());
   expect(new URL(manifest.start_url, page.url()).pathname).toBe('/sovagrid/monitoring/');
 });
 
 test.describe('PWA launch route after a configurable path', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('Chromium parses the custom-path manifest and opens the stable offline shell', async ({ page, context }, info) => {
+  test('Chromium parses the custom-path manifest and opens the stable offline shell', async ({ page, context, baseURL }, info) => {
     test.skip(info.project.name !== 'chromium-desktop', 'manifest inspection uses Chromium DevTools');
-    const origin = 'http://localhost:8900';
+    // The fixture uses localhost to model the public listener with an untouched root.
+    const publicURL = new URL(baseURL);
+    publicURL.hostname = 'localhost';
+    const { origin } = publicURL;
     await page.goto(origin + '/ops/monitoring/');
     await expect(page.locator('#loginView')).toBeVisible();
     await page.locator('#loginView [data-install-open]').click();
@@ -119,12 +122,12 @@ test.describe('PWA launch route after a configurable path', () => {
 
 test.describe('actual public service worker cache', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('manifest, icons and offline shell do not cache authenticated API traffic', async ({ page, request, context }, info) => {
+  test('manifest, icons and offline shell do not cache authenticated API traffic', async ({ page, request, context, baseURL }, info) => {
     test.skip(info.project.name !== 'chromium-desktop', 'actual service-worker cache proof runs on Chromium');
     await page.goto('/sovagrid/monitoring/');
     await page.evaluate(() => navigator.serviceWorker.ready);
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    await login(page, 'reader');
+    await login(page, baseURL, 'reader');
     const keys = await page.evaluate(async () => {
       const names = await caches.keys();
       return Promise.all(names.map(async (name) => ({ name, urls: (await (await caches.open(name)).keys()).map((r) => r.url) })));

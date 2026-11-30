@@ -4,7 +4,7 @@
 const { test, expect } = require('@playwright/test');
 const { openSection } = require('./helpers/navigation.cjs');
 
-test('entered Ubuntu host reviews plain WireGuard, confirms install, and recovers explicitly', async ({ page }) => {
+test('entered Ubuntu host reviews plain WireGuard, confirms install, and recovers explicitly', async ({ page, baseURL }) => {
   const fingerprint = `SHA256:${'A'.repeat(43)}`;
   const host = 'wg.example', port = 2202, secret = 'disposable-wg-ssh-password';
   const scope = { protocol: 1, scope: 'entered_target', host, port,
@@ -44,7 +44,7 @@ test('entered Ubuntu host reviews plain WireGuard, confirms install, and recover
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

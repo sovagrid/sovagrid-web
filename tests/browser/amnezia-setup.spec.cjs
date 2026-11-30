@@ -24,7 +24,7 @@ const enrollment = { protocol: 1, action: 'enroll_preview', writes: false,
   listen_port: 51820, server_subnet: '10.0.0.0/24',
   host_key_fingerprint: fingerprint, reverify_required: true };
 
-test('Amnezia setup reviews and confirms each stage without storing SSH credentials', async ({ page }) => {
+test('Amnezia setup reviews and confirms each stage without storing SSH credentials', async ({ page, baseURL }) => {
   const requests = [];
   let setup = missing;
   await page.route('**/api/v1/browser-ssh/**', async (route) => {
@@ -55,7 +55,7 @@ test('Amnezia setup reviews and confirms each stage without storing SSH credenti
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
@@ -133,7 +133,7 @@ test('Amnezia setup reviews and confirms each stage without storing SSH credenti
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('Amnezia setup on an entered Ubuntu host pins its own key and binds every stage', async ({ page }) => {
+test('Amnezia setup on an entered Ubuntu host pins its own key and binds every stage', async ({ page, baseURL }) => {
   const requests = [];
   const host = 'vpn.example', port = 2202;
   const scope = { scope: 'entered_target', host, port, host_key_fingerprint: fingerprint };
@@ -166,7 +166,7 @@ test('Amnezia setup on an entered Ubuntu host pins its own key and binds every s
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
@@ -227,7 +227,7 @@ test('Amnezia setup on an entered Ubuntu host pins its own key and binds every s
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('entered Ubuntu host prepares VPN code before Amnezia setup on desktop and phone', async ({ page }) => {
+test('entered Ubuntu host prepares VPN code before Amnezia setup on desktop and phone', async ({ page, baseURL }) => {
   const host = 'vpn.example', port = 2202;
   const scope = { scope: 'entered_target', host, port, host_key_fingerprint: fingerprint };
   const hashes = { source_manifest_sha256: 'a'.repeat(64), candidate_sha256: 'b'.repeat(64),
@@ -257,7 +257,7 @@ test('entered Ubuntu host prepares VPN code before Amnezia setup on desktop and 
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

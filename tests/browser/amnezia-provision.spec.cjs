@@ -4,7 +4,7 @@
 const { test, expect } = require('@playwright/test');
 const { openSection } = require('./helpers/navigation.cjs');
 
-test('entered Ubuntu host prepares source and explicitly creates AmneziaWG 3.1', async ({ page }) => {
+test('entered Ubuntu host prepares source and explicitly creates AmneziaWG 3.1', async ({ page, baseURL }) => {
   const host = 'awg.example', port = 2202, fingerprint = `SHA256:${'A'.repeat(43)}`;
   const secret = 'disposable-provision-ssh-password';
   const scope = { scope: 'entered_target', host, port, host_key_fingerprint: fingerprint };
@@ -52,7 +52,7 @@ test('entered Ubuntu host prepares source and explicitly creates AmneziaWG 3.1',
 
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill('owner');
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();

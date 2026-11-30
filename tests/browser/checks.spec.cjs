@@ -4,11 +4,11 @@
 const { test, expect } = require('@playwright/test');
 const { logout } = require('./helpers/navigation.cjs');
 
-async function login(page, name = 'owner') {
+async function login(page, baseURL, name = 'owner') {
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
   await expect(page.locator('#hubLoginMode')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill(name);
   await page.locator('#password').fill(`fixture-${name}-passphrase`);
   await page.locator('#loginButton').click();
@@ -16,8 +16,8 @@ async function login(page, name = 'owner') {
   await expect(page.locator('#checksList')).toContainText('Fixture HTTPS');
 }
 
-test('checks forms, history and TLS warning work on phone and desktop', async ({ page }, info) => {
-  await login(page);
+test('checks forms, history and TLS warning work on phone and desktop', async ({ page, baseURL }, info) => {
+  await login(page, baseURL);
   const fixture = page.locator('.check-row').filter({ has: page.getByRole('heading', { name: 'Fixture HTTPS', exact: true }) });
   await expect(fixture).toContainText('HTTP 200');
   await expect(fixture.locator('.check-tls-warning')).toContainText('Требуется обновление сертификата');
@@ -82,7 +82,7 @@ test('checks forms, history and TLS warning work on phone and desktop', async ({
   await page.locator('#checkConfirm').click();
   await expect(row).toHaveCount(0);
   await logout(page);
-  await login(page, 'reader');
+  await login(page, baseURL, 'reader');
   await expect(page.locator('#checksAdd')).not.toBeVisible();
   await expect(page.locator('.checks-list button')).toHaveCount(0);
   await fixture.locator('summary').click();

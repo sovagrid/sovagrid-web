@@ -4,11 +4,11 @@
 const { test, expect } = require('@playwright/test');
 const { openNavigation, openSection, logout } = require('./helpers/navigation.cjs');
 
-async function login(page, name = 'owner', password = `fixture-${name}-passphrase`) {
+async function login(page, baseURL, name = 'owner', password = `fixture-${name}-passphrase`) {
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
   await expect(page.locator('#hubLoginMode')).toHaveAttribute('aria-selected', 'true');
-  await page.locator('#hubUrl').fill('http://127.0.0.1:8900');
+  await page.locator('#hubUrl').fill(baseURL);
   await page.locator('#username').fill(name);
   await page.locator('#password').fill(password);
   await page.locator('#loginButton').click();
@@ -25,8 +25,8 @@ async function noOverflow(page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-test('administrator manages accounts through real forms and protects the last administrator', async ({ page }, testInfo) => {
-  await login(page);
+test('administrator manages accounts through real forms and protects the last administrator', async ({ page, baseURL }, testInfo) => {
+  await login(page, baseURL);
   await settings(page);
   await expect(page.locator('#usersAdd')).toBeEnabled();
   const name = `browser-${testInfo.project.name}`;
@@ -70,12 +70,12 @@ test('administrator manages accounts through real forms and protects the last ad
   await page.locator('#userDialogConfirm').click();
   await expect(page.locator('#userDialog')).not.toBeVisible();
   await logout(page);
-  await login(page, name, password);
+  await login(page, baseURL, name, password);
   await expect(page.locator('#sessionIdentity')).toContainText('Оператор');
   await openNavigation(page);
   await expect(page.locator('[data-view="commands"]')).not.toBeVisible();
   await logout(page);
-  await login(page);
+  await login(page, baseURL);
   await settings(page);
   await row.getByRole('button', { name: `Удалить: ${name}`, exact: true }).click();
   await page.locator('#userDialogConfirm').click();
@@ -90,8 +90,8 @@ test('administrator manages accounts through real forms and protects the last ad
   await expect(page.locator('#sessionIdentity')).toContainText('owner');
 });
 
-test('viewer sees monitoring and own settings without administrator controls', async ({ page }, testInfo) => {
-  await login(page, 'reader');
+test('viewer sees monitoring and own settings without administrator controls', async ({ page, baseURL }, testInfo) => {
+  await login(page, baseURL, 'reader');
   await expect(page.locator('#accessNotice')).toContainText('наблюдателя');
   await openNavigation(page);
   for (const view of ['commands', 'journal', 'files', 'telegram', 'audit', 'start']) {
@@ -110,8 +110,8 @@ test('viewer sees monitoring and own settings without administrator controls', a
   await page.screenshot({ path: testInfo.outputPath('viewer-settings.png'), fullPage: true });
 });
 
-test('operator can acknowledge incidents while privileged views stay hidden', async ({ page }) => {
-  await login(page, 'operator');
+test('operator can acknowledge incidents while privileged views stay hidden', async ({ page, baseURL }) => {
+  await login(page, baseURL, 'operator');
   await expect(page.locator('#sessionIdentity')).toContainText('Оператор');
   await openSection(page, 'incidents');
   await expect(page.locator('#eventsList').getByRole('button', { name: 'Подтвердить', exact: true })).toBeVisible();
