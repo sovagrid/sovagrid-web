@@ -5,7 +5,7 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v110`;
+const CACHE = `${CACHE_PREFIX}v111`;
 const SHELL = [
   "/",
   "/index.html",
