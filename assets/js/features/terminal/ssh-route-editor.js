@@ -78,6 +78,18 @@ const sshRouteEditor = (() => {
     } catch { return fallback; }
   }
 
+  function nextHopLoginHint(reviewedHops) {
+    for (const [index, { fields }] of steps.slice(0, reviewedHops).entries()) {
+      const hop = `Переход ${index + 1}.`;
+      if (!serverSetupUsernamePattern.test(fields.username.value.trim()))
+        return `${hop} Введите имя пользователя SSH.`;
+      if (fields.method.value === "private_key") {
+        if (!fields.file.files?.length) return `${hop} Выберите приватный SSH-ключ.`;
+      } else if (!fields.password.value) return `${hop} Введите пароль SSH.`;
+    }
+    return "";
+  }
+
   function renderGuide(visible, routeReviewed, reviewedHops) {
     const jump = directSshJumpEnabled();
     const hops = enabled() ? steps.map(({ fields }, index) =>
@@ -109,8 +121,10 @@ const sshRouteEditor = (() => {
       if (installHelp.textContent !== message) installHelp.textContent = message;
     }
 
+    const loginHint = enabled() && !serverSetup.reviewed ? nextHopLoginHint(reviewedHops) : "";
     let next;
-    if (!routeReviewed) {
+    if (loginHint) next = loginHint;
+    else if (!routeReviewed) {
       const hop = enabled() ? `Переход ${reviewedHops + 1}` : "Промежуточный хост";
       next = `${hop}. Укажите адрес, проверьте SSH-ключ и сверьте отпечаток. Затем введите данные SSH.`;
     } else if (!target) next = "Укажите адрес и SSH-порт цели.";
@@ -259,6 +273,9 @@ const sshRouteEditor = (() => {
       invalidateFrom(steps.indexOf(step) + 1);
     });
     fields.method.addEventListener("change", () => { clearStep(step); render(); });
+    fields.username.addEventListener("input", render);
+    fields.password.addEventListener("input", render);
+    fields.file.addEventListener("change", render);
     serverSetupInvalidate();
     if (focus) fields.host.focus();
   }
@@ -429,7 +446,10 @@ const sshRouteEditor = (() => {
     serverSetupInvalidate();
     $("serverSetupPort").focus();
   });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) clearSecrets(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearSecrets();
+    else if (enabled()) render();
+  });
   globalThis.addEventListener?.("pagehide", clearSecrets);
 
   return { enabled, reset, render, confirmed, matches, readCredentials, wipePayload, clearSecrets,

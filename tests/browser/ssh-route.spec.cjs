@@ -79,14 +79,12 @@ function hopFields(page, index) {
   return (name) => row.locator(`[data-hop="${name}"]`);
 }
 
-async function verifyHop(hop, node) {
+async function verifyHopKey(hop, node) {
   await hop('host').fill(node.host);
   await hop('port').fill(String(node.port));
   await hop('inspect').click();
   await expect(hop('fingerprint')).toHaveText(node.fingerprint);
   await hop('trust').check();
-  await hop('username').fill(node.username);
-  await hop('password').fill(node.password);
 }
 
 test('Add Server verifies two hops and opens the terminal at a reverse-tunnel address', async ({ page, baseURL }, testInfo) => {
@@ -109,12 +107,29 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await expect(second('inspect')).toBeDisabled();
     await expect(page.locator('#serverSetupInspect')).toBeDisabled();
     await expect(first('addressHint')).toContainText('из сети Hub');
-    await expect(page.locator('#sshRouteNext')).toContainText('Переход 1');
-    await verifyHop(first, entry);
-    await expect(page.locator('#sshRouteNext')).toContainText('Переход 2');
+    const guide = page.locator('#sshRouteNext');
+    await expect(guide).toContainText('Переход 1');
+    await verifyHopKey(first, entry);
+    const requestsAfterReview = traces.length;
+    await expect(guide).toHaveText('Переход 1. Введите имя пользователя SSH.');
+    await first('username').fill(entry.username);
+    await expect(guide).toHaveText('Переход 1. Введите пароль SSH.');
+    await first('method').selectOption('private_key');
+    await expect(guide).toHaveText('Переход 1. Выберите приватный SSH-ключ.');
+    await first('file').setInputFiles({ name: 'fixture.key', mimeType: 'text/plain', buffer: Buffer.from('synthetic') });
+    await expect(guide).toContainText('Переход 2');
+    await first('method').selectOption('password');
+    await expect(guide).toHaveText('Переход 1. Введите пароль SSH.');
+    await first('password').fill(entry.password);
+    await expect(guide).toContainText('Переход 2');
+    expect(traces).toHaveLength(requestsAfterReview);
+    await expect(first('trust')).toBeChecked();
     await second('title').click();
     await expect(second('addressHint')).toContainText('из сети перехода 1');
-    await verifyHop(second, relay);
+    await verifyHopKey(second, relay);
+    await expect(guide).toHaveText('Переход 2. Введите имя пользователя SSH.');
+    await second('username').fill(relay.username);
+    await second('password').fill(relay.password);
     await page.locator('#sshRouteReverse').click();
     await expect(page.locator('#serverSetupHost')).toHaveValue('127.0.0.1');
     await expect(page.locator('#serverSetupPort')).toHaveValue('');
