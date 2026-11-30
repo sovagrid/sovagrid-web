@@ -75,7 +75,7 @@
   <script src="assets/js/features/servers/agent-enrollment.js?v=2" defer></script>
   <script src="assets/js/app/bootstrap.js?v=4" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=5" defer></script>
-  <script src="assets/js/features/terminal/ssh-route-editor.js?v=3" defer></script>
+  <script src="assets/js/features/terminal/ssh-route-editor.js?v=4" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=4" defer></script>
   <script src="assets/js/features/access/users.js?v=2" defer></script>
@@ -1136,12 +1136,12 @@
           <button id="sshRouteDisable" class="text-button" type="button">Убрать цепочку</button>
         </div>
         <p class="field-help">Перечислите промежуточные хосты в порядке подключения. Первый должен быть доступен Hub, а каждый следующий — предыдущему хосту. Целевой сервер указывается отдельно ниже.</p>
+        <p id="sshRouteInstallHelp" class="field-help" role="status"></p>
         <ol id="sshRouteHops" class="ssh-route-hops"></ol>
         <div class="ssh-route-actions">
           <button id="sshRouteAdd" class="secondary-button" type="button">Добавить переход</button>
           <button id="sshRouteReverse" class="secondary-button" type="button">Обратный туннель на последнем хосте</button>
         </div>
-        <p class="field-help">Через цепочку можно проверить сервер и открыть терминал. Для установки Agent выберите прямой маршрут или один переход.</p>
         <p id="sshRouteError" class="form-error" role="alert" hidden></p>
       </section>
       <template id="sshRouteHopTemplate">

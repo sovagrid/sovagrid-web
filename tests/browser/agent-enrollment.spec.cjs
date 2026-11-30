@@ -125,6 +125,9 @@ async function enterChain(page, baseURL, nodes, recovery) {
     await expect(page.locator('#serverSetupRecoveryChoice')).toContainText('2 переходов');
   }
   await page.locator('#sshRouteEnable').click();
+  const routePanel = page.locator('#sshRoutePanel');
+  await expect(routePanel.getByText('Через эту цепочку можно проверить сервер, открыть терминал и установить Agent.')).toBeVisible();
+  await expect(routePanel).not.toContainText('Для установки Agent выберите прямой маршрут или один переход.');
   for (const [index, node] of nodes.slice(0, -1).entries()) {
     const hop = (name) => page.locator('#sshRouteHops > li').nth(index).locator(`[data-hop="${name}"]`);
     if (index) await hop('title').click();

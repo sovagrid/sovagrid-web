@@ -109,7 +109,9 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await expect(second('inspect')).toBeDisabled();
     await expect(page.locator('#serverSetupInspect')).toBeDisabled();
     await expect(first('addressHint')).toContainText('из сети Hub');
+    await expect(page.locator('#sshRouteNext')).toContainText('Переход 1');
     await verifyHop(first, entry);
+    await expect(page.locator('#sshRouteNext')).toContainText('Переход 2');
     await second('title').click();
     await expect(second('addressHint')).toContainText('из сети перехода 1');
     await verifyHop(second, relay);
@@ -172,6 +174,7 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await expect(first('trust')).not.toBeChecked();
     await expect(second('inspect')).toBeDisabled();
     await expect(page.locator('#serverSetupInspect')).toBeDisabled();
+    await expect(page.locator('#sshRouteNext')).toContainText('Переход 1');
   } finally {
     for (const close of cleanup.reverse()) await close();
   }

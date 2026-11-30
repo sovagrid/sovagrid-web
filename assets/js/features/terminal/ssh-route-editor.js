@@ -38,16 +38,21 @@ const sshRouteEditor = (() => {
     return serverSetupSshAddress(step.fields.host.value.trim(), step.fields.port.value);
   }
 
-  function confirmed(count = steps.length) {
+  function confirmedPrefix(count = steps.length) {
     const prefix = [];
     for (const step of steps.slice(0, count)) {
-      if (!step.review || !step.fields.trust.checked) return null;
+      if (!step.review || !step.fields.trust.checked) break;
       const { host, port, fingerprint } = step.review;
       const saved = serverSetupPin(host, port, prefix);
-      if (saved && saved !== fingerprint) return null;
+      if (saved && saved !== fingerprint) break;
       prefix.push({ host, port, fingerprint });
     }
     return prefix;
+  }
+
+  function confirmed(count = steps.length) {
+    const prefix = confirmedPrefix(count);
+    return prefix.length === count ? prefix : null;
   }
 
   function matches(actual, expected) {
@@ -73,7 +78,7 @@ const sshRouteEditor = (() => {
     } catch { return fallback; }
   }
 
-  function renderGuide(visible, routeReviewed) {
+  function renderGuide(visible, routeReviewed, reviewedHops) {
     const jump = directSshJumpEnabled();
     const hops = enabled() ? steps.map(({ fields }, index) =>
       shownEndpoint(fields.host.value, fields.port.value, `Переход ${index + 1}`)) :
@@ -96,9 +101,19 @@ const sshRouteEditor = (() => {
     const target = shownEndpoint(host.value, port.value, "");
     $("sshRoutePreview").textContent = ["Шлюз панели", ...hops, target || "Целевой сервер"].join(" → ");
     const installer = enabled() && serverSetupChainInstallSupported(steps.length);
+    if (enabled()) {
+      const installHelp = $("sshRouteInstallHelp");
+      const message = installer ?
+        "Через эту цепочку можно проверить сервер, открыть терминал и установить Agent." :
+        "Через эту цепочку можно проверить сервер и открыть терминал.";
+      if (installHelp.textContent !== message) installHelp.textContent = message;
+    }
+
     let next;
-    if (!routeReviewed) next = "Сверьте ключ первого перехода и введите его SSH-доступ. Повторите эти два шага на каждом следующем переходе.";
-    else if (!target) next = "Укажите адрес и SSH-порт цели.";
+    if (!routeReviewed) {
+      const hop = enabled() ? `Переход ${reviewedHops + 1}` : "Промежуточный хост";
+      next = `${hop}. Укажите адрес, проверьте SSH-ключ и сверьте отпечаток. Затем введите данные SSH.`;
+    } else if (!target) next = "Укажите адрес и SSH-порт цели.";
     else if (!serverSetup.reviewed) next = hops.length ?
       "Проверьте ключ конечного сервера через указанный маршрут." : "Проверьте ключ конечного сервера.";
     else if (serverSetup.changedPin || !$("serverSetupTrust").checked)
@@ -146,10 +161,10 @@ const sshRouteEditor = (() => {
     $("sshRouteNotice").textContent = notice;
     $("sshRouteNotice").hidden = !notice;
     $("sshRoutePanel").hidden = !visible || !enabled();
-    const prefix = enabled() ? confirmed() : null;
-    const reviewReady = enabled() ? Boolean(prefix?.length) :
+    const prefix = enabled() ? confirmedPrefix() : [];
+    const reviewReady = enabled() ? prefix.length > 0 && prefix.length === steps.length :
       !directSshJumpEnabled() || $("directSshJumpTrust").checked;
-    renderGuide(visible, reviewReady);
+    renderGuide(visible, reviewReady, prefix.length);
     if (!enabled()) return;
     $("directSshJumpToggle").hidden = true;
     $("directSshJumpPanel").hidden = true;
