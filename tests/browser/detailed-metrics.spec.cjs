@@ -133,6 +133,7 @@ test('a viewer pages through history at the same resolution and can return to th
   const seconds = 3600, step = 15;
   const currentEnd = Math.floor(Date.now() / 1000 / step) * step;
   const earliest = currentEnd - 2 * seconds;
+  let liveEnd = currentEnd;
   const observed = [];
   let delayed;
   let release;
@@ -141,14 +142,14 @@ test('a viewer pages through history at the same resolution and can return to th
     const url = new URL(route.request().url());
     const serverId = url.pathname.split('/')[4];
     const endParam = url.searchParams.get('end');
-    const end = endParam === null ? currentEnd : Number(endParam);
+    const end = endParam === null ? liveEnd : Number(endParam);
     const call = observed.push({ endParam, period: url.searchParams.get('period') });
     if (call === 2) {
       delayed = true;
       await waitForPrevious;
     }
-    if (call === 6) return route.fulfill({ status: 400, json: { error: 'End is out of bounds' } });
-    if (call === 8) return route.fulfill({ status: 404, json: { error: 'Server not found' } });
+    if (call === 7) return route.fulfill({ status: 400, json: { error: 'End is out of bounds' } });
+    if (call === 9) return route.fulfill({ status: 404, json: { error: 'Server not found' } });
     return route.fulfill({ json: {
       server_id: serverId, period: '1h', start: end - seconds, end, step_seconds: step, earliest_end: earliest,
       series: { cpu_percent: end === earliest ? [] : [[end, call]], memory_percent: [], disk_percent: [] },
@@ -189,22 +190,26 @@ test('a viewer pages through history at the same resolution and can return to th
   await expect(status).toHaveText('За этот период пока нет измерений.');
   await expect(previous).toBeDisabled();
   await expect(download).toBeDisabled();
+  liveEnd += 4 * step;
   await next.click();
   await expect(end).toHaveAttribute('datetime', utc(currentEnd - seconds));
   await next.click();
   await expect(end).toHaveAttribute('datetime', utc(currentEnd));
+  await expect(next).toBeDisabled();
+  await current.click();
+  await expect(end).toHaveAttribute('datetime', utc(liveEnd));
   await previous.click();
   await expect(status).toHaveText('Этот период недоступен. Вернитесь к текущему периоду.');
   await expect(download).toBeDisabled();
   await current.click();
-  await expect(end).toHaveAttribute('datetime', utc(currentEnd));
+  await expect(end).toHaveAttribute('datetime', utc(liveEnd));
   await dialog.getByRole('button', { name: 'Обновить графики' }).click();
   await expect(status).toHaveText('Сервер больше недоступен. Обновите список серверов.');
   await expect(start).toBeHidden();
   await expect(dialog.locator('#detailedMetricsSetup')).toBeHidden();
   expect(observed).toEqual([
     null, String(currentEnd - seconds), String(earliest), String(currentEnd - seconds),
-    null, String(currentEnd - seconds), null, null,
+    String(currentEnd), null, String(liveEnd - seconds), null, null,
   ].map((endParam) => ({ period: '1h', endParam })));
   await expect.poll(() => dialog.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
 });

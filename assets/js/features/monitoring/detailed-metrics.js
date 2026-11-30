@@ -52,7 +52,7 @@ function detailedMetricsCurrent(context) {
 }
 
 function renderDetailedMetricsWindow(context) {
-  const { result, historyAvailable, requestedEnd, controller } = context;
+  const { result, historyAvailable, requestedEnd, currentEnd, controller } = context;
   $("detailedMetricsWindow").hidden = !result;
   if (result) {
     for (const [id, timestamp] of [["detailedMetricsStart", result.start], ["detailedMetricsEnd", result.end]]) {
@@ -64,7 +64,7 @@ function renderDetailedMetricsWindow(context) {
   }
   $("detailedMetricsNavigation").hidden = !historyAvailable;
   $("detailedMetricsOlder").disabled = !!controller || !result || result.start < result.earliestEnd;
-  $("detailedMetricsNewer").disabled = !!controller || !result || requestedEnd === null;
+  $("detailedMetricsNewer").disabled = !!controller || !result || requestedEnd === null || result.end >= currentEnd;
   $("detailedMetricsCurrent").disabled = !!controller || requestedEnd === null;
 }
 
@@ -80,9 +80,8 @@ function moveDetailedMetricsWindow(direction) {
     if (direction === "current") {
       context.requestedEnd = null;
     } else {
-      if (!result) return;
-      const nextEnd = result.end + (result.end - result.start);
-      context.requestedEnd = nextEnd < context.currentEnd ? nextEnd : null;
+      if (!result || result.end >= context.currentEnd) return;
+      context.requestedEnd = result.end + (result.end - result.start);
     }
   }
   void loadDetailedMetrics();
