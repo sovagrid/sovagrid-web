@@ -54,6 +54,7 @@
     const busy = ["preparing", "checking", "review", "opening"].includes(shell.phase);
     for (const id of ["shellHost", "shellUsername", "shellPassword", "shellAuthMethod", "shellPrivateKey", "shellPassphrase", "shellPort"])
       node(id).disabled = busy;
+    globalThis.sovagridSSHKeygen?.setBusy("console", busy || shell.phase === "active");
     node("shellConnectButton").disabled = busy || !serverSetupAllowed();
     node("shellConnectButton").textContent = ["preparing", "checking", "opening"].includes(shell.phase) ? "Подключаемся…" : "Подключиться";
     node("shellPasswordFields").hidden = node("shellAuthMethod").value === "private_key";
@@ -95,6 +96,7 @@
   }
 
   function loadProfile(profile = null, serverId = null) {
+    if (shell.owner !== profiles.owner()) globalThis.sovagridSSHKeygen?.clear("console");
     disconnect();
     shell.owner = profiles.owner();
     shell.observedServer = state.selectedId;
@@ -107,6 +109,7 @@
   }
 
   function reset() {
+    globalThis.sovagridSSHKeygen?.clear("console");
     loadProfile();
     shell.owner = null;
     shell.observedServer = undefined;
@@ -228,18 +231,19 @@
       const username = node("shellUsername").value.trim(), method = node("shellAuthMethod").value;
       if (!serverSetupUsernamePattern.test(username)) throw new Error("INVALID_INPUT");
       if (!["password", "private_key"].includes(method)) throw new Error("INVALID_INPUT");
-      const file = method === "private_key" ? node("shellPrivateKey").files?.[0] : null;
-      if (method === "private_key" && (!file || file.size < 1 || file.size > 65536)) {
-        showError(node("shellConnectError"), "Выберите приватный SSH-ключ размером до 64 КиБ."); return;
+      const generated = method === "private_key" ? globalThis.sovagridSSHKeygen?.get("console") : null;
+      const file = method === "private_key" && !generated ? node("shellPrivateKey").files?.[0] : null;
+      if (method === "private_key" && !generated && (!file || file.size < 1 || file.size > 65536)) {
+        showError(node("shellConnectError"), "Создайте SSH-ключ здесь или выберите приватный файл размером до 64 КиБ."); return;
       }
       const password = method === "password" ? node("shellPassword").value : "";
-      const passphrase = method === "private_key" ? node("shellPassphrase").value : "";
+      const passphrase = method === "private_key" && !generated ? node("shellPassphrase").value : "";
       if ((method === "password" && (!password || password.length > 1024)) || passphrase.length > 1024) {
         showError(node("shellConnectError"), "Введите пароль длиной до 1024 символов."); return;
       }
       attempt = { ...target, username, method, token: state.token, base: state.base, owner: profiles.owner(),
         serverId: shell.serverId, generation: ++shell.generation, pin: serverSetupPin(target.host, target.port),
-        credentials: { password, private_key: "", passphrase }, controller: null, fingerprint: null };
+        credentials: { password, private_key: generated?.privateKey || "", passphrase }, controller: null, fingerprint: null };
       shell.attempt = attempt;
       shell.phase = "preparing";
       render();
@@ -355,6 +359,7 @@
   globalThis.addEventListener?.("sovagridthemechange", () => {
     if (shell.term) shell.term.options.theme = terminalPalette();
   });
+  globalThis.addEventListener?.("pagehide", reset);
   globalThis.sovagridShellConsole = { activate, reset, selectionChanged, renderProfiles,
     viewChanged,
     newConnection: () => { loadProfile(); node("shellHost").focus(); },

@@ -42,7 +42,7 @@
   <script src="vendor/addon-fit.js?v=2" defer></script>
   <script src="vendor/qrcode.js?v=2.0.4" defer></script>
   <script src="vendor/uplot.js?v=1.6.32" defer></script>
-  <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
+  <script src="assets/js/features/keys/ssh-keygen.js?v=2" defer></script>
   <script src="assets/js/core/context.js?v=2" defer></script>
   <script src="assets/js/features/vpn/profile-state.js?v=1" defer></script>
   <script src="assets/js/features/terminal/state.js?v=2" defer></script>
@@ -120,9 +120,9 @@
   <link rel="stylesheet" href="assets/css/native/forms.css?v=1">
   <link rel="stylesheet" href="assets/css/native/workspace.css?v=1">
   <link rel="stylesheet" href="assets/css/native/mobile.css?v=1">
-  <link rel="stylesheet" href="assets/css/features/shell-console.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/shell-console.css?v=2">
   <script src="assets/js/features/terminal/shell-profiles.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/shell-console.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/shell-console.js?v=2" defer></script>
 </head>
 <body>
 
@@ -638,10 +638,21 @@
               <input id="shellPassword" type="password" autocomplete="off" maxlength="1024">
             </div>
             <div id="shellKeyFields" hidden>
-              <label for="shellPrivateKey">Приватный SSH-ключ</label>
-              <input id="shellPrivateKey" type="file" accept=".pem,.key,.openssh,.txt,text/plain">
-              <label for="shellPassphrase">Пароль ключа, если есть</label>
-              <input id="shellPassphrase" type="password" autocomplete="off" maxlength="1024">
+              <button id="shellGenerateKey" class="secondary-button" type="button">Создать SSH-ключ на этом устройстве</button>
+              <div id="shellGeneratedKeyPanel" class="ssh-generated-key" hidden>
+                <label for="shellGeneratedPublicKey">Публичный ключ для сервера</label>
+                <textarea id="shellGeneratedPublicKey" rows="3" readonly spellcheck="false" autocapitalize="off"></textarea>
+                <div class="ssh-generated-key-actions"><button id="shellCopyPublicKey" class="secondary-button" type="button">Скопировать публичный</button><button id="shellDownloadPrivateKey" class="secondary-button" type="button">Сохранить приватный ключ</button></div>
+                <label class="ssh-generated-key-use"><input id="shellUseGeneratedKey" type="checkbox" disabled> Использовать созданный ключ</label>
+              </div>
+              <p id="shellGeneratedKeyMessage" class="field-help" role="status">Добавьте публичный ключ на сервер, затем нажмите «Подключиться».</p>
+              <p id="shellGeneratedKeyStorage" class="field-help" hidden>Сохраните приватный файл как резервную копию. Ключ исчезнет при выходе, обновлении или закрытии страницы. При подключении приватный ключ передаётся SSH-шлюзу панели.</p>
+              <div id="shellImportedKeyFields">
+                <label for="shellPrivateKey">Файл приватного SSH-ключа</label>
+                <input id="shellPrivateKey" type="file" accept=".pem,.key,.openssh,.txt,text/plain">
+                <label for="shellPassphrase">Пароль ключа, если есть</label>
+                <input id="shellPassphrase" type="password" autocomplete="off" maxlength="1024">
+              </div>
             </div>
             <details class="shell-options">
               <summary>Параметры подключения</summary>

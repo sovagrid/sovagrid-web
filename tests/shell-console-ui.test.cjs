@@ -6,22 +6,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const test = require('node:test');
+const { webcrypto } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const FP = `SHA256:${'A'.repeat(43)}`;
 const CHANGED = `SHA256:${'B'.repeat(43)}`;
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 
-function harness() {
+function harness({ crypto = webcrypto } = {}) {
   const elements = new Map(), storage = new Map(), calls = [], clients = [], terminals = [], listeners = new Map();
   const element = (id) => {
     if (!elements.has(id)) {
       const handlers = new Map(), styles = new Map();
       elements.set(id, { value: id === 'shellPort' ? '22' : id === 'shellAuthMethod' ? 'password' : '',
-        textContent: '', hidden: false, disabled: false, files: [], children: [], dataset: {},
+        textContent: '', hidden: false, disabled: false, checked: false, files: [], children: [], dataset: {},
         style: { setProperty: (key, value) => styles.set(key, value), removeProperty: (key) => styles.delete(key), styles },
-        addEventListener(name, callback) { handlers.set(name, callback); },
+        addEventListener(name, callback) {
+          const previous = handlers.get(name);
+          handlers.set(name, previous ? (event) => { previous(event); return callback(event); } : callback);
+        },
         emit(name, event = {}) { return handlers.get(name)?.(event); },
+        dispatchEvent(event) { return this.emit(event.type, event); },
         append(...items) { this.children.push(...items); }, replaceChildren(...items) { this.children = items; },
         setAttribute(name, value) { this[name] = value; }, focus() { this.focused = true; },
         getBoundingClientRect() { return { width: 800, height: 480 }; } });
@@ -38,11 +43,16 @@ function harness() {
     view: 'commands', servers: [] };
   let fingerprint = FP, fetchHook = null, openHook = null;
   const context = vm.createContext({ URL, AbortController, setTimeout, clearTimeout, TextEncoder,
+    Uint8Array, btoa, Blob, crypto, isSecureContext: true, confirm: () => true,
+    Event: class { constructor(type) { this.type = type; } },
+    navigator: { clipboard: { writeText: async () => {} } },
     location: new URL(state.base), state, Terminal, FitAddon: { FitAddon: class { fit() {} } },
     document: { getElementById: element, createElement: () => element(Symbol()), querySelectorAll: () => [] },
     localStorage: { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
     terminalPalette: () => ({ background: '#fff' }),
-    addEventListener: (name, callback) => listeners.set(name, callback),
+    addEventListener(name, callback) {
+      const callbacks = listeners.get(name) || []; callbacks.push(callback); listeners.set(name, callbacks);
+    },
     normalizeServerSearch: (value) => String(value).normalize('NFC').toLowerCase(),
     renderServerFilterStatus(total, visible, filtered) { element('serverFilterStatus').textContent = `${total}/${visible}/${filtered}`; },
     clearError(node) { node.textContent = ''; node.hidden = true; },
@@ -82,6 +92,7 @@ function harness() {
     setup.slice(setup.indexOf('function serverSetupSshAddress('), setup.indexOf('async function serverSetupApi(')), context);
   context.directSshHostKeyReplyValid = (reply, target) => reply?.protocol === 1 && reply.scope === 'entered_target' &&
     reply.host === target.host && reply.port === target.port && /^SHA256:[A-Za-z0-9+/]{43}$/.test(reply.fingerprint);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/js/features/keys/ssh-keygen.js'), 'utf8'), context);
   for (const file of ['shell-profiles.js', 'shell-console.js']) vm.runInContext(fs.readFileSync(
     path.join(ROOT, 'assets/js/features/terminal', file), 'utf8'), context, { filename: file });
   const api = context.sovagridShellConsole;
@@ -91,6 +102,7 @@ function harness() {
     element('shellUsername').value = 'ubuntu'; element('shellPassword').value = password;
   };
   return { context, state, element, storage, calls, clients, terminals, api, form,
+    pagehide: () => listeners.get('pagehide')?.forEach((callback) => callback()),
     submit: () => element('shellConnectForm').emit('submit', { preventDefault() {} }),
     trust: () => element('shellTrustButton').emit('click'),
     pin: (value) => context.serverSetupSavePin('server.example', 22, value),
@@ -213,6 +225,84 @@ test('private-key authentication stores only explicit nonsecret connection metad
   assert.equal(h.element('shellPrivateKey').value, '');
   assert.equal(h.element('shellPassphrase').value, '');
   assert.ok([...h.storage.values()].every((value) => !value.includes('fixture-private-key') && !value.includes('fixture-key-passphrase')));
+});
+
+test('a locally generated key connects without file import and still needs host-key consent', async () => {
+  const h = harness(); h.form();
+  await h.element('shellGenerateKey').emit('click');
+  const generated = h.context.sovagridSSHKeygen.get('console');
+  assert.equal(h.element('shellAuthMethod').value, 'private_key');
+  assert.equal(h.element('shellPrivateKey').files.length, 0);
+  assert.equal(h.element('shellPassphrase').disabled, true);
+  await h.element('shellCopyPublicKey').emit('click');
+  assert.equal(h.calls.length, 0);
+  assert.equal(h.clients.length, 0);
+  await h.submit();
+  assert.equal(h.clients.length, 0);
+  assert.equal(h.element('shellKeyReview').hidden, false);
+  assert.equal(h.element('shellGenerateKey').disabled, true);
+  h.trust();
+  await until(() => h.context.SovaGridShellProfiles.read().length === 1);
+  assert.equal(h.clients[0].payload.private_key, generated.privateKey);
+  assert.equal(h.clients[0].payload.password, '');
+  assert.equal(h.clients[0].payload.passphrase, '');
+  assert.equal(h.clients[0].payload.fingerprint, FP);
+  assert.ok([...h.storage.values()].every((value) => !value.includes('PRIVATE KEY') &&
+    !value.includes(generated.privateKey)));
+  assert.equal(h.context.sovagridSSHKeygen.get('console').privateKey, generated.privateKey);
+});
+
+test('cancelled trust and failed authentication retain the selected generated key for explicit retry', async () => {
+  const h = harness(); h.form();
+  await h.element('shellGenerateKey').emit('click');
+  const original = h.context.sovagridSSHKeygen.get('console').privateKey;
+  await h.submit();
+  h.element('shellCancelTrustButton').emit('click');
+  assert.equal(h.clients.length, 0);
+  assert.equal(h.context.sovagridSSHKeygen.get('console').privateKey, original);
+  h.pin(FP);
+  h.setOpenHook(() => { throw new Error('AUTH_FAILED'); });
+  await h.submit();
+  assert.equal(h.element('shellConnectPanel').hidden, false);
+  assert.equal(h.context.sovagridSSHKeygen.get('console').privateKey, original);
+  assert.equal(h.element('shellGenerateKey').disabled, false);
+  h.setOpenHook(null); await h.submit();
+  assert.equal(h.clients[1].payload.private_key, original);
+});
+
+test('logout, owner replacement and pagehide clear generated credentials and pending attempts', async () => {
+  for (const boundary of ['reset', 'owner', 'pagehide']) {
+    const h = harness(); h.form();
+    await h.element('shellGenerateKey').emit('click');
+    await h.submit();
+    assert.equal(h.element('shellKeyReview').hidden, false);
+    if (boundary === 'owner') {
+      h.state.user = { id: 'other-owner', username: 'other', role: 'admin' };
+      h.api.accessChanged();
+    } else if (boundary === 'pagehide') h.pagehide();
+    else h.api.reset();
+    assert.equal(h.context.sovagridSSHKeygen.get('console'), null);
+    assert.equal(h.element('shellGeneratedPublicKey').value, '');
+    h.trust(); await new Promise(setImmediate);
+    assert.equal(h.clients.length, 0);
+  }
+});
+
+test('late key generation after an account boundary cannot put another owners key into the form', async () => {
+  const pair = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const waiting = deferred();
+  const h = harness({ crypto: { subtle: {
+    generateKey: () => waiting.promise,
+    exportKey: (format, key) => webcrypto.subtle.exportKey(format, key),
+  }, getRandomValues: (array) => webcrypto.getRandomValues(array) } });
+  h.form();
+  const generating = h.element('shellGenerateKey').emit('click');
+  h.state.user = { id: 'other-owner', username: 'other', role: 'admin' };
+  h.api.accessChanged();
+  waiting.resolve(pair); await generating;
+  assert.equal(h.context.sovagridSSHKeygen.get('console'), null);
+  assert.equal(h.element('shellGeneratedPublicKey').value, '');
+  assert.equal(h.element('shellAuthMethod').value, 'password');
 });
 
 test('the same connection survives visiting metrics; saved addresses stay scoped to the account', async () => {

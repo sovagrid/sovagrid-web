@@ -47,6 +47,60 @@ test('an empty Hub still allows connecting directly to an SSH server', async ({ 
   await expect(page.locator('#commandsView')).toBeVisible();
 });
 
+test('a generated console key is selected immediately and connects without importing a file', async ({ page }, testInfo) => {
+  await loginToFixture(page);
+  await openSection(page, 'commands');
+  await page.locator('#shellHost').fill('fixture.example');
+  await page.locator('#shellUsername').fill('fixture-admin');
+  await page.locator('#shellAuthMethod').selectOption('private_key');
+  await page.locator('#shellGenerateKey').click();
+  const publicKey = page.locator('#shellGeneratedPublicKey');
+  await expect(publicKey).toHaveValue(/^ssh-ed25519 /);
+  await expect(page.locator('#shellUseGeneratedKey')).toBeChecked();
+  await expect(page.locator('#shellPrivateKey')).toHaveValue('');
+  await expect(page.locator('#shellPassphrase')).toBeDisabled();
+  await expect(page.locator('#shellGeneratedKeyMessage')).toContainText('нажмите «Подключиться»');
+  await expect(page.locator('#shellGeneratedKeyStorage')).toContainText('резервную копию');
+  await expect(page.locator('#shellImportedKeyFields')).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('console-generated-key.png'), fullPage: true });
+
+  const fingerprint = `SHA256:${'A'.repeat(43)}`;
+  let opened = 0;
+  await page.route('**/api/v1/browser-ssh/target-host-key', (route) => route.fulfill({ json: {
+    protocol: 1, scope: 'entered_target', reverify_required: true, host: 'fixture.example', port: 22,
+    key_type: 'ssh-ed25519', fingerprint,
+  } }));
+  await page.route('**/api/v1/browser-ssh/direct-terminal/*', (route) => {
+    const action = new URL(route.request().url()).pathname.split('/').at(-1);
+    const body = route.request().postDataJSON();
+    if (action === 'open') {
+      opened++;
+      expect(body).toMatchObject({ host: 'fixture.example', port: 22, username: 'fixture-admin',
+        method: 'private_key', fingerprint, password: '', passphrase: '' });
+      expect(body.private_key).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----\n/);
+      return route.fulfill({ json: { session_id: 'session_generated_key', next_cursor: 0,
+        host_key_fingerprint: fingerprint } });
+    }
+    return route.fulfill({ json: action === 'events' ? { events: [], next_cursor: 0, closed: true } :
+      action === 'close' ? { closed: true } : { accepted: true } });
+  });
+  await page.locator('#shellConnectButton').click();
+  await expect(page.locator('#shellKeyReview')).toBeVisible();
+  expect(opened).toBe(0);
+  await page.locator('#shellTrustButton').click();
+  await expect(page.locator('#shellTerminalPanel')).toBeVisible();
+  expect(opened).toBe(1);
+  await page.locator('#shellDisconnectButton').click();
+  await expect(page.locator('#shellUseGeneratedKey')).toBeChecked();
+  await expect(publicKey).toHaveValue(/^ssh-ed25519 /);
+  const stored = await page.evaluate(() => Object.values(localStorage).join('\n'));
+  expect(stored).not.toContain('PRIVATE KEY');
+  await page.locator('#logoutButton').click();
+  await expect(page.locator('#loginView')).toBeVisible();
+  await expect(publicKey).toHaveValue('');
+});
+
 test('a trusted SSH connection opens one ordinary PTY and disconnect erases its screen and secrets', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.route('**/api/v1/servers', (route) => route.fulfill({ json: { servers: [] } }));

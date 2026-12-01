@@ -5,12 +5,12 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v115`;
+const CACHE = `${CACHE_PREFIX}v116`;
 const SHELL = [
   "/assets/js/features/terminal/ssh-session-client.js?v=2",
   "/assets/js/features/terminal/shell-profiles.js?v=1",
-  "/assets/js/features/terminal/shell-console.js?v=1",
-  "/assets/css/features/shell-console.css?v=1",
+  "/assets/js/features/terminal/shell-console.js?v=2",
+  "/assets/css/features/shell-console.css?v=2",
   "/",
   "/index.html",
   "/legal.html",
@@ -48,7 +48,7 @@ const SHELL = [
   "/vendor/addon-fit.js?v=2",
   "/vendor/qrcode.js?v=2.0.4",
   "/vendor/uplot.js?v=1.6.32",
-  "/assets/js/features/keys/ssh-keygen.js?v=1",
+  "/assets/js/features/keys/ssh-keygen.js?v=2",
   "/assets/js/core/context.js?v=2",
   "/assets/js/features/vpn/profile-state.js?v=1",
   "/assets/js/features/terminal/state.js?v=2",

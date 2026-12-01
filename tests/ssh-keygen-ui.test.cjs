@@ -41,7 +41,7 @@ function harness({ secure = true, crypto = webcrypto } = {}) {
   return { context, element, clipboard, downloads, pageEvents, click };
 }
 
-test('generated keys are visible and usable in both SSH forms only while this page holds them', async () => {
+test('generated keys stay isolated between SSH forms and disappear on page close', async () => {
   const h = harness();
   await h.click('sshGenerateKey');
   const publicKey = h.element('sshGeneratedPublicKey').value;
@@ -86,9 +86,33 @@ test('generated keys are visible and usable in both SSH forms only while this pa
   assert.equal(h.context.sovagridSSHKeygen.get('setup'), null);
   assert.equal(h.element('serverSetupGeneratedKeyPanel').hidden, true);
   assert.ok(h.context.sovagridSSHKeygen.get('login'));
+  await h.click('shellGenerateKey');
+  assert.equal(h.element('shellAuthMethod').value, 'private_key');
+  assert.equal(h.element('shellUseGeneratedKey').checked, true);
+  assert.equal(h.element('shellImportedKeyFields').hidden, true);
+  assert.equal(h.element('shellGeneratedKeyStorage').hidden, false);
+  assert.ok(h.context.sovagridSSHKeygen.get('console'));
+  assert.notEqual(h.context.sovagridSSHKeygen.get('console').privateKey, savedKey);
+  h.element('shellUseGeneratedKey').checked = false;
+  h.element('shellUseGeneratedKey').listeners.get('change')();
+  assert.equal(h.element('shellImportedKeyFields').hidden, false);
   h.pageEvents.get('pagehide')();
   assert.equal(h.context.sovagridSSHKeygen.get('login'), null);
+  assert.equal(h.context.sovagridSSHKeygen.get('console'), null);
+  assert.equal(h.element('shellGeneratedKeyStorage').hidden, true);
   assert.equal(h.element('sshGeneratedPublicKey').value, '');
+});
+
+test('copying a generated key explains the actual next action for each SSH form', async () => {
+  const h = harness();
+  for (const [prefix, action] of [['ssh', 'Проверить ключ сервера'],
+    ['serverSetup', 'Открыть SSH-терминал'], ['shell', 'Подключиться']]) {
+    await h.click(`${prefix}GenerateKey`);
+    await h.click(`${prefix}CopyPublicKey`);
+    const message = h.element(`${prefix}GeneratedKeyMessage`).textContent;
+    assert.match(message, /Публичный ключ скопирован\. Добавьте публичный ключ/);
+    assert.ok(message.includes(`«${action}»`));
+  }
 });
 
 test('unsupported crypto never claims a key was created or sent to a server', async () => {
@@ -117,4 +141,59 @@ test('an in-flight generation cannot replace a key after an SSH request becomes 
   assert.equal(h.element('sshGenerateKey').disabled, true);
   h.context.sovagridSSHKeygen.setBusy('login', false);
   assert.equal(h.element('sshGenerateKey').disabled, false);
+});
+
+test('generation and clipboard completions cannot revive a cleared console key', async () => {
+  const pair = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  let release;
+  const crypto = { subtle: {
+    generateKey: () => new Promise((resolve) => { release = resolve; }),
+    exportKey: (format, key) => webcrypto.subtle.exportKey(format, key),
+  }, getRandomValues: (array) => webcrypto.getRandomValues(array) };
+  const h = harness({ crypto });
+  const generating = h.click('shellGenerateKey');
+  h.context.sovagridSSHKeygen.clear('console');
+  release(pair); await generating;
+  assert.equal(h.context.sovagridSSHKeygen.get('console'), null);
+  assert.equal(h.element('shellGeneratedPublicKey').value, '');
+  assert.equal(h.element('shellGeneratedKeyMessage').textContent, '');
+
+  const next = h.click('shellGenerateKey'); release(pair); await next;
+  let copied;
+  h.context.navigator.clipboard.writeText = () => new Promise((resolve) => { copied = resolve; });
+  const copying = h.click('shellCopyPublicKey');
+  h.context.sovagridSSHKeygen.clear('console'); copied(); await copying;
+  assert.equal(h.element('shellGeneratedKeyMessage').textContent, '');
+});
+
+test('choosing a file or another authentication method cancels pending key generation', async () => {
+  const pair = await webcrypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  for (const choice of ['file', 'password', 'legacy-password']) {
+    let release;
+    const h = harness({ crypto: { subtle: {
+      generateKey: () => new Promise((resolve) => { release = resolve; }),
+      exportKey: (format, key) => webcrypto.subtle.exportKey(format, key),
+    }, getRandomValues: (array) => webcrypto.getRandomValues(array) } });
+    const legacy = choice === 'legacy-password', prefix = legacy ? 'ssh' : 'shell';
+    const generating = h.click(`${prefix}GenerateKey`);
+    if (choice === 'file') {
+      h.element('shellPrivateKey').files = [{ size: 100 }];
+      h.element('shellPrivateKey').value = 'chosen-private-key';
+      h.element('shellPrivateKey').listeners.get('change')();
+    } else if (legacy) {
+      h.element('sshAuthPassword').checked = true;
+      h.element('sshAuthPassword').listeners.get('change')();
+    } else {
+      h.element('shellAuthMethod').value = 'password';
+      h.element('shellAuthMethod').listeners.get('change')();
+    }
+    release(pair); await generating;
+    assert.equal(h.context.sovagridSSHKeygen.get(legacy ? 'login' : 'console'), null);
+    assert.equal(h.element(`${prefix}GeneratedPublicKey`).value, '');
+    assert.equal(h.element(`${prefix}GenerateKey`).disabled, false);
+    if (choice === 'file') {
+      assert.equal(h.element('shellPrivateKey').value, 'chosen-private-key');
+      assert.equal(h.element('shellImportedKeyFields').hidden, false);
+    } else if (!legacy) assert.equal(h.element('shellAuthMethod').value, 'password');
+  }
 });

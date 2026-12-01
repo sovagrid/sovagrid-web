@@ -66,7 +66,7 @@
     }
   }
 
-  function bind(name, ids) {
+  function bind(name, ids, nextStep) {
     const controls = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, $(id)]));
     if (Object.values(controls).some((value) => !value)) return;
     const state = { privateKey: null, publicKey: null, revision: 0, generation: 0,
@@ -81,11 +81,20 @@
       controls.copy.disabled = !available;
       controls.download.disabled = !available;
       controls.generate.disabled = state.busy || state.requestBusy;
-      controls.passphrase.disabled = available && controls.use.checked;
-      if (controls.passphrase.disabled) controls.passphrase.value = "";
+      controls.passphrase.disabled = state.requestBusy || available && controls.use.checked;
+      if (available && controls.use.checked) controls.passphrase.value = "";
+      if (controls.fileFields) controls.fileFields.hidden = available && controls.use.checked;
+      if (controls.storage) controls.storage.hidden = !available;
     };
     instance.refresh = setAvailable;
     instance.message = message;
+    const cancelGeneration = () => {
+      if (!state.busy) return;
+      state.generation++;
+      state.busy = false;
+      message("Создание ключа отменено. Используйте выбранный способ входа.");
+      setAvailable();
+    };
     controls.generate.addEventListener("click", async () => {
       if (state.busy || state.requestBusy || state.privateKey && !globalThis.confirm?.(
         "Новый ключ заменит текущий в памяти страницы. Сохраните приватный ключ перед заменой, если уже добавили публичный на сервер.")) return;
@@ -104,10 +113,13 @@
         controls.use.checked = true;
         controls.file.value = "";
         controls.password.value = "";
-        controls.keyRadio.checked = true;
-        controls.passwordRadio.checked = false;
-        controls.keyRadio.dispatchEvent(new Event("change", { bubbles: true }));
-        message("Созданный ключ без парольной фразы. Скачайте приватный файл перед подключением и добавьте публичный ключ на сервер.");
+        if (controls.method) controls.method.value = "private_key";
+        else {
+          controls.keyRadio.checked = true;
+          controls.passwordRadio.checked = false;
+        }
+        (controls.method || controls.keyRadio).dispatchEvent(new Event("change", { bubbles: true }));
+        message(`Ключ создан и выбран. ${nextStep}`);
       } catch {
         if (generation === state.generation)
           message("Этот браузер не поддерживает создание SSH Ed25519. Используйте приложение SovaGrid или импортируйте существующий ключ.");
@@ -116,7 +128,14 @@
       }
     });
     controls.file.addEventListener("change", () => {
-      if (controls.file.files?.length) { controls.use.checked = false; state.revision++; setAvailable(); }
+      if (controls.file.files?.length) {
+        cancelGeneration();
+        controls.use.checked = false; state.revision++; setAvailable();
+      }
+    });
+    (controls.method || controls.passwordRadio).addEventListener("change", () => {
+      if (controls.method ? controls.method.value !== "private_key" : controls.passwordRadio.checked)
+        cancelGeneration();
     });
     controls.use.addEventListener("change", () => {
       if (controls.use.checked && state.privateKey) controls.file.value = "";
@@ -125,12 +144,15 @@
     });
     controls.copy.addEventListener("click", async () => {
       if (!state.publicKey) return;
+      const revision = state.revision;
       try {
         await navigator.clipboard.writeText(state.publicKey);
-        message("Публичный ключ скопирован. Добавьте его в SSH-ключи сервера или authorized_keys.");
+        if (revision !== state.revision) return;
+        message(`Публичный ключ скопирован. ${nextStep}`);
       } catch {
+        if (revision !== state.revision) return;
         controls.output.focus?.(); controls.output.select?.();
-        message("Копирование недоступно. Выделенный публичный ключ можно скопировать вручную.");
+        message(`Скопируйте выделенный публичный ключ вручную. ${nextStep}`);
       }
     });
     controls.download.addEventListener("click", () => {
@@ -141,7 +163,7 @@
       document.body.append(link); link.click(); link.remove();
       state.downloadRequested = true;
       setTimeout(() => URL.revokeObjectURL(url), 5000);
-      message("Скачивание запрошено. Убедитесь, что приватный файл сохранён; храните его как пароль.");
+      message(`Скачивание запрошено. Храните приватный файл как пароль. ${nextStep}`);
     });
     setAvailable();
   }
@@ -185,13 +207,21 @@
   bind("login", { generate: "sshGenerateKey", panel: "sshGeneratedKeyPanel",
     output: "sshGeneratedPublicKey", copy: "sshCopyPublicKey", download: "sshDownloadPrivateKey",
     use: "sshUseGeneratedKey", message: "sshGeneratedKeyMessage", file: "sshPrivateKey",
-    password: "sshPassword", passphrase: "sshPassphrase", keyRadio: "sshAuthKey", passwordRadio: "sshAuthPassword" });
+    password: "sshPassword", passphrase: "sshPassphrase", keyRadio: "sshAuthKey", passwordRadio: "sshAuthPassword" },
+  "Добавьте публичный ключ на сервер и сохраните приватный через «Скачать приватный». Затем нажмите «Проверить ключ сервера», сверьте отпечаток и нажмите «Подключиться».");
   bind("setup", { generate: "serverSetupGenerateKey", panel: "serverSetupGeneratedKeyPanel",
     output: "serverSetupGeneratedPublicKey", copy: "serverSetupCopyPublicKey",
     download: "serverSetupDownloadPrivateKey", use: "serverSetupUseGeneratedKey",
     message: "serverSetupGeneratedKeyMessage", file: "serverSetupPrivateKey",
     password: "serverSetupPassword", passphrase: "serverSetupPassphrase", keyRadio: "serverSetupAuthKey",
-    passwordRadio: "serverSetupAuthPassword" });
+    passwordRadio: "serverSetupAuthPassword" },
+  "Добавьте публичный ключ на целевой сервер и сохраните приватный через «Скачать приватный». Затем проверьте SSH-ключ цели, сверьте отпечаток и нажмите «Открыть SSH-терминал».");
+  bind("console", { generate: "shellGenerateKey", panel: "shellGeneratedKeyPanel",
+    output: "shellGeneratedPublicKey", copy: "shellCopyPublicKey", download: "shellDownloadPrivateKey",
+    use: "shellUseGeneratedKey", message: "shellGeneratedKeyMessage", file: "shellPrivateKey",
+    password: "shellPassword", passphrase: "shellPassphrase", method: "shellAuthMethod",
+    fileFields: "shellImportedKeyFields", storage: "shellGeneratedKeyStorage" },
+  "Добавьте публичный ключ в SSH-настройки сервера или authorized_keys, затем вернитесь сюда и нажмите «Подключиться».");
   globalThis.sovagridSSHKeygen = Object.freeze({ generateKeyMaterial, get, setBusy, clear });
-  globalThis.addEventListener?.("pagehide", () => { clear("login"); clear("setup"); });
+  globalThis.addEventListener?.("pagehide", () => { for (const name of instances.keys()) clear(name); });
 })();
