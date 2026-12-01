@@ -9,6 +9,7 @@ import { createHash, generateKeyPairSync } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
+import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -891,10 +892,10 @@ async function call(handler, { path = "/api/v1/browser-ssh/host-key", payload = 
     "content-type": "application/json", ...headers };
   request.setTimeout = () => {};
   const result = {};
-  const response = { writeHead(status, responseHeaders) {
+  const response = Object.assign(new EventEmitter(), { writeHead(status, responseHeaders) {
     result.status = status;
     result.headers = responseHeaders;
-  }, end(body) { result.body = JSON.parse(body); }, destroyed: false };
+  }, end(body) { result.body = JSON.parse(body); }, destroyed: false });
   await handler(request, response);
   return result;
 }
@@ -1026,6 +1027,122 @@ test("direct terminal coalesces tiny SSH chunks into bounded output events", asy
   assert.equal(reply.events.map((event) => Buffer.from(event.data, "base64").length)
     .reduce((sum, length) => sum + length, 0), 10007);
   sessions.remove(opened.session_id);
+});
+
+test("a terminal read waits for SSH output or close and permits only one owned waiter", async (t) => {
+  const state = { input: [] };
+  const sessions = new DirectTerminalSessions({ clientFactory: () => fakeDirectClient(state) });
+  const authorization = "Bearer " + TOKEN;
+  const opened = await sessions.open(statusInput(), authorization);
+  t.after(() => sessions.remove(opened.session_id));
+  const session = sessions.sessions.get(opened.session_id);
+  const initial = await sessions.readEvents({ session_id: opened.session_id, cursor: 0 }, authorization);
+  const request = { session_id: opened.session_id, cursor: initial.next_cursor };
+  const waiting = sessions.readEvents(request, authorization);
+  assert.equal(typeof session.outputWaiter, "function");
+  await assert.rejects(sessions.readEvents(request, authorization), /BUSY/);
+  await assert.rejects(sessions.readEvents(request, "Bearer " + "x".repeat(43)), /DIRECT_SESSION_NOT_FOUND/);
+  state.stream.emit("data", Buffer.from("echo immediately"));
+  const output = await waiting;
+  assert.equal(Buffer.from(output.events[0].data, "base64").toString(), "echo immediately");
+  assert.equal(session.outputWaiter, null);
+  const closing = sessions.readEvents({ ...request, cursor: output.next_cursor }, authorization);
+  state.stream.emit("close");
+  assert.deepEqual(await closing, { events: [], next_cursor: output.next_cursor,
+    closed: true, reason: "REMOTE_CLOSED" });
+});
+
+test("cancelled, timed-out and removed terminal reads release their waiter", async (t) => {
+  const state = { input: [] };
+  const sessions = new DirectTerminalSessions({ clientFactory: () => fakeDirectClient(state), outputWaitMs: 20 });
+  const authorization = "Bearer " + TOKEN;
+  const opened = await sessions.open(statusInput(), authorization);
+  t.after(() => sessions.remove(opened.session_id));
+  // Fake SSH streams have no live socket to keep Node alive during a timer.
+  const keepAlive = setTimeout(() => {}, 1000);
+  t.after(() => clearTimeout(keepAlive));
+  const session = sessions.sessions.get(opened.session_id);
+  const initial = await sessions.readEvents({ session_id: opened.session_id, cursor: 0 }, authorization);
+  const request = { session_id: opened.session_id, cursor: initial.next_cursor };
+  const controller = new AbortController();
+  const cancelled = sessions.readEvents(request, authorization, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(cancelled, { name: "AbortError" });
+  assert.equal(session.outputWaiter, null);
+  const started = Date.now();
+  assert.deepEqual(await sessions.readEvents(request, authorization), { events: [],
+    next_cursor: request.cursor, closed: false });
+  assert.ok(Date.now() - started >= 15);
+  assert.equal(session.outputWaiter, null);
+  const removed = sessions.readEvents(request, authorization);
+  sessions.remove(opened.session_id);
+  await assert.rejects(removed, /DIRECT_SESSION_NOT_FOUND/);
+  assert.equal(session.outputWaiter, null);
+});
+
+test("waiting terminal output does not block ordinary requests and rechecks the administrator before delivery", async (t) => {
+  const state = { input: [] };
+  const sessions = new DirectTerminalSessions({ clientFactory: () => fakeDirectClient(state) });
+  const authorization = "Bearer " + TOKEN;
+  const opened = await sessions.open(statusInput(), authorization);
+  t.after(() => sessions.remove(opened.session_id));
+  const initial = sessions.operate("events", { session_id: opened.session_id, cursor: 0 }, authorization);
+  let allowed = true, checks = 0;
+  const gates = [];
+  const handler = createHandler({ directTerminals: sessions,
+    admin: async () => { checks++; if (!allowed) throw new Error("ADMIN_FORBIDDEN"); },
+    targetStatus: () => new Promise((resolve) => gates.push(resolve)) });
+  const headers = { authorization };
+  const reads = Array.from({ length: 8 }, (_, index) => call(handler, {
+    path: "/api/v1/browser-ssh/target-status", payload: statusInput(),
+    headers: { ...headers, "x-sovagrid-client-ip": `203.0.113.${index + 1}` } }));
+  while (gates.length < 8) await new Promise(setImmediate);
+  const waiting = call(handler, { path: "/api/v1/browser-ssh/direct-terminal/events",
+    payload: { session_id: opened.session_id, cursor: initial.next_cursor }, headers });
+  while (!sessions.sessions.get(opened.session_id).outputWaiter) await new Promise(setImmediate);
+  // All eight ordinary slots are occupied, yet the output waiter has its own
+  // bounded admission pool and does not receive BUSY.
+  allowed = false;
+  const beforeDelivery = checks;
+  state.stream.emit("data", Buffer.from("private output"));
+  const denied = await waiting;
+  assert.equal(denied.status, 403);
+  assert.ok(checks > beforeDelivery);
+  assert.equal(JSON.stringify(denied).includes("private output"), false);
+  assert.equal(sessions.sessions.size, 0);
+  for (const resolve of gates) resolve({ protocol: 1 });
+  await Promise.all(reads);
+});
+
+test("disconnecting an HTTP output reader cancels only its wait and preserves the SSH session", async (t) => {
+  const state = { input: [] };
+  const sessions = new DirectTerminalSessions({ clientFactory: () => fakeDirectClient(state) });
+  const authorization = "Bearer " + TOKEN;
+  const opened = await sessions.open(statusInput(), authorization);
+  const initial = sessions.operate("events", { session_id: opened.session_id, cursor: 0 }, authorization);
+  const gateway = http.createServer(createHandler({ directTerminals: sessions, admin: async () => {} }));
+  await new Promise((resolve) => gateway.listen(0, "127.0.0.1", resolve));
+  t.after(async () => {
+    sessions.remove(opened.session_id);
+    gateway.closeAllConnections();
+    await new Promise((resolve) => gateway.close(resolve));
+  });
+  const base = `http://127.0.0.1:${gateway.address().port}`;
+  const controller = new AbortController();
+  const reading = fetch(base + "/api/v1/browser-ssh/direct-terminal/events", {
+    method: "POST", headers: { authorization, origin: base, "x-forwarded-proto": "http",
+      "x-sovagrid-client-ip": "127.0.0.1", "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: opened.session_id, cursor: initial.next_cursor }), signal: controller.signal,
+  });
+  const session = sessions.sessions.get(opened.session_id);
+  while (!session.outputWaiter) await new Promise(setImmediate);
+  controller.abort();
+  await assert.rejects(reading, { name: "AbortError" });
+  while (session.outputWaiter) await new Promise(setImmediate);
+  assert.equal(session.closed, false);
+  state.stream.emit("data", Buffer.from("after reader disconnect"));
+  const reply = await sessions.readEvents({ session_id: opened.session_id, cursor: initial.next_cursor }, authorization);
+  assert.equal(Buffer.from(reply.events[0].data, "base64").toString(), "after reader disconnect");
 });
 
 test("real direct SSH PTY sends commands only after the pinned host key is verified", async () => {

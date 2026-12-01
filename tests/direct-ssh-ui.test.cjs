@@ -12,9 +12,9 @@ const TOKEN = 't'.repeat(43);
 const SID = 'session_1234567890';
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 async function until(predicate) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 500; attempt++) {
     if (predicate()) return;
-    await new Promise(setImmediate);
+    await new Promise((resolve) => setTimeout(resolve, 1));
   }
   assert.fail('direct SSH step did not finish');
 }

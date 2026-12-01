@@ -39,6 +39,7 @@
     let phase = "idle", sessionId = null, generation = 0, cursor = 0;
     let dimensions = null, queue = [], queuedBytes = 0, draining = null;
     let inputTimer = null, pollTimer = null, pollWake = null, pollRun = 0;
+    let pollIdle = false;
     const controllers = new Set();
     const current = (stamp) => stamp === generation && isCurrent();
     const active = (stamp) => current(stamp) && phase === "active" && sessionId !== null;
@@ -64,6 +65,20 @@
       if (pollTimer) clearTimeout(pollTimer);
       pollWake?.();
       pollTimer = pollWake = null;
+    }
+
+    function waitForRead(milliseconds, idle = false) {
+      return new Promise((resolve) => {
+        const wake = () => {
+          clearTimeout(pollTimer);
+          pollWake = pollTimer = null;
+          pollIdle = false;
+          resolve();
+        };
+        pollIdle = idle;
+        pollWake = wake;
+        pollTimer = setTimeout(wake, milliseconds);
+      });
     }
 
     function closeRemote(id) {
@@ -124,8 +139,15 @@
 
     async function poll(stamp) {
       const run = ++pollRun;
+      let previousRead = 0;
       while (active(stamp) && run === pollRun) {
         try {
+          // Stay below the gateway's 360 reads/minute limit even when output
+          // is continuous. A waiting read still returns as soon as SSH writes.
+          const spacing = 200 - (Date.now() - previousRead);
+          if (spacing > 0) await waitForRead(spacing);
+          if (!active(stamp) || run !== pollRun) return;
+          previousRead = Date.now();
           const reply = await post("events", { session_id: sessionId, cursor }, stamp, 26000);
           if (!active(stamp) || run !== pollRun) return;
           if (!Array.isArray(reply?.events) || !Number.isSafeInteger(reply.next_cursor) ||
@@ -154,11 +176,9 @@
             notify("closed", { reason: reply.reason || "REMOTE_CLOSED", inputUncertain });
             return;
           }
-          if (!reply.events.length) await new Promise((resolve) => {
-            const wake = () => { pollWake = null; pollTimer = null; resolve(); };
-            pollWake = wake;
-            pollTimer = setTimeout(wake, 900);
-          });
+          // Older gateways respond immediately instead of waiting for data.
+          // Keep their idle backoff, but allow accepted input to wake it.
+          if (!reply.events.length && Date.now() - previousRead < 1000) await waitForRead(900, true);
         } catch (error) {
           if (active(stamp) && run === pollRun) pause(error);
           return;
@@ -189,6 +209,7 @@
           finally { combined.fill(0); }
           if (!active(stamp) || draining !== run) return;
           if (reply?.accepted !== true) throw new Error("INVALID_RESPONSE");
+          if (pollIdle) pollWake?.();
           queue.splice(0, chunks.length);
           queuedBytes -= length;
           for (const bytes of chunks) bytes.fill(0);
@@ -264,7 +285,7 @@
         queue.push(bytes);
         queuedBytes += bytes.length;
         if (/[\x00-\x1f\x7f]/.test(data)) void drain(stamp);
-        else if (!draining && !inputTimer) inputTimer = setTimeout(() => { inputTimer = null; void drain(stamp); }, 100);
+        else if (!draining && !inputTimer) inputTimer = setTimeout(() => { inputTimer = null; void drain(stamp); }, 16);
         return true;
       },
       resize,

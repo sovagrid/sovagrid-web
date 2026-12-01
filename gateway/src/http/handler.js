@@ -39,6 +39,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
   const restoreChunks = new WindowLimit(1200, 60);
   const restoreStages = new WindowLimit(16, 60);
   let active = 0;
+  let activeTerminalReads = 0;
   let activeRouteReads = 0;
   async function readRoute(operation, request) {
     if (!request?.hops) return operation(request);
@@ -96,11 +97,13 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
       json(res, 429, { error: "RATE_LIMIT" });
       return;
     }
-    if (active >= 8) {
+    const waitingForTerminal = directAction === "events";
+    if (waitingForTerminal ? activeTerminalReads >= 4 : active >= 8) {
       json(res, 503, { error: "BUSY" });
       return;
     }
-    active++;
+    if (waitingForTerminal) activeTerminalReads++;
+    else active++;
     let explicitRoute = false;
     const bodyTimer = setTimeout(() => req.destroy(), restoreAction === "import-chunk" ? 300000 : 10000);
     try {
@@ -149,6 +152,18 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
             await admin(req.headers.authorization);
             if (res.destroyed) { directTerminals.remove(opened.session_id); return; }
             json(res, 200, opened);
+          } else if (waitingForTerminal) {
+            const controller = new AbortController();
+            const disconnected = () => controller.abort();
+            res.once("close", disconnected);
+            try {
+              if (res.destroyed) controller.abort();
+              const output = await directTerminals.readEvents(value, req.headers.authorization,
+                { signal: controller.signal });
+              if (res.destroyed) return;
+              await admin(req.headers.authorization);
+              if (!res.destroyed) json(res, 200, output);
+            } finally { res.off("close", disconnected); }
           } else {
             json(res, 200, directTerminals.operate(directAction, value, req.headers.authorization));
           }
@@ -230,6 +245,10 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
       if (error?.requestId && UUID.test(error.requestId)) problem.request_id = error.requestId;
       if (explicitRoute && error instanceof SshHopError) problem.hop = error.hop;
       json(res, status, problem);
-    } finally { clearTimeout(bodyTimer); active--; }
+    } finally {
+      clearTimeout(bodyTimer);
+      if (waitingForTerminal) activeTerminalReads--;
+      else active--;
+    }
   };
 }

@@ -13,7 +13,7 @@ const SID = 'fixture_session_1234567890';
 const response = (payload, status = 200) => ({ ok: status < 400, status, json: async () => payload });
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 async function until(predicate) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 500; attempt++) {
     if (predicate()) return;
     await new Promise((resolve) => setTimeout(resolve, 1));
   }
@@ -24,10 +24,35 @@ const connection = (extra = {}) => ({ host: 'server.example', port: 22, username
   cols: 80, rows: 24, ...extra });
 const openReply = (extra = {}) => ({ session_id: SID, next_cursor: 0, host_key_fingerprint: FP, ...extra });
 
-function harness(t, hook) {
+function clock() {
+  let now = 1000000, sequence = 0;
+  const timers = new Map();
+  return { Date: { now: () => now },
+    setTimeout(callback, milliseconds) {
+      const id = ++sequence;
+      timers.set(id, { callback, at: now + milliseconds });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    async advance(milliseconds) {
+      const end = now + milliseconds;
+      for (;;) {
+        const next = [...timers.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next || next[1].at > end) break;
+        now = next[1].at;
+        timers.delete(next[0]);
+        next[1].callback();
+        await new Promise(setImmediate);
+      }
+      now = end;
+      await new Promise(setImmediate);
+    } };
+}
+
+function harness(t, hook, timing = { Date, setTimeout, clearTimeout }) {
   const calls = [], output = [], states = [];
   let ownerCurrent = true;
-  const context = vm.createContext({ TextEncoder, Uint8Array, AbortController, atob, btoa, setTimeout, clearTimeout,
+  const context = vm.createContext({ TextEncoder, Uint8Array, AbortController, atob, btoa, ...timing,
     fetch: async (url, options) => {
       const call = { action: url.slice(url.lastIndexOf('/') + 1), body: JSON.parse(options.body), options };
       calls.push(call);
@@ -80,6 +105,51 @@ test('one client streams UTF-8 output, batches ordinary keys, resizes and closes
   assert.equal(h.calls.at(-1).options.keepalive, true);
 });
 
+test('ordinary typing reaches the gateway within one frame and wakes an old gateway idle read', async (t) => {
+  const timing = clock();
+  let reads = 0, accepted = false;
+  const h = harness(t, (call) => {
+    if (call.action === 'input') accepted = true;
+    if (call.action === 'events') {
+      reads++;
+      return response({ events: accepted ? [{ cursor: 1, data: Buffer.from('ab').toString('base64') }] : [],
+        next_cursor: accepted ? 1 : 0, closed: false });
+    }
+  }, timing);
+  await h.client.open(connection());
+  await timing.advance(0);
+  assert.equal(reads, 1);
+  await h.client.send('a');
+  await h.client.send('b');
+  await timing.advance(16);
+  assert.equal(accepted, true);
+  assert.equal(h.calls.filter((call) => call.action === 'input').length, 1);
+  await timing.advance(184);
+  assert.equal(reads, 2);
+  assert.deepEqual(h.output, ['ab']);
+});
+
+test('a long idle read is immediately renewed and continuous output stays below the read budget', async (t) => {
+  const timing = clock(), idle = deferred();
+  let reads = 0;
+  const h = harness(t, (call) => {
+    if (call.action !== 'events') return;
+    reads++;
+    if (reads === 1) return idle.promise;
+    return response({ events: [{ cursor: reads - 1, data: Buffer.from('x').toString('base64') }],
+      next_cursor: reads - 1, closed: false });
+  }, timing);
+  await h.client.open(connection());
+  await timing.advance(20000);
+  idle.resolve(response({ events: [], next_cursor: 0, closed: false }));
+  await new Promise(setImmediate);
+  assert.equal(reads, 2, 'a completed long poll has no extra 900ms pause');
+  const before = reads;
+  await timing.advance(59999);
+  assert.ok(reads - before <= 300, 'output cannot exhaust the 360/min gateway budget');
+  assert.equal(h.client.phase, 'active');
+});
+
 test('wrong authenticated target, jump or route proof closes the returned session before reading output', async (t) => {
   for (const [payload, reply] of [
     [connection(), openReply({ host_key_fingerprint: JUMP_FP })],
@@ -121,8 +191,7 @@ test('uncertain input is never replayed when output resumes from its last cursor
       if (cursors.length === 1) return response({ events: [
         { cursor: 1, data: Buffer.from('$ ').toString('base64') },
       ], next_cursor: 1, closed: false });
-      if (cursors.length === 2) return undefined;
-      return response({ events: [], next_cursor: 1, closed: false });
+      return undefined;
     }
   });
   await h.client.open(connection());
@@ -130,8 +199,9 @@ test('uncertain input is never replayed when output resumes from its last cursor
   await h.client.send('first\r');
   await until(() => h.client.phase === 'disconnected');
   assert.equal(h.states.at(-1).inputUncertain, true);
+  const readsBeforeResume = cursors.length;
   h.client.resume();
-  await until(() => cursors.length >= 3);
+  await until(() => cursors.length > readsBeforeResume);
   assert.equal(cursors.at(-1), 1);
   assert.equal(h.calls.filter((call) => call.action === 'input').length, 1);
   await h.client.send('second\r');

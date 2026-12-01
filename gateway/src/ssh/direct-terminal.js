@@ -65,6 +65,7 @@ export class DirectTerminalSession {
     this.idleTimer = null;
     this.lifeTimer = null;
     this.retentionTimer = null;
+    this.outputWaiter = null;
   }
 
   async connect(value, hops, recheckAdmin) {
@@ -191,6 +192,28 @@ export class DirectTerminalSession {
       try { this.stream?.pause?.(); }
       catch { this.markClosed("SSH_DISCONNECTED"); }
     }
+    this.outputWaiter?.();
+  }
+
+  async waitForOutput(cursor, signal) {
+    if (this.outputWaiter) throw new Error("BUSY");
+    const available = this.read(cursor);
+    if (available.events.length || available.closed) return available;
+    signal?.throwIfAborted();
+    await new Promise((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", cancel);
+        this.outputWaiter = null;
+      };
+      const ready = () => { cleanup(); resolve(); };
+      const cancel = () => { cleanup(); reject(signal.reason); };
+      const timer = setTimeout(ready, this.manager.outputWaitMs);
+      timer.unref?.();
+      this.outputWaiter = ready;
+      signal?.addEventListener("abort", cancel, { once: true });
+    });
+    return this.read(cursor);
   }
 
   read(cursor) {
@@ -273,6 +296,7 @@ export class DirectTerminalSession {
     if (this.closed) return;
     this.closed = true;
     this.reason = reason;
+    this.outputWaiter?.();
     clearTimeout(this.idleTimer);
     clearTimeout(this.lifeTimer);
     this.destroyTransport();
@@ -286,6 +310,7 @@ export class DirectTerminalSession {
     clearTimeout(this.lifeTimer);
     clearTimeout(this.retentionTimer);
     this.closed = true;
+    this.outputWaiter?.();
     this.destroyTransport();
     for (const event of this.events) event.bytes.fill(0);
     this.events.length = 0;
@@ -300,12 +325,13 @@ export class DirectTerminalSession {
 export class DirectTerminalSessions {
   constructor({ clientFactory = () => new Client(), connectTimeoutMs = 12000,
     idleMs = 5 * 60 * 1000, lifetimeMs = 30 * 60 * 1000,
-    closedRetentionMs = 60 * 1000 } = {}) {
+    closedRetentionMs = 60 * 1000, outputWaitMs = 20000 } = {}) {
     this.clientFactory = clientFactory;
     this.connectTimeoutMs = connectTimeoutMs;
     this.idleMs = idleMs;
     this.lifetimeMs = lifetimeMs;
     this.closedRetentionMs = closedRetentionMs;
+    this.outputWaitMs = outputWaitMs;
     this.sessions = new Map();
     this.pending = new Set();
   }
@@ -375,6 +401,16 @@ export class DirectTerminalSessions {
       if (timingSafeEqual(ownerHash, session.ownerHash)) this.remove(id);
     }
     ownerHash.fill(0);
+  }
+
+  async readEvents(value, authorization, { signal } = {}) {
+    const id = directSessionId(value, ["session_id", "cursor"]);
+    const session = this.owned(id, authorization);
+    const reply = await session.waitForOutput(value.cursor, signal);
+    // Closing or revoking a session while its read waited must not release
+    // buffered output from the removed session.
+    this.owned(id, authorization);
+    return reply;
   }
 
   operate(action, value, authorization) {

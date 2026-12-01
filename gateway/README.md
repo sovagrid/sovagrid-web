@@ -45,6 +45,17 @@ number. The terminal continues to use its existing session operations after
 opening. Agent enrollment, installation preview, restore and VPN use their
 respective existing request formats.
 
+`direct-terminal/events` keeps the same request and response shape. When no
+output is buffered, it waits up to 20 seconds for SSH output or session closure.
+Only one read can wait per session; four waiting HTTP reads have a separate
+admission pool, leaving the eight ordinary operation slots available for input,
+resize and other requests. Disconnecting the HTTP reader cancels its wait without
+closing SSH. The current administrator is checked again before output is returned.
+The Web client batches normal keystrokes for one frame (16 ms) and spaces output
+requests by at least 200 ms to stay below the existing 360 reads/minute/IP limit.
+Older immediately responding gateways retain an idle backoff that accepted input
+can wake. Input is never repeated automatically after an uncertain result.
+
 Run the existing regression suite from this directory:
 
 ```sh
