@@ -5,10 +5,10 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v117`;
+const CACHE = `${CACHE_PREFIX}v118`;
 const SHELL = [
   "/assets/js/features/terminal/ssh-session-client.js?v=2",
-  "/assets/js/features/terminal/shell-profiles.js?v=2",
+  "/assets/js/features/terminal/shell-profiles.js?v=3",
   "/assets/js/features/terminal/console-route.js?v=1",
   "/assets/js/features/terminal/shell-console.js?v=3",
   "/assets/css/features/shell-console.css?v=3",

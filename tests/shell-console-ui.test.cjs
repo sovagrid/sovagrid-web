@@ -383,6 +383,42 @@ test('saved SSH routes distinguish identical targets behind different hops and p
   for (const forbidden of ['secret', 'fingerprint', FP, 'passphrase']) assert.ok(!saved.includes(forbidden));
 });
 
+test('route profiles never enter the legacy direct-profile key used by shipped Web clients', () => {
+  const h = harness(), profiles = h.context.SovaGridShellProfiles;
+  const direct = { host: 'direct.example', port: 22, username: 'ubuntu', method: 'password', serverId: 'managed-a' };
+  const route = { host: '127.0.0.1', port: 2223, username: 'ubuntu', method: 'private_key',
+    hops: [{ host: 'relay.example', port: 22, username: 'relay', method: 'password' }] };
+  profiles.save(direct); profiles.save(route);
+  const legacy = JSON.parse(h.storage.get(`sovagrid.ssh.profiles:${profiles.owner()}`) || '[]');
+  assert.equal(legacy.length, 1);
+  assert.equal(legacy[0].host, 'direct.example');
+  assert.ok(legacy.every((value) => !value.hops));
+  const routes = JSON.parse(h.storage.get(`sovagrid.ssh.routes:${profiles.owner()}`) || '[]');
+  assert.equal(routes.length, 1);
+  assert.equal(routes[0].hops[0].host, 'relay.example');
+  assert.equal(profiles.read().length, 2);
+  assert.equal(profiles.forServer('managed-a').host, 'direct.example');
+  h.state.user.id = 'other-owner';
+  assert.equal(profiles.read().length, 0);
+  h.state.user.id = 'owner-one';
+  assert.equal(profiles.read().length, 2);
+});
+
+test('each profile namespace rejects the other format and stays bounded independently', () => {
+  const h = harness(), profiles = h.context.SovaGridShellProfiles;
+  const direct = { host: 'direct.example', port: 22, username: 'ubuntu', method: 'password' };
+  const route = { ...direct, host: '127.0.0.1', hops: [{ ...direct, host: 'relay.example' }] };
+  h.storage.set(`sovagrid.ssh.profiles:${profiles.owner()}`, JSON.stringify([route]));
+  h.storage.set(`sovagrid.ssh.routes:${profiles.owner()}`, JSON.stringify([direct]));
+  assert.equal(profiles.read().length, 0);
+  for (let index = 0; index < 25; index++) {
+    profiles.save({ ...direct, port: 2200 + index });
+    profiles.save({ ...route, port: 2200 + index });
+  }
+  assert.equal(profiles.read().filter((value) => value.hops).length, 20);
+  assert.equal(profiles.read().filter((value) => !value.hops).length, 20);
+});
+
 test('leaving the console cancels pending trust and clears typed secrets, preserving active shells', async () => {
   const h = harness(); h.form();
   h.state.view = 'overview'; h.api.viewChanged();

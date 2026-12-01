@@ -209,7 +209,9 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await expect(page.locator('#serverSetupTrust')).not.toBeChecked();
     await expect(page.locator('#serverSetupDirectTerminalButton')).toBeDisabled();
     const savedProfiles = await page.evaluate(() => Object.entries(localStorage)
-      .filter(([name]) => name.startsWith('sovagrid.ssh.profiles:')).map(([, value]) => value).join('\n'));
+      .filter(([name]) => name.startsWith('sovagrid.ssh.profiles:') || name.startsWith('sovagrid.ssh.routes:'))
+      .map(([, value]) => value).join('\n'));
+    expect(savedProfiles).toContain('"hops"');
     expect(savedProfiles).not.toContain('secret');
     expect(savedProfiles).not.toContain('fingerprint');
   } finally {

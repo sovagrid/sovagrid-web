@@ -13,9 +13,11 @@ globalThis.SovaGridShellProfiles = (() => {
     return state.token && identity ? `${location.origin}:${encodeURIComponent(identity)}` : null;
   }
 
-  function key() {
+  function key(route) {
     const identity = owner();
-    return identity ? `sovagrid.ssh.profiles:${identity}` : null;
+    // Older clients ignore unknown fields. Keep routes out of their direct
+    // profile namespace so a rollback cannot silently skip the SSH hops.
+    return identity ? `sovagrid.ssh.${route ? "routes" : "profiles"}:${identity}` : null;
   }
 
   function endpoint(value) {
@@ -38,25 +40,28 @@ globalThis.SovaGridShellProfiles = (() => {
       serverId: typeof value.serverId === "string" && value.serverId.length <= 64 ? value.serverId : null };
   }
 
-  function read() {
-    const name = key();
+  function readNamespace(route) {
+    const name = key(route);
     if (!name) return [];
     try {
       const values = JSON.parse(localStorage.getItem(name) || "[]");
       if (!Array.isArray(values)) return [];
       const seen = new Set();
       return values.slice(0, limit).map(profile).filter((value) => {
-        if (!value || seen.has(value.id)) return false;
+        if (!value || Boolean(value.hops?.length) !== route || seen.has(value.id)) return false;
         seen.add(value.id);
         return true;
       });
     } catch { return []; }
   }
 
+  function read() { return [...readNamespace(false), ...readNamespace(true)]; }
+
   function save(connection) {
-    const name = key(), value = profile(connection);
+    const value = profile(connection);
+    const route = Boolean(value?.hops?.length), name = key(route);
     if (!name || !value) return;
-    const values = [value, ...read().filter((item) => item.id !== value.id)].slice(0, limit);
+    const values = [value, ...readNamespace(route).filter((item) => item.id !== value.id)].slice(0, limit);
     try { localStorage.setItem(name, JSON.stringify(values)); }
     catch { /* The current SSH connection also works without browser storage. */ }
   }
