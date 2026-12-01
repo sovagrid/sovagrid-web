@@ -1,6 +1,9 @@
 FROM node:22.16.0-slim
 
+LABEL org.sovagrid.runtime-admission="flock-v1"
+
 ENV NODE_ENV=production
+RUN test -x /usr/bin/flock && test -x /bin/cat
 WORKDIR /app
 COPY gateway/package.json gateway/package-lock.json ./
 RUN npm ci --omit=dev --omit=optional --ignore-scripts --no-audit --no-fund && npm cache clean --force

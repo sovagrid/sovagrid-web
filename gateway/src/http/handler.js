@@ -19,6 +19,7 @@ import { requireUnrestrictedAdmin } from "./authorization.js";
 import { body, json, restoreBinaryBody, sizedJsonBody } from "./body.js";
 import { WindowLimit } from "./rate-limit.js";
 import net from "node:net";
+import { RuntimeAdmission, RuntimeAdmissionError } from "../runtime/admission.js";
 
 export function createHandler({ inspect = inspectHostKey, inspectTarget = inspectTargetHostKey,
   targetStatus = probeTargetStatus, login = issueGrant,
@@ -26,7 +27,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
   enroll = enrollAmneziaSetup, vpnMutate = mutateAmneziaSetup,
   installPreview = previewTargetInstall,
   agent = proxyAgent, restore = proxyRestore, admin = requireUnrestrictedAdmin,
-  directTerminals = new DirectTerminalSessions() } = {}) {
+  directTerminals = new DirectTerminalSessions(), runtimeAdmission = new RuntimeAdmission() } = {}) {
   const probes = new WindowLimit(20, 60);
   const reads = new WindowLimit(60, 60);
   const attempts = new WindowLimit(5, 60);
@@ -50,7 +51,8 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
   }
   return async (req, res) => {
     if (req.method === "GET" && req.url === "/healthz") {
-      json(res, 200, { ok: true });
+      try { json(res, 200, runtimeAdmission.health()); }
+      catch { json(res, 503, { error: "BUSY" }); }
       return;
     }
     const origin = req.headers.origin;
@@ -105,8 +107,11 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
     if (waitingForTerminal) activeTerminalReads++;
     else active++;
     let explicitRoute = false;
+    let runtimeLease;
     const bodyTimer = setTimeout(() => req.destroy(), restoreAction === "import-chunk" ? 300000 : 10000);
     try {
+      if (waitingForTerminal) runtimeAdmission.health();
+      else runtimeLease = await runtimeAdmission.acquire();
       if (isAdminRoute) await admin(req.headers.authorization);
       if (restoreAction) {
         let selected, binary = null;
@@ -146,7 +151,8 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
         if (directAction) {
           if (directAction === "open") {
             const opened = await directTerminals.open(value, req.headers.authorization,
-              { recheckAdmin: () => admin(req.headers.authorization) });
+              { recheckAdmin: () => admin(req.headers.authorization),
+                retainRuntimeLease: () => runtimeLease?.retainSession() });
             // The SSH handshake can take seconds. Recheck the role before returning
             // a live shell in case the administrator lost access meanwhile.
             await admin(req.headers.authorization);
@@ -218,14 +224,14 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
         directTerminals.closeOwned(req.headers.authorization);
       }
       if (res.destroyed) return;
-      const code = ["INVALID_INPUT", "SSH_UNAVAILABLE", "HOST_KEY_CHANGED", "AUTH_FAILED",
+      const code = error instanceof RuntimeAdmissionError ? "BUSY" : ["INVALID_INPUT", "SSH_UNAVAILABLE", "HOST_KEY_CHANGED", "AUTH_FAILED",
         "GRANT_UNAVAILABLE", "AUTH_REQUIRED", "ADMIN_FORBIDDEN", "HUB_UNAVAILABLE",
         "SETUP_UNAVAILABLE", "SETUP_CHANGED", "SETUP_UNCERTAIN", "STATUS_UNAVAILABLE",
         "ROUTE_UNAVAILABLE", "UNSUPPORTED_AUTH_METHOD", "DIRECT_SESSION_NOT_FOUND",
         "DIRECT_SESSION_CLOSED", "DIRECT_CURSOR_EXPIRED",
         ...AGENT_ERRORS, ...RESTORE_ERRORS]
         .includes(error?.message) ? error.message : "SSH_UNAVAILABLE";
-      const status = code === "INVALID_INPUT" || code.startsWith("INVALID_") &&
+      const status = error instanceof RuntimeAdmissionError ? 503 : code === "INVALID_INPUT" || code.startsWith("INVALID_") &&
         code !== "INVALID_JOURNAL" ? 400 :
         ["HOST_KEY_CHANGED", "HOST_KEY_MISMATCH", "DIRECT_SESSION_CLOSED", "DIRECT_CURSOR_EXPIRED",
           "SETUP_CHANGED", "STALE_REVISION", "RESUME_REQUIRED",
@@ -247,6 +253,7 @@ export function createHandler({ inspect = inspectHostKey, inspectTarget = inspec
       json(res, status, problem);
     } finally {
       clearTimeout(bodyTimer);
+      await runtimeLease?.release();
       if (waitingForTerminal) activeTerminalReads--;
       else active--;
     }

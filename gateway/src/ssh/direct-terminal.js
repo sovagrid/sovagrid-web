@@ -66,6 +66,7 @@ export class DirectTerminalSession {
     this.lifeTimer = null;
     this.retentionTimer = null;
     this.outputWaiter = null;
+    this.runtimeLease = null;
   }
 
   async connect(value, hops, recheckAdmin) {
@@ -300,6 +301,8 @@ export class DirectTerminalSession {
     clearTimeout(this.idleTimer);
     clearTimeout(this.lifeTimer);
     this.destroyTransport();
+    this.runtimeLease?.release();
+    this.runtimeLease = null;
     this.retentionTimer = setTimeout(() => this.manager.remove(this.id),
       this.manager.closedRetentionMs);
     this.retentionTimer.unref?.();
@@ -312,6 +315,8 @@ export class DirectTerminalSession {
     this.closed = true;
     this.outputWaiter?.();
     this.destroyTransport();
+    this.runtimeLease?.release();
+    this.runtimeLease = null;
     for (const event of this.events) event.bytes.fill(0);
     this.events.length = 0;
     this.pendingOutput.fill(0);
@@ -336,7 +341,7 @@ export class DirectTerminalSessions {
     this.pending = new Set();
   }
 
-  async open(raw, authorization, { recheckAdmin } = {}) {
+  async open(raw, authorization, { recheckAdmin, retainRuntimeLease } = {}) {
     let route, ownerHash, session;
     try {
       const dimensionsProvided = Object.hasOwn(raw ?? {}, "cols") || Object.hasOwn(raw ?? {}, "rows");
@@ -356,6 +361,7 @@ export class DirectTerminalSessions {
             timingSafeEqual(live.ownerHash, ownerHash)).length >= 2) throw new Error("BUSY");
       const id = randomBytes(32).toString("base64url");
       session = new DirectTerminalSession(this, id, ownerHash, dimensions);
+      session.runtimeLease = retainRuntimeLease?.();
       this.pending.add(session);
       await session.connect(target, route.hops ?? (route.jump ? [route.jump] : []),
         route.hops ? recheckAdmin : undefined);

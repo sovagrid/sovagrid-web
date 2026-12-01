@@ -66,3 +66,23 @@ npm test
 Tests with real SSH handshakes bind disposable loopback TCP/Unix sockets.
 Container packaging must include both `server.js` and the complete `src/`
 directory. The frontend and its assets are packaged separately.
+
+## Runtime update admission
+
+Bundled deployments set `SOVAGRID_RUNTIME_ADMISSION_LOCK` to the host-owned,
+read-only mounted regular lock file (root:root, mode 0444, one hard link). Health advertises
+`runtime_admission: "flock-v1"` only after validating the configuration. Missing
+configuration preserves standalone behavior; invalid configuration fails closed
+with HTTP 503. The image verifies its existing util-linux `flock` and coreutils `cat` during the build.
+
+Before a request can await authorization, receive a body or start SSH, a bounded
+helper acquires a nonblocking shared flock. Requests encountering an updater's
+exclusive lock return HTTP 503 BUSY. Each lease uses an independently opened file
+description; terminal opening retains its request's lease before the first SSH
+await and keeps it through the pending handshake and active shell. Remote close,
+errors and disposal release it; retained closed output does not keep a lock.
+Ordinary Hub login grants hold only their request lease. Passive terminal event
+long polls do not take additional leases because the live shell already owns one.
+There are at most eight request slots and four retained terminal slots. The
+readiness handshake and helper cleanup are bounded; unexpected loss of a live
+lock helper terminates the gateway process so SSH cannot continue unguarded.
