@@ -594,13 +594,29 @@ async function serverSetupReadCredentials(seq, reviewed, { rootOnly = true, clea
     password = private_key = passphrase = "";
   }
 }
-async function serverSetupPollStatus(seq, requestId) {
+function serverSetupSshProfile(jump) {
+  const reviewed = serverSetup.reviewed, route = globalThis.sovagridSshRoute;
+  try {
+    const target = serverSetupTarget();
+    if (!reviewed || target.host !== reviewed.host || target.port !== reviewed.port ||
+        !$("serverSetupTrust").checked || serverSetup.changedPin ||
+        (reviewed.hops && (!route?.enabled() || !route.matches(route.confirmed(), reviewed.hops))) ||
+        (reviewed.viaJump && (!jump || reviewed.jumpHost !== jump.host || reviewed.jumpPort !== jump.port ||
+          reviewed.jumpFingerprint !== jump.fingerprint))) return null;
+    return globalThis.SovaGridShellProfiles?.validate({ ...target,
+      username: $("serverSetupUsername").value.trim(), method: $("serverSetupAuthKey").checked ? "private_key" : "password",
+      hops: reviewed.hops ? route.metadata() : jump ? [{ host: jump.host, port: jump.port,
+        username: $("directSshJumpUsername").value.trim(), method: $("directSshJumpAuthKey").checked ? "private_key" : "password" }] : [] });
+  } catch { return null; }
+}
+async function serverSetupPollStatus(seq, requestId, rememberProfile) {
   if (seq !== serverSetup.seq || !serverSetup.busy || !serverSetup.job) return;
   try {
     const row = await serverSetupApi("/api/v1/browser-ssh/agent/status",
       { request_id: requestId }, 12000, seq);
     if (seq !== serverSetup.seq || row?.request_id !== requestId) return;
     serverSetup.job = { ...serverSetup.job, ...row };
+    rememberProfile?.(row);
     serverSetupRenderJob();
   } catch { /* The original operation still owns the result; recovery remains available. */ }
 }
@@ -609,21 +625,33 @@ async function serverSetupApply() {
   if (serverSetup.busy || !job || job.phase === "active" || job.cleanup_required ||
       !$("serverSetupApplyConfirm").checked || !serverSetupAllowed()) return;
   const seq = ++serverSetup.seq;
+  const profiles = globalThis.SovaGridShellProfiles, owner = profiles?.owner(), token = state.token, base = state.base;
+  const reviewed = serverSetup.reviewed, connection = serverSetupSshProfile(globalThis.sovagridDirectSSH?.reviewedJump?.());
+  const rememberProfile = (reply) => {
+    if (!connection || !owner || owner !== profiles.owner() || token !== state.token || base !== state.base ||
+        seq !== serverSetup.seq || reviewed !== serverSetup.reviewed || !serverSetupAllowed() || !$("addServerDialog").open ||
+        serverSetup.job?.request_id !== job.request_id || reply.request_id !== job.request_id || reply.phase !== "active" ||
+        !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(reply.server_id || "") ||
+        serverSetupSshProfile(globalThis.sovagridDirectSSH?.reviewedJump?.())?.id !== connection.id) return;
+    profiles.save({ ...connection, serverId: reply.server_id });
+    globalThis.sovagridShellConsole?.renderProfiles();
+  };
   serverSetup.busy = true;
   serverSetup.phase = "apply";
   serverSetupClearError();
   serverSetupRender();
-  serverSetup.pollTimer = setInterval(() => { void serverSetupPollStatus(seq, job.request_id); }, 5000);
+  serverSetup.pollTimer = setInterval(() => { void serverSetupPollStatus(seq, job.request_id, rememberProfile); }, 5000);
   try {
     const reply = await serverSetupApi("/api/v1/browser-ssh/agent/apply",
       { request_id: job.request_id, expected_revision: job.revision }, 720000, seq);
     if (seq !== serverSetup.seq || reply?.request_id !== job.request_id) return;
     serverSetup.job = { ...serverSetup.job, ...reply };
+    rememberProfile(reply);
     if (reply.phase === "active") void refresh();
   } catch (error) {
     if (seq === serverSetup.seq) {
       serverSetupError(serverSetupExplain(error));
-      void serverSetupPollStatus(seq, job.request_id);
+      void serverSetupPollStatus(seq, job.request_id, rememberProfile);
     }
   } finally {
     if (serverSetup.pollTimer) clearInterval(serverSetup.pollTimer);

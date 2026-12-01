@@ -29,7 +29,7 @@ const deferred = () => { let resolve; const promise = new Promise((done) => { re
 function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = 'https://panel.example',
   role = 'admin', unrestricted = true, savedPin = null, fingerprint = FINGERPRINT,
   statusReply = status(), hostKeyReply = null, statusError = null, agentReplies = {}, jobsReply = [] } = {}) {
-  const elements = new Map(), calls = [], jobCalls = [], storage = new Map(), documentListeners = new Map();
+  const elements = new Map(), calls = [], jobCalls = [], storage = new Map(), documentListeners = new Map(), intervals = [];
   const location = new URL(page);
   if (savedPin) storage.set(`sovagrid.target-ssh-host-key:${location.origin}:server.example:22`, savedPin);
   const element = (id) => {
@@ -51,7 +51,7 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
     body: { append() {} } };
   const context = vm.createContext({
     URL, AbortController, TextEncoder, TextDecoder, Uint8Array, btoa, atob,
-    setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
+    setTimeout, clearTimeout, setInterval: (callback) => { intervals.push(callback); return intervals.length; }, clearInterval() {},
     location, navigator: {}, confirm: () => true,
     document,
     localStorage: { getItem: (key) => storage.get(key) ?? null,
@@ -75,6 +75,7 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
     },
   });
   vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('assets/js/features/terminal/shell-profiles.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = base; state.token = TOKEN;
   state.user = { username: 'admin', role, enabled: true };
@@ -82,7 +83,7 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
   context.openAddServer();
   element('serverSetupHost').value = 'server.example';
   element('serverSetupPort').value = '22';
-  return { context, state, element, calls, jobCalls, storage, document, documentListeners };
+  return { context, state, element, calls, jobCalls, storage, document, documentListeners, intervals };
 }
 
 test('add-server dialog has guided SSH path and separate manual Agent registration', () => {
@@ -403,6 +404,76 @@ test('prepare reviews public facts before a separately confirmed apply', async (
   assert.match(h.element('serverSetupJobStatus').textContent, /установлен и подключён/);
   assert.equal(h.element('serverSetupPassword').value, '');
   assert.equal([...h.storage.keys()].some((key) => /password|private|agent.job/i.test(key)), false);
+});
+
+test('a successful current Agent installation binds its exact server ID to the verified SSH route', async () => {
+  const serverId = '22222222-2222-4222-8222-222222222222';
+  const h = harness({ agentReplies: { '/api/v1/browser-ssh/agent/apply': { ...job('active'), server_id: serverId } } });
+  vm.runInContext('refresh = async () => {};', h.context);
+  await h.context.serverSetupInspect();
+  const setup = vm.runInContext('serverSetup', h.context);
+  const hops = ['entry.example', 'relay.example'].map((host) => ({ host, port: 22, fingerprint: FINGERPRINT }));
+  const metadata = hops.map(({ host, port }) => ({ host, port, username: 'relay', method: 'private_key' }));
+  h.context.sovagridSshRoute = { enabled: () => true, confirmed: () => hops,
+    matches: (left, right) => left === right, metadata: () => metadata, wipePayload() {} };
+  setup.reviewed.hops = hops; setup.job = job();
+  h.element('serverSetupTrust').checked = true;
+  h.element('serverSetupUsername').value = 'root';
+  h.element('serverSetupApplyConfirm').checked = true;
+  const profiles = h.context.SovaGridShellProfiles;
+  profiles.save({ host: 'server.example', port: 22, username: 'root', method: 'password', hops: metadata });
+  assert.ok(h.context.serverSetupSshProfile(), 'verified route must produce nonsecret connection metadata');
+  await h.context.serverSetupApply();
+  assert.equal(setup.job.phase, 'active', h.element('serverSetupError').textContent);
+  const saved = profiles.forServer(serverId);
+  assert.ok(saved, 'active installation should bind the verified current route to its exact returned server ID');
+  assert.equal(saved.host, 'server.example');
+  assert.equal(saved.hops.length, 2);
+  assert.equal(profiles.read().length, 1, 'existing unbound profile is updated in place');
+});
+
+test('stale sessions, unknown jobs and unverified targets cannot acquire an Agent SSH profile', async () => {
+  for (const boundary of ['seq', 'owner', 'token', 'base', 'review', 'unknown-job', 'invalid-id', 'not-active', 'unverified']) {
+    const answered = deferred(), serverId = '22222222-2222-4222-8222-222222222222';
+    const h = harness({ agentReplies: { '/api/v1/browser-ssh/agent/apply': { body: answered.promise } } });
+    vm.runInContext('refresh = async () => {};', h.context);
+    await h.context.serverSetupInspect();
+    const setup = vm.runInContext('serverSetup', h.context);
+    setup.job = job(); h.element('serverSetupUsername').value = 'root';
+    h.element('serverSetupTrust').checked = true; h.element('serverSetupApplyConfirm').checked = true;
+    if (boundary === 'unverified') setup.reviewed = null;
+    const pending = h.context.serverSetupApply();
+    if (boundary === 'seq') setup.seq++;
+    if (boundary === 'owner') h.state.user.username = 'another-owner';
+    if (boundary === 'token') h.state.token = 'new-token';
+    if (boundary === 'base') h.state.base = 'https://other.example';
+    if (boundary === 'review') setup.reviewed = { ...setup.reviewed };
+    answered.resolve({ ...job(boundary === 'not-active' ? 'registered' : 'active'),
+      request_id: boundary === 'unknown-job' ? '33333333-3333-4333-8333-333333333333' : REQUEST_ID,
+      server_id: boundary === 'invalid-id' ? 'invalid-server-id' : serverId });
+    await pending;
+    assert.equal([...h.storage.keys()].filter((name) => /^sovagrid\.ssh\.(profiles|routes):/.test(name)).length, 0, boundary);
+  }
+});
+
+test('only the current apply poll can attach an active Agent, never an unrelated history poll', async () => {
+  const serverId = '22222222-2222-4222-8222-222222222222', answered = deferred();
+  const active = { ...job('active'), server_id: serverId };
+  const h = harness({ agentReplies: { '/api/v1/browser-ssh/agent/apply': { body: answered.promise },
+    '/api/v1/browser-ssh/agent/status': active } });
+  vm.runInContext('refresh = async () => {};', h.context);
+  await h.context.serverSetupInspect();
+  const setup = vm.runInContext('serverSetup', h.context);
+  setup.job = job(); setup.busy = true;
+  h.element('serverSetupUsername').value = 'root'; h.element('serverSetupTrust').checked = true;
+  await h.context.serverSetupPollStatus(setup.seq, REQUEST_ID);
+  assert.equal(h.context.SovaGridShellProfiles.forServer(serverId), null);
+  setup.job = job(); setup.busy = false; h.element('serverSetupApplyConfirm').checked = true;
+  const pending = h.context.serverSetupApply();
+  h.intervals.at(-1)(); await new Promise(setImmediate);
+  assert.equal(h.context.SovaGridShellProfiles.forServer(serverId).host, 'server.example');
+  answered.resolve(active); await pending;
+  assert.equal(h.context.SovaGridShellProfiles.read().length, 1);
 });
 
 test('unfinished job can be selected and resumed only after a new pinned SSH review', async () => {

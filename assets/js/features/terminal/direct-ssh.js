@@ -438,10 +438,7 @@ async function directSshOpen() {
   const pin = serverSetupPin(reviewed.host, reviewed.port, prefix);
   const profiles = globalThis.SovaGridShellProfiles;
   const profileOwner = profiles?.owner();
-  const connection = profiles?.validate({ host: reviewed.host, port: reviewed.port, username, method,
-    hops: prefix ? route.metadata() : jump ? [{ host: jump.host, port: jump.port,
-      username: $("directSshJumpUsername").value.trim(),
-      method: $("directSshJumpAuthKey").checked ? "private_key" : "password" }] : [] });
+  const connection = serverSetupSshProfile(jump);
   const serverId = globalThis.sovagridConsoleRoute?.serverIdFor(connection) ?? null;
   const seq = ++serverSetup.seq;
   const generation = ++directSSH.generation;
