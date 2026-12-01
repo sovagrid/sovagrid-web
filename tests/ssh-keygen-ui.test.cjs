@@ -197,3 +197,17 @@ test('choosing a file or another authentication method cancels pending key gener
     } else if (!legacy) assert.equal(h.element('shellAuthMethod').value, 'password');
   }
 });
+
+test('a same-page console selection can be handed to the wizard without changing the original key', async () => {
+  const h = harness();
+  await h.click('shellGenerateKey');
+  const selected = h.context.sovagridSSHKeygen.get('console');
+  assert.equal(h.context.sovagridSSHKeygen.copySelection('console', 'setup', selected.revision + 1), false);
+  assert.equal(h.context.sovagridSSHKeygen.get('setup'), null);
+  assert.equal(h.context.sovagridSSHKeygen.copySelection('console', 'setup', selected.revision), true);
+  assert.equal(h.context.sovagridSSHKeygen.get('setup').privateKey, selected.privateKey);
+  assert.equal(h.context.sovagridSSHKeygen.get('setup').backupRequired, false);
+  assert.equal(h.element('serverSetupAuthKey').checked, true);
+  h.context.sovagridSSHKeygen.clear('setup');
+  assert.equal(h.context.sovagridSSHKeygen.get('console').privateKey, selected.privateKey);
+});

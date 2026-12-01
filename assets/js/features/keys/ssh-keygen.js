@@ -70,7 +70,7 @@
     const controls = Object.fromEntries(Object.entries(ids).map(([key, id]) => [key, $(id)]));
     if (Object.values(controls).some((value) => !value)) return;
     const state = { privateKey: null, publicKey: null, revision: 0, generation: 0,
-      busy: false, requestBusy: false, downloadRequested: false };
+      busy: false, requestBusy: false, downloadRequested: false, backupRequired: name !== "console" };
     const instance = { state, controls };
     instances.set(name, instance);
     const message = (value) => { controls.message.textContent = value; };
@@ -108,6 +108,7 @@
         state.privateKey = material.privateKey;
         state.publicKey = material.publicKey;
         state.downloadRequested = false;
+        state.backupRequired = name !== "console";
         state.revision++;
         controls.output.value = material.publicKey;
         controls.use.checked = true;
@@ -172,7 +173,24 @@
     const instance = instances.get(name);
     if (!instance?.state.privateKey || instance.state.busy || !instance.controls.use.checked) return null;
     return { privateKey: instance.state.privateKey, revision: instance.state.revision,
-      downloadRequested: instance.state.downloadRequested };
+      downloadRequested: instance.state.downloadRequested, backupRequired: instance.state.backupRequired };
+  }
+  function copySelection(from, to, expectedRevision) {
+    const source = instances.get(from), target = instances.get(to), selected = get(from);
+    if (!selected || selected.revision !== expectedRevision || !target || target.state.requestBusy) return false;
+    const { state, controls } = target;
+    state.generation++; state.revision++; state.busy = false;
+    state.privateKey = source.state.privateKey; state.publicKey = source.state.publicKey;
+    state.downloadRequested = source.state.downloadRequested;
+    state.backupRequired = source.state.backupRequired;
+    controls.output.value = state.publicKey; controls.use.checked = true;
+    controls.file.value = controls.password.value = controls.passphrase.value = "";
+    if (controls.method) controls.method.value = "private_key";
+    else { controls.keyRadio.checked = true; controls.passwordRadio.checked = false; }
+    (controls.method || controls.keyRadio).dispatchEvent(new Event("change", { bubbles: true }));
+    target.message("Выбран ключ из консоли. Добавьте публичный ключ на сервер, сверьте отпечаток и нажмите «Открыть SSH-терминал».");
+    target.refresh();
+    return true;
   }
   function setBusy(name, busy) {
     const instance = instances.get(name);
@@ -222,6 +240,6 @@
     password: "shellPassword", passphrase: "shellPassphrase", method: "shellAuthMethod",
     fileFields: "shellImportedKeyFields", storage: "shellGeneratedKeyStorage" },
   "Добавьте публичный ключ в SSH-настройки сервера или authorized_keys, затем вернитесь сюда и нажмите «Подключиться».");
-  globalThis.sovagridSSHKeygen = Object.freeze({ generateKeyMaterial, get, setBusy, clear });
+  globalThis.sovagridSSHKeygen = Object.freeze({ generateKeyMaterial, get, setBusy, clear, copySelection });
   globalThis.addEventListener?.("pagehide", () => { for (const name of instances.keys()) clear(name); });
 })();

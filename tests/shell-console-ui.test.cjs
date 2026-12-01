@@ -341,6 +341,48 @@ test('selecting the same managed server replaces an unrelated SSH profile with i
   assert.equal(h.element('shellAuthMethod').value, 'private_key');
 });
 
+test('a selected Agent without an SSH profile does not bind an unrelated console connection', async () => {
+  const h = harness();
+  const server = { id: 'managed-agent-a', name: 'Selected Agent' };
+  h.state.servers = [server]; h.state.selectedId = server.id;
+  h.api.reset(); h.api.activate();
+  h.pin(FP); h.form(); await h.submit();
+  const saved = h.context.SovaGridShellProfiles.read()[0];
+  assert.equal(saved.serverId, null);
+  assert.equal(h.element('sshServerList').children.length, 1);
+  assert.equal(h.context.SovaGridShellProfiles.forServer(server.id), null);
+});
+
+test('editing a loaded managed SSH endpoint detaches the new connection from that Agent', async () => {
+  const h = harness();
+  const server = { id: 'managed-agent-a', name: 'Selected Agent' };
+  h.state.servers = [server]; h.state.selectedId = server.id;
+  h.context.SovaGridShellProfiles.save({ host: 'managed.example', port: 22, username: 'ubuntu',
+    method: 'password', serverId: server.id });
+  h.api.selectionChanged(server);
+  h.form(); h.element('shellHost').emit('input');
+  h.pin(FP); await h.submit();
+  assert.equal(h.context.SovaGridShellProfiles.read()[0].serverId, null);
+  assert.equal(h.context.SovaGridShellProfiles.forServer(server.id).host, 'managed.example');
+  assert.equal(h.element('sshServerList').children.length, 1);
+});
+
+test('saved SSH routes distinguish identical targets behind different hops and persist no credentials', () => {
+  const h = harness();
+  const target = { host: '127.0.0.1', port: 2223, username: 'ubuntu', method: 'private_key',
+    password: 'target-secret', private_key: 'private-secret', passphrase: 'phrase-secret', fingerprint: FP };
+  for (const host of ['jump-a.example', 'jump-b.example']) {
+    h.context.SovaGridShellProfiles.save({ ...target, hops: [{ host, port: 22, username: 'relay',
+      method: 'password', password: 'relay-secret', fingerprint: FP }] });
+  }
+  const routes = h.context.SovaGridShellProfiles.read();
+  assert.equal(routes.length, 2);
+  assert.deepEqual({ ...routes[0].hops[0] }, { host: 'jump-b.example', port: 22, username: 'relay', method: 'password' });
+  assert.notEqual(routes[0].id, routes[1].id);
+  const saved = [...h.storage.values()].join('\n');
+  for (const forbidden of ['secret', 'fingerprint', FP, 'passphrase']) assert.ok(!saved.includes(forbidden));
+});
+
 test('leaving the console cancels pending trust and clears typed secrets, preserving active shells', async () => {
   const h = harness(); h.form();
   h.state.view = 'overview'; h.api.viewChanged();

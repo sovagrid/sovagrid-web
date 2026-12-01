@@ -101,6 +101,69 @@ test('a generated console key is selected immediately and connects without impor
   await expect(publicKey).toHaveValue('');
 });
 
+for (const method of ['password', 'file', 'generated']) {
+  test(`console ${method} credentials move to the existing SSH wizard without re-entry`, async ({ page }) => {
+    await loginToFixture(page);
+    await openSection(page, 'commands');
+    await page.locator('#shellHost').fill('fixture.example');
+    await page.locator('#shellUsername').fill('fixture-admin');
+    if (method === 'password') await page.locator('#shellPassword').fill('target-password');
+    else {
+      await page.locator('#shellAuthMethod').selectOption('private_key');
+      if (method === 'generated') {
+        await page.locator('#shellGenerateKey').click();
+        await expect(page.locator('#shellUseGeneratedKey')).toBeChecked();
+      } else {
+        await page.locator('#shellPrivateKey').setInputFiles({ name: 'selected-private-key',
+          mimeType: 'text/plain', buffer: Buffer.from('fixture-private-key') });
+        await page.locator('#shellPassphrase').fill('fixture-passphrase');
+      }
+    }
+    await page.locator('.shell-options > summary').click();
+    await page.locator('#shellAdvancedButton').click();
+    await expect(page.locator('#addServerDialog')).toBeVisible();
+    await expect(page.locator('#serverSetupHost')).toHaveValue('fixture.example');
+    await expect(page.locator('#serverSetupUsername')).toHaveValue('fixture-admin');
+    if (method === 'password') await expect(page.locator('#serverSetupPassword')).toHaveValue('target-password');
+    if (method === 'file') {
+      expect(await page.locator('#serverSetupPrivateKey').evaluate((input) => input.files[0]?.name)).toBe('selected-private-key');
+      await expect(page.locator('#serverSetupPassphrase')).toHaveValue('fixture-passphrase');
+    }
+    if (method === 'generated') {
+      await expect(page.locator('#serverSetupUseGeneratedKey')).toBeChecked();
+      await expect(page.locator('#serverSetupGeneratedPublicKey')).toHaveValue(await page.locator('#shellGeneratedPublicKey').inputValue());
+    }
+    const fingerprint = `SHA256:${'A'.repeat(43)}`;
+    let payload;
+    await page.route('**/api/v1/browser-ssh/target-host-key', (route) => route.fulfill({ json: {
+      protocol: 1, scope: 'entered_target', reverify_required: true, host: 'fixture.example', port: 22,
+      key_type: 'ssh-ed25519', fingerprint,
+    } }));
+    await page.route('**/api/v1/browser-ssh/direct-terminal/*', (route) => {
+      const action = new URL(route.request().url()).pathname.split('/').at(-1);
+      if (action === 'open') {
+        payload = route.request().postDataJSON();
+        return route.fulfill({ json: { session_id: 'session_handoff_123', next_cursor: 0,
+          host_key_fingerprint: fingerprint } });
+      }
+      return route.fulfill({ json: action === 'events' ? { events: [], next_cursor: 0, closed: true } :
+        action === 'close' ? { closed: true } : { accepted: true } });
+    });
+    await page.locator('#serverSetupInspect').click();
+    await expect(page.locator('#serverSetupReview')).toBeVisible();
+    await page.locator('#serverSetupTrust').check();
+    await page.locator('#serverSetupDirectTerminalButton').click();
+    await expect(page.locator('#directSshPanel')).toBeVisible();
+    expect(payload).toMatchObject({ host: 'fixture.example', username: 'fixture-admin',
+      method: method === 'password' ? 'password' : 'private_key', fingerprint });
+    if (method === 'password') expect(payload.password).toBe('target-password');
+    if (method === 'file') expect(payload).toMatchObject({ private_key: 'fixture-private-key', passphrase: 'fixture-passphrase' });
+    if (method === 'generated') expect(payload.private_key).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----/);
+    await page.locator('#cancelAddButton').click();
+    await expect(page.locator('#addServerDialog')).toBeHidden();
+  });
+}
+
 test('a trusted SSH connection opens one ordinary PTY and disconnect erases its screen and secrets', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'light' });
   await page.route('**/api/v1/servers', (route) => route.fulfill({ json: { servers: [] } }));

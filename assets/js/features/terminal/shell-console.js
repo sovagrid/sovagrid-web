@@ -5,7 +5,7 @@
 
 (() => {
   const profiles = globalThis.SovaGridShellProfiles;
-  const shell = { generation: 0, owner: null, observedServer: undefined, serverId: null,
+  const shell = { generation: 0, owner: null, observedServer: undefined, serverId: null, profile: null,
     phase: "idle", attempt: null, client: null, term: null, fit: null, observer: null,
     resizeTimer: null, inputUncertain: false };
   const uncertainInputCopy = "Команда могла выполниться. Проверьте вывод перед повтором.";
@@ -100,7 +100,8 @@
     disconnect();
     shell.owner = profiles.owner();
     shell.observedServer = state.selectedId;
-    shell.serverId = serverId;
+    shell.serverId = profile ? serverId : null;
+    shell.profile = profile;
     node("shellHost").value = profile?.host || "";
     node("shellPort").value = String(profile?.port || 22);
     node("shellUsername").value = profile?.username || "";
@@ -222,6 +223,7 @@
   async function connect(event) {
     event.preventDefault();
     if (!serverSetupAllowed() || ["preparing", "checking", "review", "opening", "active"].includes(shell.phase)) return;
+    if (shell.profile?.hops?.length) { await openAdvanced(); return; }
     clearError(node("shellConnectError"));
     let target;
     try { target = serverSetupSshAddress(node("shellHost").value.trim(), node("shellPort").value); }
@@ -321,11 +323,14 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "server-item ssh-profile";
-      button.textContent = `${profile.username}@${profile.host}`;
+      const target = `${profile.username}@${profile.host}:${profile.port}`;
+      button.textContent = profile.hops?.length ? `${target} через ${profile.hops.map((hop) => `${hop.host}:${hop.port}`).join(" → ")}` :
+        `${profile.username}@${profile.host}`;
       button.setAttribute("aria-description", "Подключение по SSH");
       button.addEventListener("click", () => {
         setView("commands");
         loadProfile(profile, profile.serverId);
+        if (profile.hops?.length) { void openAdvanced(); return; }
         node(profile.method === "private_key" ? "shellPrivateKey" : "shellPassword").focus();
       });
       list.append(button);
@@ -335,15 +340,36 @@
     renderServerFilterStatus(total, node("serverList").children.length + shown.length, search !== "" || status !== "all");
   }
 
+  async function openAdvanced() {
+    if (!serverSetupAllowed() || shell.attempt && ["preparing", "checking", "review", "opening", "active"].includes(shell.phase)) return;
+    const owner = profiles.owner(), token = state.token, generation = shell.generation;
+    const generated = node("shellAuthMethod").value === "private_key" ? globalThis.sovagridSSHKeygen?.get("console") : null;
+    const snapshot = { host: node("shellHost").value.trim(), port: node("shellPort").value,
+      username: node("shellUsername").value.trim(), method: node("shellAuthMethod").value,
+      password: node("shellPassword").value, passphrase: node("shellPassphrase").value,
+      file: generated ? null : node("shellPrivateKey").files?.[0],
+      ...(generated ? { generatedRevision: generated.revision } : {}),
+      profile: shell.profile ? { ...shell.profile, serverId: shell.serverId } : null };
+    try { await globalThis.sovagridConsoleRoute.open(snapshot); }
+    finally {
+      snapshot.password = snapshot.passphrase = ""; snapshot.file = null;
+      if (profiles.owner() === owner && state.token === token && shell.generation === generation) clearSecrets();
+    }
+  }
+
   node("shellConnectForm").addEventListener("submit", connect);
   node("shellTrustButton").addEventListener("click", () => { void trust(); });
   node("shellCancelTrustButton").addEventListener("click", disconnect);
   node("shellDisconnectButton").addEventListener("click", disconnect);
   node("shellResumeButton").addEventListener("click", () => { void shell.client?.resume(); });
   node("shellKeyboardButton").addEventListener("click", focus);
-  node("shellAdvancedButton").addEventListener("click", openAddServer);
+  node("shellAdvancedButton").addEventListener("click", () => { void openAdvanced(); });
   for (const id of ["shellHost", "shellPort", "shellUsername", "shellAuthMethod"]) {
     node(id).addEventListener("input", () => {
+      if (["shellHost", "shellPort", "shellUsername"].includes(id)) {
+        shell.serverId = null;
+        shell.profile = shell.profile?.hops?.length ? { ...shell.profile, serverId: null } : null;
+      }
       if (shell.attempt && !["active", "disconnected", "closed"].includes(shell.phase)) disconnect();
       render();
     });

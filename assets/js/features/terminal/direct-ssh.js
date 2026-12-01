@@ -428,7 +428,7 @@ async function directSshOpen() {
     serverSetupError("Введите корректное имя пользователя SSH."); return;
   }
   const generated = method === "private_key" ? globalThis.sovagridSSHKeygen?.get("setup") : null;
-  if (generated && !generated.downloadRequested) {
+  if (generated && !generated.downloadRequested && generated.backupRequired !== false) {
     serverSetupError("Сначала скачайте созданный приватный ключ и добавьте публичный на сервер."); return;
   }
   const file = method === "private_key" && !generated ? $("serverSetupPrivateKey").files?.[0] : null;
@@ -436,6 +436,13 @@ async function directSshOpen() {
     serverSetupError("Выберите приватный ключ размером до 64 КиБ."); return;
   }
   const pin = serverSetupPin(reviewed.host, reviewed.port, prefix);
+  const profiles = globalThis.SovaGridShellProfiles;
+  const profileOwner = profiles?.owner();
+  const connection = profiles?.validate({ host: reviewed.host, port: reviewed.port, username, method,
+    hops: prefix ? route.metadata() : jump ? [{ host: jump.host, port: jump.port,
+      username: $("directSshJumpUsername").value.trim(),
+      method: $("directSshJumpAuthKey").checked ? "private_key" : "password" }] : [] });
+  const serverId = globalThis.sovagridConsoleRoute?.serverIdFor(connection) ?? null;
   const seq = ++serverSetup.seq;
   const generation = ++directSSH.generation;
   const token = state.token;
@@ -480,6 +487,7 @@ async function directSshOpen() {
     if (jumpCredentials) payload.jump = jumpCredentials;
     if (prefix) payload.hops = hopCredentials;
     password = private_key = passphrase = "";
+    globalThis.sovagridConsoleRoute?.consumeCredentials();
     if (prefix) {
       const bytes = new TextEncoder().encode(JSON.stringify(payload));
       const withinLimit = bytes.byteLength <= route.maximumBytes();
@@ -525,6 +533,10 @@ async function directSshOpen() {
     }
     serverSetupSavePin(reviewed.host, reviewed.port, reviewed.fingerprint, prefix);
     if (jump) serverSetupSavePin(jump.host, jump.port, jump.fingerprint);
+    if (connection && profileOwner && profiles.owner() === profileOwner) {
+      profiles.save({ ...connection, serverId });
+      globalThis.sovagridShellConsole?.renderProfiles();
+    }
     globalThis.sovagridSSHKeygen?.clear?.("setup");
     directSSH.session = { id: reply.session_id, token, generation, setupSeq: seq,
       host: reviewed.host, port: reviewed.port, fingerprint: reviewed.fingerprint,

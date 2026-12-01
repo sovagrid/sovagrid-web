@@ -364,7 +364,7 @@ export class DirectTerminalSessions {
       session.runtimeLease = retainRuntimeLease?.();
       this.pending.add(session);
       await session.connect(target, route.hops ?? (route.jump ? [route.jump] : []),
-        route.hops ? recheckAdmin : undefined);
+        recheckAdmin);
       if (session.closed) throw new Error("SSH_UNAVAILABLE");
       this.sessions.set(id, session);
       ownerHash = null; // The live session owns the hash until close.

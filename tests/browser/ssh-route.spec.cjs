@@ -190,6 +190,28 @@ test('Add Server verifies two hops and opens the terminal at a reverse-tunnel ad
     await expect(second('inspect')).toBeDisabled();
     await expect(page.locator('#serverSetupInspect')).toBeDisabled();
     await expect(page.locator('#sshRouteNext')).toContainText('Переход 1');
+    await page.locator('#cancelAddButton').click();
+    await openSection(page, 'servers');
+    await page.locator('#sshServerList').getByRole('button', { name: new RegExp(`${target.username}@127\\.0\\.0\\.1:${target.port} через`) }).click();
+    await expect(page.locator('#addServerDialog')).toBeVisible();
+    await expect(page.locator('#sshRoutePanel')).toBeVisible();
+    await expect(first('host')).toHaveValue(entry.host);
+    await expect(first('port')).toHaveValue(String(entry.port));
+    await expect(first('username')).toHaveValue(entry.username);
+    await expect(first('method')).toHaveValue('password');
+    await expect(second('port')).toHaveValue(String(relay.port));
+    await expect(page.locator('#serverSetupHost')).toHaveValue(target.host);
+    await expect(page.locator('#serverSetupUsername')).toHaveValue(target.username);
+    await expect(first('password')).toHaveValue('');
+    await expect(second('password')).toHaveValue('');
+    await expect(page.locator('#serverSetupPassword')).toHaveValue('');
+    await expect(first('trust')).not.toBeChecked();
+    await expect(page.locator('#serverSetupTrust')).not.toBeChecked();
+    await expect(page.locator('#serverSetupDirectTerminalButton')).toBeDisabled();
+    const savedProfiles = await page.evaluate(() => Object.entries(localStorage)
+      .filter(([name]) => name.startsWith('sovagrid.ssh.profiles:')).map(([, value]) => value).join('\n'));
+    expect(savedProfiles).not.toContain('secret');
+    expect(savedProfiles).not.toContain('fingerprint');
   } finally {
     for (const close of cleanup.reverse()) await close();
   }

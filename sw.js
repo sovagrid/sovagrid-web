@@ -5,12 +5,13 @@
 
 const BASE = new URL(".", self.location.href).pathname;
 const CACHE_PREFIX = `sovagrid-shell:${encodeURIComponent(BASE)}:`;
-const CACHE = `${CACHE_PREFIX}v116`;
+const CACHE = `${CACHE_PREFIX}v117`;
 const SHELL = [
   "/assets/js/features/terminal/ssh-session-client.js?v=2",
-  "/assets/js/features/terminal/shell-profiles.js?v=1",
-  "/assets/js/features/terminal/shell-console.js?v=2",
-  "/assets/css/features/shell-console.css?v=2",
+  "/assets/js/features/terminal/shell-profiles.js?v=2",
+  "/assets/js/features/terminal/console-route.js?v=1",
+  "/assets/js/features/terminal/shell-console.js?v=3",
+  "/assets/css/features/shell-console.css?v=3",
   "/",
   "/index.html",
   "/legal.html",
@@ -48,7 +49,7 @@ const SHELL = [
   "/vendor/addon-fit.js?v=2",
   "/vendor/qrcode.js?v=2.0.4",
   "/vendor/uplot.js?v=1.6.32",
-  "/assets/js/features/keys/ssh-keygen.js?v=2",
+  "/assets/js/features/keys/ssh-keygen.js?v=3",
   "/assets/js/core/context.js?v=2",
   "/assets/js/features/vpn/profile-state.js?v=1",
   "/assets/js/features/terminal/state.js?v=2",
@@ -79,11 +80,11 @@ const SHELL = [
   "/assets/js/features/commands/commands.js?v=1",
   "/assets/js/features/vpn/actions.js?v=1",
   "/assets/js/features/servers/agent-features-contract.js?v=1",
-  "/assets/js/features/servers/setup.js?v=5",
+  "/assets/js/features/servers/setup.js?v=6",
   "/assets/js/features/servers/agent-enrollment.js?v=2",
   "/assets/js/app/bootstrap.js?v=6",
-  "/assets/js/features/terminal/direct-ssh.js?v=6",
-  "/assets/js/features/terminal/ssh-route-editor.js?v=5",
+  "/assets/js/features/terminal/direct-ssh.js?v=7",
+  "/assets/js/features/terminal/ssh-route-editor.js?v=6",
   "/assets/js/features/session/browser-ssh.js?v=5",
   "/assets/js/features/servers/agent-features.js?v=4",
   "/assets/js/features/access/users.js?v=2",
@@ -92,7 +93,7 @@ const SHELL = [
   "/assets/js/features/backups/host-backups.js?v=4",
   "/assets/js/features/backups/host-restore.js?v=1",
   "/assets/css/features/host-restore.css?v=3",
-  "/assets/js/features/updates/updates.js?v=2",
+  "/assets/js/features/updates/updates.js?v=3",
   "/assets/js/features/updates/external-agent-update.js?v=1",
   "/assets/js/features/access/access.js?v=1",
   "/assets/js/features/monitoring/checks.js?v=5",

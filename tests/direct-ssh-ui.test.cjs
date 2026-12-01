@@ -85,6 +85,7 @@ function harness({ page = 'https://panel.example/sovagrid/monitoring/', base = '
     },
   });
   vm.runInContext(readWebSource('app.js', 'utf8'), context);
+  vm.runInContext(readWebSource('assets/js/features/terminal/shell-profiles.js', 'utf8'), context);
   vm.runInContext(readWebSource('direct-ssh.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   state.base = base; state.token = TOKEN;
@@ -165,6 +166,10 @@ test('password opens a pinned SSH terminal, streams output, sends mobile input, 
   assert.equal(openCall.options.headers.Authorization, `Bearer ${TOKEN}`);
   assert.equal(h.terminals[0].writes[0], 'hello\r\n');
   assert.equal(h.storage.get('sovagrid.target-ssh-host-key:https://panel.example:server.example:22'), FP);
+  const saved = h.context.SovaGridShellProfiles.read()[0];
+  assert.equal(saved.host, 'server.example');
+  assert.equal(saved.serverId, null);
+  assert.ok([...h.storage.values()].every((value) => !value.includes('secret')));
   h.element('directSshLine').value = 'ls -la';
   h.context.directSshSendLine({ preventDefault() {} });
   await until(() => h.calls.some((call) => call.path.endsWith('/direct-terminal/input')));

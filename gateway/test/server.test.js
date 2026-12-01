@@ -1308,28 +1308,35 @@ test("direct terminal HTTP operations require secure same-origin unrestricted ad
   assert.equal(adminChecks, 0);
   const opened = await call(handler, { path: path + "open", payload: statusInput(), headers });
   assert.equal(opened.status, 200);
-  assert.equal(adminChecks, 3);
+  assert.equal(adminChecks, 4);
   assert.equal((await call(handler, { path: path + "events", payload: {
     session_id: opened.body.session_id, cursor: 0 }, headers: {
     authorization: "Bearer " + "x".repeat(43) } })).status, 404);
-  assert.equal(adminChecks, 5);
+  assert.equal(adminChecks, 6);
   allowed = false;
   assert.equal((await call(handler, { path: path + "events", payload: {
     session_id: opened.body.session_id, cursor: 0 }, headers })).status, 403);
-  assert.equal(adminChecks, 6);
+  assert.equal(adminChecks, 7);
   assert.equal(sessions.sessions.size, 0);
 
-  const revokedState = { input: [] };
-  const revokedSessions = new DirectTerminalSessions({
-    clientFactory: () => fakeDirectClient(revokedState) });
-  let openChecks = 0;
-  const revokedDuringHandshake = createHandler({ directTerminals: revokedSessions,
-    admin: async () => { if (++openChecks === 3) throw new Error("ADMIN_FORBIDDEN"); } });
-  assert.equal((await call(revokedDuringHandshake, { path: path + "open",
-    payload: statusInput(), headers })).status, 403);
-  assert.equal(openChecks, 3);
-  assert.equal(revokedSessions.sessions.size, 0);
-  assert.equal(revokedState.destroyed, true);
+  for (const route of [{}, { hops: [] }, { jump: statusInput({ host: "jump.example" }) }]) {
+    const revokedState = { input: [] }, jumpState = {};
+    let clientIndex = 0;
+    const revokedSessions = new DirectTerminalSessions({
+      clientFactory: () => route.jump && clientIndex++ === 0 ? fakeJump(jumpState).client :
+        fakeDirectClient(revokedState) });
+    let openChecks = 0;
+    const revokedDuringHandshake = createHandler({ directTerminals: revokedSessions,
+      admin: async () => { if (++openChecks === 3) throw new Error("ADMIN_FORBIDDEN"); } });
+    assert.equal((await call(revokedDuringHandshake, { path: path + "open",
+      payload: statusInput(route), headers })).status, 403);
+    assert.equal(openChecks, 3);
+    assert.equal(revokedSessions.sessions.size, 0);
+    assert.equal(revokedSessions.pending.size, 0);
+    assert.equal(revokedState.destroyed, true);
+    assert.equal(revokedState.shellOptions, undefined);
+    if (route.jump) assert.equal(jumpState.ended, true);
+  }
 });
 
 test("ordered terminal routes recheck the role before opening a shell and reserve pending owner slots", async () => {

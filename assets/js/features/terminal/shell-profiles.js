@@ -18,15 +18,24 @@ globalThis.SovaGridShellProfiles = (() => {
     return identity ? `sovagrid.ssh.profiles:${identity}` : null;
   }
 
-  function profile(value) {
-    if (!value || typeof value !== "object" || !serverSetupUsernamePattern.test(value.username) ||
+  function endpoint(value) {
+    if (!value || typeof value !== "object" || typeof value.username !== "string" || !serverSetupUsernamePattern.test(value.username) ||
         !["password", "private_key"].includes(value.method)) return null;
     try {
       const target = serverSetupSshAddress(value.host, String(value.port));
-      return { id: JSON.stringify([target.host, target.port, value.username]), ...target,
-        username: value.username, method: value.method,
-        serverId: typeof value.serverId === "string" && value.serverId.length <= 64 ? value.serverId : null };
+      return { ...target, username: value.username, method: value.method };
     } catch { return null; }
+  }
+
+  function profile(value) {
+    const target = endpoint(value);
+    if (!target || value.hops !== undefined && (!Array.isArray(value.hops) || value.hops.length > 16)) return null;
+    const hops = (value.hops || []).map(endpoint);
+    if (hops.some((hop) => !hop)) return null;
+    const identity = [target.host, target.port, target.username];
+    if (hops.length) identity.push(hops.map(({ host, port, username }) => [host, port, username]));
+    return { id: JSON.stringify(identity), ...target, ...(hops.length ? { hops } : {}),
+      serverId: typeof value.serverId === "string" && value.serverId.length <= 64 ? value.serverId : null };
   }
 
   function read() {
@@ -52,6 +61,6 @@ globalThis.SovaGridShellProfiles = (() => {
     catch { /* The current SSH connection also works without browser storage. */ }
   }
 
-  return Object.freeze({ owner, read, save,
+  return Object.freeze({ owner, read, save, validate: profile,
     forServer: (id) => read().find((item) => item.serverId === String(id)) || null });
 })();

@@ -198,10 +198,12 @@ function serverSetupInvalidate() {
   $("serverSetupTrust").checked = false;
   $("serverSetupResult").hidden = true;
   serverSetupClearSecrets();
+  globalThis.sovagridConsoleRoute?.restoreCredentials();
   serverSetupClearError();
   serverSetupRender();
 }
 function serverSetupReset() {
+  globalThis.sovagridConsoleRoute?.reset();
   for (const controller of serverSetup.chainInstallerRequests) controller.abort();
   serverSetup.chainInstallerRequests = new Set();
   globalThis.agentFeaturesReset?.();
@@ -281,6 +283,7 @@ function serverSetupExplain(error) {
   return "Не удалось выполнить запрос. Обновите состояние установки перед повтором.";
 }
 async function serverSetupApi(path, value, timeoutMs, seq, controllers = serverSetup.controllers) {
+  if (value.username && value.method) globalThis.sovagridConsoleRoute?.consumeCredentials();
   if (!serverSetupAllowed() || !$("addServerDialog").open || seq !== serverSetup.seq) throw new Error("STALE_REQUEST");
   const controller = new AbortController();
   controllers.add(controller);

@@ -452,7 +452,23 @@ const sshRouteEditor = (() => {
   });
   globalThis.addEventListener?.("pagehide", clearSecrets);
 
-  return { enabled, reset, render, confirmed, matches, readCredentials, wipePayload, clearSecrets,
+  async function restore(hops) {
+    if (!Array.isArray(hops) || hops.length < 2 || hops.length > maxHops) return false;
+    await enable();
+    if (!enabled() || !eligible() || serverSetup.busy || hops.length > limits.max_hops) return false;
+    while (steps.length < hops.length) add(false);
+    for (const [index, hop] of hops.entries()) {
+      const { fields } = steps[index];
+      fields.host.value = hop.host; fields.port.value = String(hop.port);
+      fields.username.value = hop.username; fields.method.value = hop.method;
+    }
+    render();
+    return true;
+  }
+
+  return { enabled, reset, render, confirmed, matches, readCredentials, wipePayload, clearSecrets, restore,
+    metadata: () => steps.map(({ fields }) => ({ ...endpoint({ fields }),
+      username: fields.username.value.trim(), method: fields.method.value })),
     handleError, collapse: () => steps.forEach((step) => { step.fields.details.open = false; }),
     summary: () => $("sshRoutePreview").textContent,
     maximumBytes: () => limits?.max_body_bytes };

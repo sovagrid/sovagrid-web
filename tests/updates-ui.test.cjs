@@ -166,7 +166,9 @@ test('logout discards a pending response and panel contains no credential input'
   assert.ok(section);
   assert.match(section, /data-global-admin-only/);
   assert.doesNotMatch(section, /type="(?:text|password)"/);
-  assert.match(readWebSource('sw.js', 'utf8'), /"\/assets\/js\/features\/updates\/updates\.js\?v=2"/);
+  const asset = html.match(/src="(assets\/js\/features\/updates\/updates\.js\?v=\d+)"/)?.[1];
+  assert.ok(asset);
+  assert.ok(readWebSource('sw.js', 'utf8').includes(`"/${asset}"`));
   assertPackagedAsset('updates.js');
   assertPackagedAsset('updates.css');
 });
@@ -211,4 +213,109 @@ test('a refreshed CAS revision discards the previous confirmation', async () => 
   assert.equal(h.calls.filter(({ options }) => options.method === 'POST').length, 0);
   assert.equal(h.element('releaseFeedConfirm').checked, false);
   assert.match(h.element('releaseFeedError').textContent, /изменилось/);
+});
+
+const recoverable = (operation = {}) => snapshot({ enabled: true,
+  key_id: 'sovagrid-2026-10', timer_enabled: true, timer_active: true,
+  ledger: { format: 1, highest_sequence: 4, highest_version: '1.6.1',
+    highest_issued_at: 100, last_seen_at: 101 },
+  operation: { state: 'failed', updated_at: 102, error: 'AUTO_UPDATE_REFUSED',
+    retry_available: true, ...operation },
+});
+
+test('enabled subscriptions expose failed, expired and attention health honestly', async () => {
+  for (const phase of ['failed', 'expired', 'needs_attention']) {
+    const h = harness();
+    h.setFetchHook(() => Promise.resolve(reply(200, recoverable({ state: phase }))));
+    await h.context.releaseFeedRefresh(true);
+    assert.equal(h.element('releaseFeedBadge').textContent, 'Нужна проверка');
+    assert.match(h.element('releaseFeedSummary').textContent, /не завершено/);
+    assert.match(h.element('releaseFeedVersion').textContent, /Принят 1\.6\.1; установка не подтверждена/);
+    assert.equal(h.element('releaseFeedRetry').hidden, false);
+    assert.equal(h.element('releaseFeedRetry').disabled, false);
+  }
+});
+
+test('retry requires review and confirmation and success only means scheduled', async () => {
+  const h = harness();
+  h.setFetchHook((_url, options) => Promise.resolve(reply(200, options.method === 'POST'
+    ? recoverable({ state: 'armed', error: null, retry_available: false }) : recoverable())));
+  await h.context.releaseFeedRefresh(true);
+  h.element('releaseFeedRetry').listeners.get('click')();
+  assert.match(h.element('releaseFeedReviewTitle').textContent, /Повторить подготовку/);
+  assert.match(h.element('releaseFeedReviewText').textContent, /1\.6\.1/);
+  assert.match(h.element('releaseFeedReviewText').textContent, /не подтверждает её завершение/);
+  await h.context.releaseFeedApply();
+  assert.equal(h.calls.length, 1);
+  h.element('releaseFeedConfirm').checked = true;
+  await h.context.releaseFeedApply();
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.calls[1].url, 'https://hub.example/api/v1/release-feed/retry');
+  assert.deepEqual(JSON.parse(h.calls[1].options.body), { expected_state: revision });
+  assert.equal(h.element('releaseFeedRetry').hidden, true);
+  assert.match(h.element('releaseFeedNotice').textContent, /подготовлен к установке; установка ещё не подтверждена/);
+});
+
+test('legacy status and unavailable or unsafe recovery hide the retry action', async () => {
+  for (const value of [snapshot(), recoverable({ retry_available: false })]) {
+    const h = harness();
+    h.setFetchHook(() => Promise.resolve(reply(200, value)));
+    await h.context.releaseFeedRefresh(true);
+    assert.equal(h.element('releaseFeedRetry').hidden, true);
+    h.context.releaseFeedReview('retry');
+    assert.equal(h.element('releaseFeedReview').hidden, true);
+  }
+  for (const operation of [{ state: 'unknown' }, { error: '/secret/path' },
+    { updated_at: true }, { retry_available: 1 }]) {
+    const h = harness();
+    h.setFetchHook(() => Promise.resolve(reply(200, recoverable(operation))));
+    await h.context.releaseFeedRefresh(true);
+    assert.equal(h.element('releaseFeedRetry').hidden, true);
+    assert.equal(h.element('releaseFeedEnable').disabled, true);
+    assert.match(h.element('releaseFeedError').textContent, /Не удалось проверить/);
+  }
+});
+
+test('changed health, lost role and active candidates invalidate retry review', async () => {
+  const h = harness();
+  h.setFetchHook(() => Promise.resolve(reply(200, recoverable())));
+  await h.context.releaseFeedRefresh(true);
+  h.context.releaseFeedReview('retry');
+  h.element('releaseFeedConfirm').checked = true;
+  h.setFetchHook(() => Promise.resolve(reply(200, { ...recoverable(), state_revision: 'f'.repeat(64) })));
+  await h.context.releaseFeedRefresh(true);
+  await h.context.releaseFeedApply();
+  assert.equal(h.calls.filter(({ options }) => options.method === 'POST').length, 0);
+  assert.equal(h.element('releaseFeedConfirm').checked, false);
+  h.context.releaseFeedReview('retry');
+  h.element('releaseFeedConfirm').checked = true;
+  h.state.access.unrestricted_admin = false;
+  h.context.releaseFeedAccessChanged();
+  await h.context.releaseFeedApply();
+  assert.equal(h.calls.filter(({ options }) => options.method === 'POST').length, 0);
+  h.state.access.unrestricted_admin = true;
+  h.setFetchHook(() => Promise.resolve(reply(200, { ...recoverable(), manual_candidate_active: true })));
+  await h.context.releaseFeedRefresh(true);
+  assert.equal(h.element('releaseFeedRetry').disabled, true);
+  assert.match(h.element('releaseFeedNotice').textContent, /Уже подготовлено обновление/);
+  assert.doesNotMatch(h.element('releaseFeedNotice').textContent, /ручное/);
+});
+
+test('unknown retry result and refusals never repeat POST automatically', async () => {
+  for (const code of ['RETRY_NOT_AVAILABLE', 'CANDIDATE_ACTIVE', 'RETRY_UNAVAILABLE', 'offline']) {
+    const h = harness();
+    h.setFetchHook((_url, options) => options.method !== 'POST'
+      ? Promise.resolve(reply(200, recoverable())) : code === 'offline'
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve(reply(code === 'RETRY_UNAVAILABLE' ? 503 : 409, { error: code })));
+    await h.context.releaseFeedRefresh(true);
+    h.context.releaseFeedReview('retry');
+    h.element('releaseFeedConfirm').checked = true;
+    await h.context.releaseFeedApply();
+    await new Promise(setImmediate);
+    assert.equal(h.calls.filter(({ options }) => options.method === 'POST').length, 1);
+    assert.equal(h.element('releaseFeedReview').hidden, true);
+    assert.equal(h.element('releaseFeedConfirm').checked, false);
+    assert.ok(h.element('releaseFeedError').textContent);
+  }
 });
