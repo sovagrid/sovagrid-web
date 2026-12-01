@@ -202,6 +202,7 @@ function logout(revoke = true) {
   const oldToken = state.token;
   const oldBase = state.base;
   beginHubLogin();
+  globalThis.sovagridShellConsole?.reset();
   serverSetupReset();
   resetAllTerminals(true);
   globalThis.filesReset?.();

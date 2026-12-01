@@ -35,6 +35,7 @@ async function refresh() {
     if (!state.servers.some((server) => String(server.id) === String(state.selectedId))) {
       state.selectedId = state.servers[0]?.id ?? null;
     }
+    let activateSshConsole = false;
     if (browserSSHLanding) {
       const landing = browserSSHLanding;
       browserSSHLanding = null;
@@ -45,7 +46,10 @@ async function refresh() {
       const matches = idMatches.length ? idMatches : nameMatches;
       const selected = wanted && matches.length === 1 ? matches[0] : null;
       if (selected) state.selectedId = selected.id;
-      if (landing.commands && (!wanted || selected)) state.view = "commands";
+      if (landing.commands && (!wanted || selected)) {
+        state.view = "commands";
+        activateSshConsole = true;
+      }
       const notice = $("sshLandingNotice");
       if (wanted && !selected && notice) {
         notice.textContent = "Выбранный сервер не найден среди доступных вам серверов. Открыт сервер по умолчанию; выберите нужный в списке.";
@@ -56,6 +60,7 @@ async function refresh() {
     syncSelectedServerPanels({ refreshPermissions: true });
     renderSidebar();
     renderWorkspace();
+    if (activateSshConsole && state.view === "commands") globalThis.sovagridShellConsole?.activate();
     const details = [];
     if (state.selectedId !== null) {
       const server = state.servers.find((item) => String(item.id) === String(state.selectedId));
@@ -70,7 +75,7 @@ async function refresh() {
       if (globalThis.containerAlertsRefresh) details.push(globalThis.containerAlertsRefresh());
       if (globalThis.filesystemAlertsRefresh) details.push(globalThis.filesystemAlertsRefresh());
     }
-    if (state.view === "commands" || (state.view === "extras" && hubCanAdmin() && $("commandTools").open)) {
+    if (state.view === "extras" && hubCanAdmin() && $("commandTools").open) {
       details.push(request("/api/v1/jobs").then((jobs) => {
         if (!current()) return;
         state.jobs = Array.isArray(jobs.jobs)
@@ -186,8 +191,8 @@ function renderWorkspace() {
   globalThis.monitoringWizardSync?.();
   applyHubPermissions();
   const hasServer = state.servers.length > 0;
-  const globalView = ["servers", "extras", "start", "audit", "vpn", "telegram", "settings"].includes(state.view);
-  $("workspaceServerPicker").hidden = !["overview", "commands", "details", "journal", "files"].includes(state.view) || !hasServer;
+  const globalView = ["servers", "commands", "extras", "start", "audit", "vpn", "telegram", "settings"].includes(state.view);
+  $("workspaceServerPicker").hidden = !["overview", "details", "journal", "files"].includes(state.view) || !hasServer;
   const [eyebrow, title] = viewLabels[state.view] || viewLabels.overview;
   $("viewEyebrow").textContent = eyebrow;
   $("viewTitle").textContent = title;
@@ -201,11 +206,12 @@ function renderWorkspace() {
     button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
-  if (state.view === "commands" && terminalClient.term) setTimeout(fitTerminal, 0);
+  if (state.view === "extras" && $("agentTerminalTools").open && terminalClient.term) setTimeout(fitTerminal, 0);
   if (state.view === "files") globalThis.filesViewActivated?.();
   if (state.view === "journal") globalThis.journalRender?.();
   if (state.view === "start") renderStart();
   globalThis.agentFeaturesRender?.();
+  globalThis.sovagridShellConsole?.viewChanged?.();
 }
 
 function startBadge(id, label, ready = false) {
@@ -218,12 +224,12 @@ function renderStart() {
   const servers = state.servers;
   const online = servers.filter((server) => server.online).length;
   const reported = servers.some((server) => server.last_seen);
-  const commandAccess = servers.some((server) => !terminalStartBlocker(server));
+  const commandAccess = hubCanGlobalAdmin();
   const telegram = state.startTelegram;
   const telegramReady = Boolean(telegram?.connected);
   startBadge("startServersBadge", !servers.length ? "Нет серверов" : online ? `${online} на связи` : reported ? "Нет связи" : "Ожидают Agent", online > 0);
   $("startServersText").textContent = !servers.length
-    ? "Создайте запись Linux-сервера, установите Agent и дождитесь первого отчёта."
+    ? "Подключитесь к серверу по SSH. Мониторинг можно добавить отдельно."
     : `В списке: ${servers.length}. ${online ? `Сейчас на связи: ${online}.` : reported ? "Сейчас все не на связи." : "Agent ещё не прислал данные."}`;
   const serverAction = $("startServersAction");
   serverAction.dataset.startAction = servers.length ? "overview" : "add";
@@ -232,10 +238,10 @@ function renderStart() {
   $("startMonitoringText").textContent = online
     ? "Сервер передаёт состояние в Hub. Проверьте пороги CPU, памяти, диска и времени без связи."
     : "Метрики и тревоги появятся после первого отчёта Agent. Пороги можно менять в настройках.";
-  startBadge("startCommandsBadge", commandAccess ? "Доступ разрешён" : servers.length ? "Нужен доступ" : "Нужен сервер", commandAccess);
+  startBadge("startCommandsBadge", commandAccess ? "Доступен SSH" : "Нужен доступ", commandAccess);
   $("startCommandsText").textContent = commandAccess
-    ? "Откройте консоль и вводите команды. Текущая папка и история сохраняются в сессии."
-    : "Откройте терминал: он покажет, чего не хватает для подключения.";
+    ? "Откройте консоль, укажите SSH-доступ и вводите команды прямо в терминал. Agent для этого не нужен."
+    : "Прямая SSH-консоль доступна администратору панели.";
   startBadge("startFilesBadge", servers.length ? "Проверьте Agent" : "Нужен сервер");
   startBadge("startVpnBadge", "Опционально");
   startBadge("startTelegramBadge", state.startTelegramLoading ? "Проверяем" : !telegram ? "Нет данных" :
@@ -248,7 +254,7 @@ function renderStart() {
   const nextButton = $("startPrimaryButton");
   if (!servers.length) {
     $("startNextHeading").textContent = "Подключите первый сервер";
-    $("startNextText").textContent = "Создайте запись Linux-сервера и установите Agent на эту машину.";
+    $("startNextText").textContent = "Укажите адрес сервера и SSH-доступ. Сразу после подключения можно работать в консоли.";
     nextButton.dataset.startAction = "add";
     nextButton.textContent = "Добавить сервер";
   } else if (!online) {
@@ -274,7 +280,7 @@ function setView(view) {
       (!hubCanAdmin() && SERVER_ADMIN_VIEWS.has(view)) ||
       (!hubCanGlobalAdmin() && GLOBAL_ADMIN_VIEWS.has(view)) ||
       (!hubCanAudit() && ADMIN_AUDIT_VIEWS.has(view))) return;
-  if (view === "commands" && selectedServer() && !terminalHasRoom(selectedServer())) {
+  if (view === "extras" && $("agentTerminalTools").open && selectedServer() && !terminalHasRoom(selectedServer())) {
     state.selectedId = terminalServer().id;
     syncSelectedServerPanels();
     renderSidebar();
@@ -292,7 +298,8 @@ function setView(view) {
   }
   state.view = view;
   renderWorkspace();
-  if (view === "commands") openSelectedTerminal();
+  if (view === "commands") globalThis.sovagridShellConsole?.activate();
+  if (view === "extras" && $("agentTerminalTools").open) openSelectedTerminal();
   if (view === "vpn") {
     renderVpnControls();
     renderVpn({ source_status: "loading" }, vpnInventoryContext(state.vpnTargetId));

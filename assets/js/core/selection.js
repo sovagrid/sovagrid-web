@@ -20,7 +20,7 @@ function syncSelectedServerPanels({ refreshPermissions = false } = {}) {
 }
 
 function selectSidebarServer(server) {
-  if (state.view === "commands" && !terminalHasRoom(server)) {
+  if (state.view === "extras" && $("agentTerminalTools").open && !terminalHasRoom(server)) {
     showError($("globalError"), "Открыто четыре терминала. Закройте одну сессию перед подключением к другому серверу.");
     return;
   }
@@ -44,6 +44,7 @@ function selectSidebarServer(server) {
     globalThis.filesystemAlertsReset?.();
   }
   state.selectedId = server.id;
+  globalThis.sovagridShellConsole?.selectionChanged(server);
   if (state.view === "vpn") state.vpnTargetId = server.id;
   syncSelectedServerPanels();
   renderSidebar();
@@ -52,9 +53,9 @@ function selectSidebarServer(server) {
   renderJobs();
   renderEvents();
   if (state.view === "servers") {
-    setView("overview");
+    setView(hubCanGlobalAdmin() ? "commands" : "overview");
     return;
   }
-  if (state.view === "commands") openSelectedTerminal();
+  if (state.view === "extras" && $("agentTerminalTools").open) openSelectedTerminal();
   refresh();
 }

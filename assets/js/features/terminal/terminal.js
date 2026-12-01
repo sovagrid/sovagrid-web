@@ -178,7 +178,7 @@ async function pollTerminalFor(terminal) {
       terminal.reason = payload.state === "closed" ? terminalCloseReason(terminal.closeReason, payload.exit_code) : "";
       terminal.error = "";
       renderTerminalState(terminal);
-      if (becameActive && terminal === terminalClient && state.view === "commands") terminal.term?.focus();
+      if (becameActive && terminal === terminalClient && state.view === "extras" && $("agentTerminalTools").open) terminal.term?.focus();
       if (payload.state === "closed") break;
       void drainTerminalOperationsFor(terminal);
     } catch (error) {

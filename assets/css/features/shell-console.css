@@ -1,0 +1,325 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+.shell-connect-panel {
+  width: 100%;
+  max-width: 480px;
+  padding: 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--sg-surface);
+}
+
+.shell-connect-panel h2 {
+  margin: 0 0 12px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+#shellConnectForm {
+  display: grid;
+  gap: 16px;
+}
+
+#shellConnectForm label {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--sg-text);
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+#shellConnectForm input:not([type="checkbox"]):not([type="radio"]),
+#shellConnectForm select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+}
+
+#shellConnectForm input[type="file"] {
+  overflow: hidden;
+  font-size: 14px;
+}
+
+#shellConnectForm fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+#shellConnectForm fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+}
+
+#shellConnectForm details > summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--sg-accent);
+  cursor: pointer;
+}
+
+#shellConnectForm details[open] > summary {
+  margin-bottom: 8px;
+}
+
+#shellKeyReview {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sg-border);
+}
+
+#shellKeyReview p {
+  margin-bottom: 12px;
+}
+
+#shellKeyReview code,
+#shellKeyReview pre {
+  display: block;
+  max-width: 100%;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--sg-surface-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.shell-key-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shell-terminal-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--sg-terminal-bg);
+}
+
+.shell-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 4px 16px;
+  border-bottom: 1px solid var(--sg-border);
+  background: var(--sg-surface);
+}
+
+#shellTarget {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 14px/1.5 var(--sg-mono);
+}
+
+#shellStatus {
+  flex: none;
+  color: var(--sg-muted);
+  font-size: 13px;
+}
+
+.shell-toolbar button {
+  flex: none;
+  min-height: 44px;
+  padding: 8px;
+  font-size: 14px;
+}
+
+#shellKeyboardButton,
+#shellAccessoryKeys {
+  display: none;
+}
+
+.shell-screen {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 8px 12px;
+  overflow: hidden;
+  background: var(--sg-terminal-bg);
+}
+
+.shell-screen .xterm {
+  height: 100%;
+}
+
+.shell-screen .xterm-viewport {
+  overscroll-behavior: contain;
+}
+
+/* The connection form already names the screen. */
+body:has(#commandsView:not([hidden])) .topbar {
+  display: none;
+}
+
+/* A connected console occupies the available window, not a dashboard card. */
+body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) {
+  overflow: hidden;
+}
+
+body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #appView {
+  display: flex;
+  flex-direction: column;
+  height: var(--shell-viewport-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+}
+
+body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #appSidebar {
+  flex: none;
+}
+
+body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) .main-column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #commandsView {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#sshServers {
+  margin-top: 28px;
+}
+
+#sshServerList {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+#sshServerList .server-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  margin: 0;
+  padding: 16px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--sg-surface);
+  color: var(--sg-text);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#sshServerList .server-item:hover {
+  background: var(--sg-surface-raised);
+}
+
+#sshServerList .server-item small,
+#sshServerList .ssh-server-host {
+  display: block;
+  margin-top: 4px;
+  color: var(--sg-muted);
+  font: 13px/1.4 var(--sg-mono);
+}
+
+@media (max-width: 760px) {
+  .shell-connect-panel {
+    max-width: none;
+    padding: 16px;
+  }
+
+  body:has(#commandsView:not([hidden]) #shellConnectPanel:not([hidden])) .main-column {
+    padding-top: 12px;
+    padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .shell-toolbar {
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-height: 48px;
+    padding: 4px 12px;
+  }
+
+  #shellTarget {
+    flex: 1 1 120px;
+    font-size: 13px;
+  }
+
+  #shellStatus {
+    font-size: 12px;
+  }
+
+  #shellTerminalPanel[data-phase="active"] #shellStatus {
+    display: none;
+  }
+
+  .shell-toolbar button {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+
+  #shellKeyboardButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #shellAccessoryKeys:not([hidden]) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-top: 1px solid var(--sg-border);
+    background: var(--sg-surface);
+  }
+
+  #shellAccessoryKeys button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+    color: var(--sg-accent);
+    font: 13px var(--sg-mono);
+  }
+
+  .shell-screen {
+    padding: 8px;
+  }
+
+  body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) .main-column {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom, 0px));
+  }
+
+  body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #appSidebar {
+    height: 0;
+    padding: 0;
+  }
+
+  body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #appSidebar > :not(#workspaceNavigation) {
+    display: none;
+  }
+
+  body:has(#commandsView:not([hidden]) #shellTerminalPanel:not([hidden])) #appSidebar #workspaceNavigation {
+    position: absolute;
+  }
+}

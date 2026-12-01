@@ -69,8 +69,8 @@ async function openWizard(page, baseURL) {
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await openSection(page, 'servers');
-  await page.locator('#addServerButton').click();
+  await openSection(page, 'extras');
+  await page.locator('#monitoringAddServerButton').click();
   await expect(page.locator('#addServerDialog')).toBeVisible();
 }
 

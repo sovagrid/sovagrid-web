@@ -6,8 +6,7 @@
 // Direct SSH runs only in this tab. No command, credential, or terminal output is
 // written to browser storage. The gateway owns the actual SSH connection.
 const directSSH = { generation: 0, phase: "idle", session: null, term: null, fit: null,
-  input: [], inputBytes: 0, draining: false, inputTimer: null, controllers: new Set(), resizeTimer: null,
-  resizeObserver: null, pollTimer: null, pollWake: null, hiddenSnapshot: null,
+  client: null, resizeTimer: null, resizeObserver: null, hiddenSnapshot: null,
   jump: { reviewed: null, changedPin: false }, error: "", status: "", opening: false };
 const directSshKeys = { escape: "\x1b", tab: "\t", "ctrl-c": "\x03", "ctrl-d": "\x04",
   up: "\x1b[A", down: "\x1b[B", enter: "\r" };
@@ -85,10 +84,6 @@ function directSshExplain(error) {
   if (["AUTH_REQUIRED", "ADMIN_FORBIDDEN", "HOST_KEY_CHANGED"].includes(error?.message))
     return serverSetupExplain(error);
   return "Связь с SSH-шлюзом прервалась. Проверьте сеть и попробуйте продолжить вывод.";
-}
-function directSshTerminalGone(error) {
-  return ["DIRECT_SESSION_NOT_FOUND", "DIRECT_SESSION_CLOSED", "DIRECT_CURSOR_EXPIRED"]
-    .includes(error?.message);
 }
 function directSshRender() {
   const allowed = serverSetupAllowed();
@@ -180,25 +175,16 @@ function directSshCloseRemote(session) {
     body: JSON.stringify({ session_id: session.id }) }).catch(() => {});
 }
 function directSshReset({ render = true } = {}) {
-  const session = directSSH.session;
   const wasActive = directSshActive();
   directSSH.generation++;
   directSSH.phase = "idle";
   directSSH.session = null;
   directSSH.opening = false;
   directSSH.status = "";
-  for (const bytes of directSSH.input) bytes.fill(0);
-  directSSH.input = [];
-  directSSH.inputBytes = 0;
-  directSSH.draining = false;
-  for (const controller of directSSH.controllers) controller.abort();
-  directSSH.controllers.clear();
-  if (directSSH.pollTimer) clearTimeout(directSSH.pollTimer);
-  directSSH.pollWake?.();
-  if (directSSH.inputTimer) clearTimeout(directSSH.inputTimer);
+  directSSH.client?.close();
+  directSSH.client = null;
   if (directSSH.resizeTimer) clearTimeout(directSSH.resizeTimer);
-  directSSH.pollTimer = directSSH.inputTimer = directSSH.resizeTimer = null;
-  directSSH.pollWake = null;
+  directSSH.resizeTimer = null;
   directSSH.resizeObserver?.disconnect();
   directSSH.resizeObserver = null;
   directSSH.term?.dispose();
@@ -216,48 +202,7 @@ function directSshReset({ render = true } = {}) {
     directSSH.hiddenSnapshot = null;
   }
   if (serverSetup.phase === "terminal") { serverSetup.phase = null; serverSetup.busy = false; }
-  directSshCloseRemote(session);
   if (render) serverSetupRender();
-}
-async function directSshPost(path, value, session, timeoutMs = 16000) {
-  if (!directSshCurrent(session)) throw new Error("STALE_REQUEST");
-  const controller = new AbortController();
-  directSSH.controllers.add(controller);
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(`/api/v1/browser-ssh/direct-terminal/${path}`, {
-      method: "POST", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
-      headers: { "Content-Type": "application/json", Accept: "application/json",
-        Authorization: `Bearer ${session.token}` },
-      body: JSON.stringify(value), signal: controller.signal });
-    let payload;
-    try { payload = await response.json(); } catch { throw new Error("INVALID_RESPONSE"); }
-    if (!response.ok) {
-      const failure = new Error(typeof payload?.error === "string" ? payload.error : "SSH_UNAVAILABLE");
-      failure.status = response.status;
-      throw failure;
-    }
-    return payload;
-  } catch (error) {
-    if (error.name === "AbortError") throw new Error("SSH_TIMEOUT");
-    throw error;
-  } finally {
-    clearTimeout(timer);
-    directSSH.controllers.delete(controller);
-  }
-}
-function directSshBytes(data) {
-  if (typeof data !== "string" || data.length > 90000 ||
-      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data))
-    throw new Error("INVALID_RESPONSE");
-  const raw = atob(data);
-  if (raw.length > 65536) throw new Error("INVALID_RESPONSE");
-  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
-}
-function directSshBase64(bytes) {
-  let raw = "";
-  for (const byte of bytes) raw += String.fromCharCode(byte);
-  return btoa(raw);
 }
 function directSshOpenScreen() {
   if (typeof Terminal !== "function" || !globalThis.FitAddon?.FitAddon)
@@ -291,9 +236,7 @@ function directSshFit() {
   if (!session || !directSshCurrent(session) || (session.cols === cols && session.rows === rows)) return;
   session.cols = cols;
   session.rows = rows;
-  void directSshPost("resize", { session_id: session.id, cols, rows }, session).catch((error) => {
-    if (directSshCurrent(session)) directSshError(serverSetupExplain(error));
-  });
+  void directSSH.client?.resize(cols, rows);
 }
 function directSshValidateOpen(reply, reviewed, jump = null) {
   return reply && directSshSessionIdPattern.test(reply.session_id || "") && reply.next_cursor === 0 &&
@@ -496,6 +439,7 @@ async function directSshOpen() {
   const seq = ++serverSetup.seq;
   const generation = ++directSSH.generation;
   const token = state.token;
+  const view = state.view;
   directSSH.phase = "opening";
   directSSH.hiddenSnapshot = Object.fromEntries(["serverSetupTarget", "serverSetupInspect",
     "serverSetupRecovery", "serverSetupResult"].map((id) => [id, $(id).hidden]));
@@ -536,7 +480,38 @@ async function directSshOpen() {
     if (jumpCredentials) payload.jump = jumpCredentials;
     if (prefix) payload.hops = hopCredentials;
     password = private_key = passphrase = "";
-    const reply = await serverSetupApi("/api/v1/browser-ssh/direct-terminal/open", payload, 30000, seq);
+    if (prefix) {
+      const bytes = new TextEncoder().encode(JSON.stringify(payload));
+      const withinLimit = bytes.byteLength <= route.maximumBytes();
+      bytes.fill(0);
+      if (!withinLimit) throw new Error("ROUTE_TOO_LARGE");
+    }
+    const current = () => generation === directSSH.generation && seq === serverSetup.seq &&
+      token === state.token && view === state.view && serverSetupAllowed() &&
+      $("addServerDialog").open && serverSetup.mode === "ssh" &&
+      serverSetup.reviewed?.host === reviewed.host && serverSetup.reviewed?.port === reviewed.port &&
+      serverSetup.reviewed?.fingerprint === reviewed.fingerprint;
+    const client = createSshTerminalClient({ token, isCurrent: current,
+      onOutput: (bytes) => { if (current()) directSSH.term?.write(bytes); },
+      onState: (event) => {
+        if (!current() || directSSH.client !== client || directSSH.opening) return;
+        directSSH.phase = event.phase;
+        if (event.phase === "closed") {
+          directSSH.session = null;
+          directSSH.status = event.error ? directSshExplain(event.error) :
+            directSshClosedReasons[event.reason] || "SSH-сеанс завершён.";
+        } else if (event.phase === "disconnected") {
+          directSSH.status = event.inputUncertain
+            ? "Подтверждение ввода потеряно. После восстановления проверьте экран перед повтором команды."
+            : "Связь с SSH-шлюзом прервалась. Вывод можно продолжить без повторной отправки команд.";
+        } else if (event.phase === "active") directSSH.status = "Соединение установлено.";
+        if (event.error) directSshError(event.error.message === "INPUT_TOO_LARGE"
+          ? "Ввод слишком длинный. Отправляйте не более 4 КиБ за раз." : directSshExplain(event.error));
+        else directSshError("");
+        directSshRender();
+      } });
+    directSSH.client = client;
+    const reply = await client.open(payload);
     if (generation !== directSSH.generation || seq !== serverSetup.seq || token !== state.token ||
         !serverSetupAllowed() || !$("addServerDialog").open) {
       if (directSshSessionIdPattern.test(reply?.session_id || ""))
@@ -562,7 +537,6 @@ async function directSshOpen() {
     serverSetupRender();
     directSshFit();
     directSSH.term?.focus?.();
-    void directSshPoll(directSSH.session);
   } catch (error) {
     if (generation === directSSH.generation) {
       directSshReset({ render: false });
@@ -587,131 +561,12 @@ async function directSshOpen() {
     if (generation === directSSH.generation) serverSetupClearSecrets();
   }
 }
-async function directSshPoll(session) {
-  while (directSshCurrent(session)) {
-    try {
-      const reply = await directSshPost("events", { session_id: session.id, cursor: session.cursor }, session, 26000);
-      if (!directSshCurrent(session)) return;
-      if (!Array.isArray(reply?.events) ||
-          !Number.isSafeInteger(reply.next_cursor) || reply.next_cursor < session.cursor ||
-          typeof reply.closed !== "boolean") throw new Error("INVALID_RESPONSE");
-      let previous = session.cursor;
-      for (const event of reply.events) {
-        if (!Number.isSafeInteger(event?.cursor) || event.cursor <= previous ||
-            event.cursor > reply.next_cursor) throw new Error("INVALID_RESPONSE");
-        const bytes = directSshBytes(event.data);
-        directSSH.term?.write(bytes);
-        previous = event.cursor;
-      }
-      session.cursor = reply.next_cursor;
-      if (reply.closed) {
-        directSSH.phase = "closed";
-        directSSH.status = directSshClosedReasons[reply.reason] || "SSH-сеанс завершён.";
-        directSSH.session = null;
-        directSshCloseRemote(session);
-        directSshRender();
-        return;
-      }
-      if (!reply.events.length) await new Promise((resolve) => {
-        const wake = () => { directSSH.pollWake = null; directSSH.pollTimer = null; resolve(); };
-        directSSH.pollWake = wake;
-        directSSH.pollTimer = setTimeout(wake, 900);
-      });
-    } catch (error) {
-      if (!directSshCurrent(session)) return;
-      if (directSshTerminalGone(error)) {
-        directSSH.phase = "closed";
-        directSSH.session = null;
-        directSSH.status = directSshExplain(error);
-        directSshCloseRemote(session);
-      } else {
-        directSSH.phase = "disconnected";
-        directSSH.status = "Связь с SSH-шлюзом прервалась. Вывод можно продолжить без повторной отправки команд.";
-        directSshError(directSshExplain(error));
-      }
-      directSshRender();
-      return;
-    }
-  }
-}
 function directSshReconnect() {
-  const session = directSSH.session;
-  if (!session || directSSH.phase !== "disconnected" || !serverSetupAllowed()) return;
-  directSSH.phase = "active";
-  directSSH.status = "Восстанавливаем вывод SSH-сеанса…";
-  directSshError("");
-  directSshRender();
-  void directSshPoll(session);
+  if (directSSH.session && directSSH.phase === "disconnected" && serverSetupAllowed()) directSSH.client?.resume();
 }
 async function directSshSend(data) {
-  const session = directSSH.session;
-  if (!session || !directSshCurrent(session)) return;
-  const bytes = new TextEncoder().encode(data);
-  if (!bytes.length) return;
-  if (bytes.length > 4096 || directSSH.inputBytes + bytes.length > 16384) {
-    directSshError("Ввод слишком длинный. Отправляйте не более 4 КиБ за раз."); return;
-  }
-  directSSH.input.push(bytes);
-  directSSH.inputBytes += bytes.length;
-  // A browser terminal emits one callback per key. Coalesce ordinary typing
-  // to avoid one HTTP request per character, while Enter/interrupt stay prompt.
-  if (/[\x00-\x1f\x7f]/.test(data)) {
-    if (directSSH.inputTimer) clearTimeout(directSSH.inputTimer);
-    directSSH.inputTimer = null;
-    void directSshDrain(session);
-  } else if (!directSSH.draining && !directSSH.inputTimer) {
-    directSSH.inputTimer = setTimeout(() => {
-      directSSH.inputTimer = null;
-      void directSshDrain(session);
-    }, 100);
-  }
-}
-async function directSshDrain(session) {
-  if (directSSH.draining) return;
-  if (directSSH.inputTimer) clearTimeout(directSSH.inputTimer);
-  directSSH.inputTimer = null;
-  directSSH.draining = true;
-  try {
-    while (directSSH.input.length && directSshCurrent(session)) {
-      const chunks = [];
-      let length = 0;
-      for (const bytes of directSSH.input) {
-        if (length + bytes.length > 4096) break;
-        chunks.push(bytes);
-        length += bytes.length;
-      }
-      const combined = new Uint8Array(length);
-      let offset = 0;
-      for (const bytes of chunks) { combined.set(bytes, offset); offset += bytes.length; }
-      let reply;
-      try {
-        reply = await directSshPost("input", { session_id: session.id,
-          data: directSshBase64(combined) }, session);
-      } finally { combined.fill(0); }
-      if (!directSshCurrent(session)) return;
-      if (reply?.accepted !== true) throw new Error("INVALID_RESPONSE");
-      directSSH.input.splice(0, chunks.length);
-      directSSH.inputBytes -= length;
-      for (const bytes of chunks) bytes.fill(0);
-    }
-  } catch (error) {
-    if (directSshCurrent(session)) {
-      for (const bytes of directSSH.input) bytes.fill(0);
-      directSSH.input = [];
-      directSSH.inputBytes = 0;
-      if (directSshTerminalGone(error)) {
-        directSSH.phase = "closed";
-        directSSH.session = null;
-        directSSH.status = directSshExplain(error);
-        directSshCloseRemote(session);
-      } else {
-        directSSH.phase = "disconnected";
-        directSSH.status = "Подтверждение ввода потеряно. После восстановления проверьте экран перед повтором команды.";
-        directSshError(directSshExplain(error));
-      }
-      directSshRender();
-    }
-  } finally { directSSH.draining = false; }
+  if (!directSSH.session || !directSshCurrent(directSSH.session)) return false;
+  return directSSH.client?.send(data);
 }
 function directSshSendLine(event) {
   event.preventDefault();

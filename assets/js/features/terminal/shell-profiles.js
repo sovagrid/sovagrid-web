@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+"use strict";
+
+// Only connection addresses are remembered. Authentication material and PTY
+// content never enter this store.
+globalThis.SovaGridShellProfiles = (() => {
+  const limit = 20;
+
+  function owner() {
+    const identity = state.user?.id || state.user?.username;
+    return state.token && identity ? `${location.origin}:${encodeURIComponent(identity)}` : null;
+  }
+
+  function key() {
+    const identity = owner();
+    return identity ? `sovagrid.ssh.profiles:${identity}` : null;
+  }
+
+  function profile(value) {
+    if (!value || typeof value !== "object" || !serverSetupUsernamePattern.test(value.username) ||
+        !["password", "private_key"].includes(value.method)) return null;
+    try {
+      const target = serverSetupSshAddress(value.host, String(value.port));
+      return { id: JSON.stringify([target.host, target.port, value.username]), ...target,
+        username: value.username, method: value.method,
+        serverId: typeof value.serverId === "string" && value.serverId.length <= 64 ? value.serverId : null };
+    } catch { return null; }
+  }
+
+  function read() {
+    const name = key();
+    if (!name) return [];
+    try {
+      const values = JSON.parse(localStorage.getItem(name) || "[]");
+      if (!Array.isArray(values)) return [];
+      const seen = new Set();
+      return values.slice(0, limit).map(profile).filter((value) => {
+        if (!value || seen.has(value.id)) return false;
+        seen.add(value.id);
+        return true;
+      });
+    } catch { return []; }
+  }
+
+  function save(connection) {
+    const name = key(), value = profile(connection);
+    if (!name || !value) return;
+    const values = [value, ...read().filter((item) => item.id !== value.id)].slice(0, limit);
+    try { localStorage.setItem(name, JSON.stringify(values)); }
+    catch { /* The current SSH connection also works without browser storage. */ }
+  }
+
+  return Object.freeze({ owner, read, save,
+    forServer: (id) => read().find((item) => item.serverId === String(id)) || null });
+})();

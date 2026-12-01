@@ -52,8 +52,8 @@ test('SSH wizard requires host-key review and a separate install confirmation', 
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await openSection(page, 'servers');
-  await page.locator('#addServerButton').click();
+  await openSection(page, 'extras');
+  await page.locator('#monitoringAddServerButton').click();
   await page.locator('#serverSetupHost').fill(target);
   await page.locator('#serverSetupInspect').click();
   await expect(page.locator('#serverSetupFingerprint')).toHaveText(fingerprint);
@@ -119,8 +119,8 @@ async function enterChain(page, baseURL, nodes, recovery) {
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await openSection(page, 'servers');
-  await page.locator('#addServerButton').click();
+  await openSection(page, 'extras');
+  await page.locator('#monitoringAddServerButton').click();
   if (recovery) {
     await page.locator('#serverSetupRecoverySelect').selectOption(requestId);
     await expect(page.locator('#serverSetupRecoveryChoice')).toContainText('2 переходов');

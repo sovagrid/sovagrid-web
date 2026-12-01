@@ -4,7 +4,7 @@
 const { test, expect } = require('@playwright/test');
 const { openSection } = require('./helpers/navigation.cjs');
 
-async function loginToFixture(page) {
+async function loginToFixture(page, expectedServers = 1) {
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
   await page.locator('#username').fill('owner');
@@ -13,88 +13,196 @@ async function loginToFixture(page) {
     new URL(response.url()).pathname === '/api/v1/servers' && response.ok());
   await page.locator('#loginButton').click();
   const { servers } = await (await serversResponse).json();
-  expect(servers).toHaveLength(1);
+  expect(servers).toHaveLength(expectedServers);
   return servers[0];
 }
 
-test('a standard installation offers one access action instead of an SSH setup wizard', async ({ page }) => {
+test('the console starts with an ordinary SSH form instead of Agent permissions', async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await loginToFixture(page);
   await openSection(page, 'commands');
-  await expect(page.locator('#terminalSetupStatus')).toContainText('Доступ к серверу ещё не разрешён');
-  await expect(page.getByRole('button', { name: 'Разрешить доступ' })).toBeVisible();
-  await expect(page.locator('#terminalAgentFeaturesButton')).toBeHidden();
-  await expect(page.locator('#terminalTabBar')).toBeHidden();
-  await expect(page.locator('#commandForm')).toBeHidden();
-  await expect(page.locator('#serviceControlForm')).toBeHidden();
+  const console = page.locator('#commandsView');
+  await expect(console.locator('#shellConnectForm')).toBeVisible();
+  await expect(console.locator('#shellHost')).toBeEnabled();
+  await expect(console.locator('#shellUsername')).toBeEnabled();
+  await expect(console.locator('#shellPassword')).toBeVisible();
+  await expect(console.locator('#shellAuthMethod')).toHaveValue('password');
+  await expect(console.locator('#shellPort')).toBeHidden();
+  await expect(page.locator('#workspaceServerSelect')).toBeHidden();
+  await expect(console.locator('#shellTerminalPanel')).toBeHidden();
+  await expect(console.locator('#terminalInput, #terminalSetup, #terminalTabBar, #commandForm, .terminal-session-options')).toHaveCount(0);
   await expect(page.locator('#addServerDialog')).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath('console-connect-light.png'), fullPage: true });
 });
 
-test('one consent connects a persistent console and input uses PTY rather than queued jobs', async ({ page }, testInfo) => {
-  const server = await loginToFixture(page);
-  const input = [];
-  let starts = 0;
-  // Only the PTY transport is synthetic; login and enabling access use the real Hub.
-  await page.route('**/terminal/sessions', (route) => {
-    starts++;
-    return route.fulfill({ status: 201, json: { session: { id: 'browser-pty', server_id: server.id, state: 'active' } } });
+test('an empty Hub still allows connecting directly to an SSH server', async ({ page }) => {
+  await page.route('**/api/v1/servers', (route) => route.fulfill({ json: { servers: [] } }));
+  await loginToFixture(page, 0);
+  await openSection(page, 'commands');
+  await expect(page.locator('#shellConnectForm')).toBeVisible();
+  await expect(page.locator('#shellHost')).toBeEnabled();
+  await expect(page.locator('#shellUsername')).toBeEnabled();
+  await expect(page.locator('#shellConnectButton')).toBeEnabled();
+  await expect(page.locator('#emptyState')).toBeHidden();
+  await expect(page.locator('#commandsView')).toBeVisible();
+});
+
+test('a trusted SSH connection opens one ordinary PTY and disconnect erases its screen and secrets', async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.route('**/api/v1/servers', (route) => route.fulfill({ json: { servers: [] } }));
+  await loginToFixture(page, 0);
+  const fingerprint = `SHA256:${'A'.repeat(43)}`;
+  const sessionId = 'session_1234567890';
+  const input = [], forbidden = [], actions = [];
+  const output = [{ cursor: 1, data: Buffer.from('fixture$ ').toString('base64') }];
+  let starts = 0, closed = 0;
+  page.on('request', (request) => {
+    if (request.method() !== 'POST') return;
+    const path = new URL(request.url()).pathname;
+    if (/\/servers\/[^/]+\/(?:jobs|commands|terminal)(?:\/|$)/.test(path) ||
+        /\/browser-ssh\/agent(?:-|\/)/.test(path)) forbidden.push(path);
   });
-  await page.route('**/terminal/sessions/browser-pty/events?*', async (route) => {
-    const first = new URL(route.request().url()).searchParams.get('after') === '0';
-    if (!first) await new Promise((resolve) => setTimeout(resolve, 300));
-    await route.fulfill({ json: { events: first ? [{ seq: 1, type: 'output', data: Buffer.from('fixture$ ').toString('base64url') }] : [],
-      next_after: 1, state: 'active' } });
+  // Only SSH transport is synthetic. The account and its Hub session are real.
+  await page.route('**/api/v1/browser-ssh/target-host-key', (route) => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({ host: 'fixture.example', port: 22 });
+    expect(route.request().headers().authorization).toMatch(/^Bearer .+/);
+    return route.fulfill({ json: { protocol: 1, scope: 'entered_target', reverify_required: true,
+      host: 'fixture.example', port: 22, key_type: 'ssh-ed25519', fingerprint } });
   });
-  await page.route('**/terminal/sessions/browser-pty/input', (route) => {
+  await page.route('**/api/v1/browser-ssh/direct-terminal/*', async (route) => {
+    const action = new URL(route.request().url()).pathname.split('/').at(-1);
     const body = route.request().postDataJSON();
-    input.push(Buffer.from(body.data, 'base64url').toString());
-    return route.fulfill({ status: 202, json: { accepted: true, next_seq: body.seq } });
-  });
-  await page.route('**/terminal/sessions/browser-pty/resize', (route) =>
-    route.fulfill({ status: 202, json: { accepted: true, next_seq: route.request().postDataJSON().seq } }));
-  await page.route('**/terminal/sessions/browser-pty', (route) => route.fulfill({ json: { closed: true } }));
-  try {
-    await openSection(page, 'commands');
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toContain('терминал и отдельные команды');
-      return dialog.accept();
-    });
-    await page.getByRole('button', { name: 'Разрешить доступ' }).click();
-    await expect(page.locator('#terminalStatusBadge')).toHaveText('Подключён');
-    await expect(page.locator('#terminalSetup')).toBeHidden();
-    async function enterLine(line) {
-      if (testInfo.project.name === 'webkit-phone') {
-        await page.locator('#terminalInput').fill(line);
-        await page.locator('#terminalInput').press('Enter');
-      } else {
-        await page.locator('.xterm-helper-textarea').focus();
-        await page.keyboard.type(line);
-        await page.keyboard.press('Enter');
+    actions.push(action);
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().headers().authorization).toMatch(/^Bearer .+/);
+    if (action === 'open') {
+      starts++;
+      expect(body).toMatchObject({ host: 'fixture.example', port: 22, username: 'fixture-admin',
+        method: 'password', fingerprint, password: 'fixture-ssh-password' });
+      expect(await page.locator('#shellPassword').inputValue()).toBe('');
+      return route.fulfill({ json: { session_id: sessionId, next_cursor: 0, host_key_fingerprint: fingerprint } });
+    }
+    expect(body.session_id).toBe(sessionId);
+    if (action === 'events') {
+      let events = output.filter((event) => event.cursor > body.cursor);
+      if (!events.length) {
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        events = output.filter((event) => event.cursor > body.cursor);
       }
+      return route.fulfill({ json: { events, next_cursor: output.length, closed: false } });
     }
-    await enterLine('cd /tmp');
-    await expect.poll(() => input.join('')).toBe('cd /tmp\r');
-    await enterLine('pwd');
-    await expect.poll(() => input.join('')).toBe('cd /tmp\rpwd\r');
-    await enterLine('');
-    await expect.poll(() => input.join('')).toBe('cd /tmp\rpwd\r\r');
-    await expect(page.locator('#confirmCommandDialog')).toBeHidden();
-    await openSection(page, 'overview');
-    await openSection(page, 'commands');
-    await expect(page.locator('#terminalStatusBadge')).toHaveText('Подключён');
-    expect(starts).toBe(1);
-    await expect(page.locator('#terminalTabBar')).toBeHidden();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.locator('#topThemeSelect').selectOption('light', { force: true });
-    await page.screenshot({ path: testInfo.outputPath('console-light.png'), fullPage: true });
-    if (testInfo.project.name === 'webkit-phone') {
-      await page.locator('#topThemeSelect').selectOption('dark', { force: true });
-      await page.screenshot({ path: testInfo.outputPath('console-dark.png'), fullPage: true });
+    if (action === 'input') {
+      const bytes = Buffer.from(body.data, 'base64').toString();
+      input.push(bytes);
+      output.push({ cursor: output.length + 1, data: Buffer.from(bytes.replace(/\r/g, '\r\n')).toString('base64') });
+      return route.fulfill({ json: { accepted: true } });
     }
-  } finally {
-    await page.evaluate(async (id) => {
-      await request(`/api/v1/servers/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ enabled: false }) });
-    }, server.id);
+    if (action === 'resize') {
+      expect(body.cols).toBeGreaterThanOrEqual(20);
+      expect(body.rows).toBeGreaterThanOrEqual(5);
+      return route.fulfill({ json: { accepted: true } });
+    }
+    expect(action).toBe('close');
+    closed++;
+    return route.fulfill({ json: { closed: true } });
+  });
+
+  await openSection(page, 'commands');
+  await page.locator('#shellHost').fill('fixture.example');
+  await page.locator('#shellUsername').fill('fixture-admin');
+  await page.locator('#shellPassword').fill('fixture-ssh-password');
+  await page.locator('#shellConnectButton').click();
+  await expect(page.locator('#shellKeyReview')).toBeVisible();
+  await expect(page.locator('#shellKeyFingerprint')).toHaveText(fingerprint);
+  await expect(page.locator('#shellPassword')).toHaveValue('');
+  expect(starts).toBe(0);
+  await page.locator('#shellTrustButton').click();
+  const terminal = page.locator('#shellTerminalPanel');
+  await expect(terminal).toBeVisible();
+  await expect(page.locator('#shellStatus')).toHaveText('Подключено');
+  await expect(page.locator('#shellTarget')).toContainText('fixture-admin@fixture.example');
+  await expect(terminal.locator('form, input')).toHaveCount(0);
+  await expect(terminal.locator('textarea:not(.xterm-helper-textarea)')).toHaveCount(0);
+  await expect(page.locator('#shellConnectPanel')).toBeHidden();
+  await expect(terminal.locator('.xterm-rows')).toHaveCSS('font-family', /monospace/);
+
+  for (const command of ['cd /tmp', 'pwd']) {
+    await terminal.locator('.xterm-helper-textarea').focus();
+    await page.keyboard.type(command);
+    await page.keyboard.press('Enter');
   }
+  await expect.poll(() => input.join('')).toBe('cd /tmp\rpwd\r');
+  await expect(terminal.locator('.xterm-rows')).toContainText('pwd');
+  expect(starts).toBe(1);
+  await openSection(page, 'overview');
+  await openSection(page, 'commands');
+  await expect(page.locator('#shellStatus')).toHaveText('Подключено');
+  expect(starts).toBe(1);
+  expect(forbidden).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const phone = testInfo.project.name === 'webkit-phone';
+  const geometry = await page.evaluate(() => {
+    const rect = (selector) => {
+      const { x, y, width, height, bottom } = document.querySelector(selector).getBoundingClientRect();
+      return { x, y, width, height, bottom };
+    };
+    return { viewport: { width: window.innerWidth, height: window.visualViewport?.height || window.innerHeight },
+      screen: rect('#shellScreen'), terminal: rect('#shellScreen .xterm-screen'),
+      navigation: rect('#workspaceNavigation'), accessory: rect('#shellAccessoryKeys') };
+  });
+  expect(geometry.screen.width).toBeGreaterThanOrEqual(geometry.viewport.width - 32);
+  expect(geometry.screen.height).toBeGreaterThan(geometry.viewport.height * (phone ? 0.48 : 0.65));
+  expect(geometry.terminal.height).toBeGreaterThan(geometry.screen.height - 50);
+  const expectedBottom = phone ? geometry.navigation.y - geometry.accessory.height : geometry.viewport.height;
+  expect(Math.abs(geometry.screen.bottom - expectedBottom)).toBeLessThanOrEqual(16);
+  await page.screenshot({ path: testInfo.outputPath('console-light.png') });
+
+  const lightBackground = await page.locator('#shellScreen').evaluate((screen) => getComputedStyle(screen).backgroundColor);
+  await openSection(page, 'settings');
+  await page.locator('#settingsThemeSelect').selectOption('dark');
+  await openSection(page, 'commands');
+  await expect(page.locator('#shellScreen')).not.toHaveCSS('background-color', lightBackground);
+  await expect(terminal.locator('.xterm-rows')).toContainText('pwd');
+  expect(starts).toBe(1);
+  await page.screenshot({ path: testInfo.outputPath('console-dark.png') });
+  if (phone) {
+    const original = page.viewportSize();
+    await page.setViewportSize({ width: original.width, height: 340 });
+    const short = await page.locator('#shellScreen').boundingBox();
+    const keyboard = await page.locator('#shellKeyboardButton').boundingBox();
+    expect(short.height).toBeGreaterThan(100);
+    expect(keyboard.y + keyboard.height).toBeLessThan(340);
+    await page.setViewportSize(original);
+  }
+
+  await page.locator('#shellDisconnectButton').click();
+  await expect(page.locator('#shellConnectForm')).toBeVisible();
+  await expect(terminal).toBeHidden();
+  await expect(page.locator('#shellScreen .xterm')).toHaveCount(0);
+  for (const id of ['shellPassword', 'shellPrivateKey', 'shellPassphrase']) {
+    await expect(page.locator(`#${id}`)).toHaveValue('');
+  }
+  await expect.poll(() => closed).toBe(1);
+  expect(actions).toContain('input');
+  expect(forbidden).toEqual([]);
+
+  await openSection(page, 'servers');
+  const saved = page.locator('#sshServerList').getByRole('button', { name: 'fixture-admin@fixture.example' });
+  await expect(saved).toBeVisible();
+  await saved.click();
+  await expect(page.locator('#commandsView')).toBeVisible();
+  await expect(page.locator('#shellConnectForm')).toBeVisible();
+  await expect(page.locator('#shellHost')).toHaveValue('fixture.example');
+  await expect(page.locator('#shellUsername')).toHaveValue('fixture-admin');
+  await expect(page.locator('#shellPort')).toHaveValue('22');
+  await expect(page.locator('#shellAuthMethod')).toHaveValue('password');
+  for (const id of ['shellPassword', 'shellPrivateKey', 'shellPassphrase']) {
+    await expect(page.locator(`#${id}`)).toHaveValue('');
+  }
+  await expect(page.locator('#shellPassword')).toBeFocused();
+  expect(starts).toBe(1);
+  expect(forbidden).toEqual([]);
 });
 
 test('the terminal-only wizard shows and applies only the reviewed terminal permission', async ({ page }) => {
@@ -133,8 +241,9 @@ test('the terminal-only wizard shows and applies only the reviewed terminal perm
     } });
   });
 
-  await openSection(page, 'commands');
-  await page.getByRole('button', { name: 'Настроить на сервере' }).click();
+  await openSection(page, 'extras');
+  await page.locator('#agentTerminalTools > summary').click();
+  await page.locator('#agentTerminalTools').getByRole('button', { name: 'Настроить на сервере' }).click();
   const wizard = page.getByRole('dialog', { name: 'Настроить терминал' });
   await wizard.locator('#serverSetupHost').fill('fixture.example');
   await wizard.locator('#serverSetupInspect').click();

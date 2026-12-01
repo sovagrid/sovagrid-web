@@ -60,22 +60,28 @@ test('guide leads directly to the console without duplicating permission setup',
   await h.context.refresh();
   assert.equal(h.element('startServersBadge').textContent, '1 на связи');
   assert.match(h.element('startServersText').textContent, /В списке: 2\./);
-  assert.equal(h.element('startCommandsBadge').textContent, 'Доступ разрешён');
+  assert.equal(h.element('startCommandsBadge').textContent, 'Доступен SSH');
   assert.match(h.element('startCommandsText').textContent, /Откройте консоль/);
   assert.equal(h.element('startTelegramBadge').textContent, 'На связи');
   assert.equal(h.element('startPrimaryButton').dataset.startAction, 'settings');
 });
 
-test('SSH landing selects an enrolled target server and its existing RBAC terminal view', async () => {
+test('SSH landing selects the exact enrolled target and activates its SSH connection form', async () => {
   const h = harness([
     { id: 'relay', name: 'Relay', online: true, latest: {} },
     { id: 'target-id', name: 'Target', online: true, latest: {}, remote_commands_enabled: true },
   ], { configured: false, connected: false, polling: false });
   h.context.location = new URL('https://hub.example/');
   h.state.token = '';
+  const activated = [];
+  h.context.sovagridShellConsole = {
+    activate: () => activated.push(h.state.selectedId), renderProfiles() {},
+  };
   await h.context.sovagridRedeemBrowserSSHGrant('c'.repeat(43), { server: 'Target', commands: true });
   assert.equal(h.state.selectedId, 'target-id');
   assert.equal(h.state.view, 'commands');
+  assert.deepEqual(activated, ['target-id']);
+  assert.equal(h.element('globalError').textContent, '');
   assert.equal(h.element('sshLandingNotice').textContent, '');
   assert.ok(h.calls.includes('https://hub.example/api/v1/session/ssh-grant'));
 });

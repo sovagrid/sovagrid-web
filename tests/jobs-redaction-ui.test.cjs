@@ -31,7 +31,8 @@ function harness(jobs) {
   vm.runInContext(readWebSource('app.js', 'utf8'), context);
   const state = vm.runInContext('state', context);
   Object.assign(state, { base: 'https://hub.example', token: 'session-A',
-    selectedId: 'server-A', view: 'commands', firstLoad: false });
+    selectedId: 'server-A', view: 'extras', firstLoad: false });
+  element('commandTools').open = true;
   context.renderSidebar = () => {};
   context.renderWorkspace = () => {};
   context.renderServer = () => {};

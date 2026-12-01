@@ -129,6 +129,8 @@ test('opening the terminal connects once and returning keeps the same shell', as
 test('selecting another server switches its console without sending input to the old one', async () => {
   const { context, state, terminal: first, setFetchHook, element } = harness();
   state.servers.push({ id: 'server-B', name: 'Server B', online: true, remote_commands_enabled: true });
+  state.view = 'extras';
+  element('agentTerminalTools').open = true;
   const held = [], starts = [], inputs = [];
   context.refresh = async () => {};
   setFetchHook((url, options) => {
@@ -207,9 +209,10 @@ test('four live shells never block entering the terminal to close an existing ta
     terminalTabs.items.push(item);
   }`, context);
   state.view = 'overview';
+  element('agentTerminalTools').open = true;
   state.selectedId = 'server-E';
-  context.setView('commands');
-  assert.equal(state.view, 'commands');
+  context.setView('extras');
+  assert.equal(state.view, 'extras');
   assert.equal(state.selectedId, 'server-A', 'the sidebar and visible console must name the same host');
   assert.equal(element('terminalTabBar').hidden, false);
   assert.equal(element('terminalCapacityNote').hidden, false);
@@ -222,8 +225,8 @@ test('four live shells never block entering the terminal to close an existing ta
   terminal.status = 'closed';
   let starts = 0;
   context.startTerminal = async () => { starts++; };
-  context.setView('commands');
-  assert.equal(state.view, 'commands');
+  context.setView('extras');
+  assert.equal(state.view, 'extras');
   assert.equal(state.selectedId, 'server-E');
   assert.equal(terminal.targetServerId, 'server-E');
   assert.equal(terminal.sessionId, null);

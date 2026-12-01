@@ -22,10 +22,15 @@ document.addEventListener("keydown", (event) => {
 bindServerFilters();
 bindServerPicker();
 $("refreshButton").addEventListener("click", refresh);
-$("addServerButton").addEventListener("click", openAddServer);
+function openSshConnection() {
+  setView("commands");
+  globalThis.sovagridShellConsole?.newConnection();
+}
+$("addServerButton").addEventListener("click", openSshConnection);
 $("emptyAddButton").addEventListener("click", openAddServer);
+$("monitoringAddServerButton").addEventListener("click", openAddServer);
 document.querySelectorAll("[data-start-action]").forEach((button) => button.addEventListener("click", () => {
-  if (button.dataset.startAction === "add") openAddServer();
+  if (button.dataset.startAction === "add") openSshConnection();
   else setView(button.dataset.startAction);
 }));
 $("cancelAddButton").addEventListener("click", () => $("addServerDialog").close());
@@ -69,6 +74,9 @@ $("commandForm").addEventListener("submit", prepareCommand);
 $("commandTools").addEventListener("toggle", () => { if ($("commandTools").open && state.view === "extras" && state.token) void refresh(); });
 $("runCommandButton").addEventListener("click", runCommand);
 $("terminalStartButton").addEventListener("click", startTerminal);
+$("agentTerminalTools").addEventListener("toggle", () => {
+  if ($("agentTerminalTools").open && state.view === "extras") openSelectedTerminal();
+});
 $("terminalAgentFeaturesButton").addEventListener("click", openTerminalSetup);
 $("terminalEnableButton").addEventListener("click", enableTerminalAccess);
 $("terminalSshButton").addEventListener("click", openAddServer);
@@ -82,6 +90,7 @@ $("terminalInputVisibility").addEventListener("click", toggleTerminalLineVisibil
 $("terminalInput").addEventListener("paste", rejectMultilineTerminalPaste);
 globalThis.addEventListener?.("resize", fitTerminal);
 globalThis.addEventListener?.("pagehide", () => {
+  globalThis.sovagridShellConsole?.reset();
   serverSetupReset();
   for (const terminal of terminalTabs.items) {
     if (terminal.sessionId) bestEffortDeleteTerminalSession(terminal.base, terminal.token, terminal.serverId, terminal.sessionId);

@@ -65,7 +65,8 @@ const until = async (predicate) => { for (let i = 0; i < 100; i++) { if (predica
   assert.equal(state.servers[0].id, 'new', 'stale Hub response must not replace new session state');
   assert.equal(element('refreshButton').disabled, false);
 
-  state.view = 'commands';
+  state.view = 'extras';
+  element('commandTools').open = true;
   state.selectedId = 'new';
   let jobsRendered = false;
   let metricsRequested = false;
@@ -73,7 +74,7 @@ const until = async (predicate) => { for (let i = 0; i < 100; i++) { if (predica
   fetchHook = (url) => {
     if (url.endsWith('/servers')) return Promise.resolve(reply({ servers: [{ id: 'new' }] }));
     if (url.endsWith('/incidents')) return Promise.resolve(reply({ incidents: [] }));
-    if (url.includes('/new/metrics')) { metricsRequested = true; throw new Error('commands must not depend on metrics'); }
+    if (url.includes('/new/metrics')) { metricsRequested = true; throw new Error('jobs must not depend on metrics'); }
     if (url.endsWith('/jobs')) return Promise.resolve(reply({ jobs: [{ id: 'job-1', server_id: 'new' }] }));
     throw new Error(url);
   };

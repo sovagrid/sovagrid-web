@@ -32,6 +32,7 @@
     "assets/js/features/servers/agent-features-contract.js",
     "assets/js/features/servers/setup.js",
     "assets/js/features/servers/agent-enrollment.js",
+    "assets/js/features/terminal/ssh-session-client.js",
     "assets/js/app/bootstrap.js"
   ],
   "amnezia.js": [
@@ -91,7 +92,10 @@
     "users.css": "assets/css/features/users.css",
     "checks.css": "assets/css/features/checks.css",
     "detailed-metrics.css": "assets/css/features/detailed-metrics.css",
-    "host-restore.css": "assets/css/features/host-restore.css"
+    "host-restore.css": "assets/css/features/host-restore.css",
+    "shell-profiles.js": "assets/js/features/terminal/shell-profiles.js",
+    "shell-console.js": "assets/js/features/terminal/shell-console.js",
+    "shell-console.css": "assets/css/features/shell-console.css"
   },
   "styles.css": [
     "assets/css/core/styles.css",

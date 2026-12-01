@@ -65,7 +65,8 @@ test('session access validates shape and selected admin sees only server actions
   assert.equal(h.context.hubCanAdmin(), true);
   assert.equal(h.serverButton.hidden, false);
   assert.equal(h.globalButton.hidden, true);
-  assert.equal(h.nav.find((item) => item.dataset.view === 'commands').hidden, false);
+  assert.equal(h.nav.find((item) => item.dataset.view === 'commands').hidden, true,
+    'arbitrary SSH targets require the gateway existing unrestricted-admin policy');
   assert.equal(h.nav.find((item) => item.dataset.view === 'telegram').hidden, true);
   assert.equal(h.nav.find((item) => item.dataset.view === 'audit').hidden, false);
   assert.equal(h.context.vpnTargetReady(), false);

@@ -112,4 +112,5 @@ function renderSidebar() {
     button.addEventListener("click", () => selectSidebarServer(server));
     list.append(button);
   }
+  globalThis.sovagridShellConsole?.renderProfiles();
 }

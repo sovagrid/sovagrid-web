@@ -8,7 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#131b20">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; style-src-elem 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'self'">
   <title>SovaGrid — управление серверами</title>
   <script src="assets/js/core/theme.js?v=4"></script>
   <link rel="manifest" href="manifest.webmanifest">
@@ -43,15 +43,15 @@
   <script src="vendor/qrcode.js?v=2.0.4" defer></script>
   <script src="vendor/uplot.js?v=1.6.32" defer></script>
   <script src="assets/js/features/keys/ssh-keygen.js?v=1" defer></script>
-  <script src="assets/js/core/context.js?v=1" defer></script>
+  <script src="assets/js/core/context.js?v=2" defer></script>
   <script src="assets/js/features/vpn/profile-state.js?v=1" defer></script>
   <script src="assets/js/features/terminal/state.js?v=2" defer></script>
   <script src="assets/js/core/http.js?v=2" defer></script>
   <script src="assets/js/features/session/mfa-login.js?v=1" defer></script>
-  <script src="assets/js/features/session/session.js?v=5" defer></script>
+  <script src="assets/js/features/session/session.js?v=6" defer></script>
   <script src="assets/js/features/session/mfa-settings.js?v=1" defer></script>
-  <script src="assets/js/core/workspace.js?v=8" defer></script>
-  <script src="assets/js/features/servers/fleet-list.js?v=2" defer></script>
+  <script src="assets/js/core/workspace.js?v=9" defer></script>
+  <script src="assets/js/features/servers/fleet-list.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/metric-chart.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
@@ -60,14 +60,14 @@
   <script src="assets/js/features/monitoring/source-wizard.js?v=2" defer></script>
   <script src="assets/js/features/monitoring/managed-deploy.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
-  <script src="assets/js/core/selection.js?v=3" defer></script>
+  <script src="assets/js/core/selection.js?v=4" defer></script>
   <script src="assets/js/features/commands/target.js?v=2" defer></script>
   <script src="assets/js/features/vpn/sealed-profile.js?v=1" defer></script>
   <script src="assets/js/features/commands/history.js?v=1" defer></script>
   <script src="assets/js/features/terminal/setup.js?v=4" defer></script>
-  <script src="assets/js/features/terminal/view.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/view.js?v=2" defer></script>
   <script src="assets/js/features/terminal/input.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/terminal.js?v=6" defer></script>
+  <script src="assets/js/features/terminal/terminal.js?v=7" defer></script>
   <script src="assets/js/features/events/activity.js?v=1" defer></script>
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
@@ -75,8 +75,9 @@
   <script src="assets/js/features/servers/agent-features-contract.js?v=1" defer></script>
   <script src="assets/js/features/servers/setup.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-enrollment.js?v=2" defer></script>
-  <script src="assets/js/app/bootstrap.js?v=5" defer></script>
-  <script src="assets/js/features/terminal/direct-ssh.js?v=5" defer></script>
+  <script src="assets/js/features/terminal/ssh-session-client.js?v=1" defer></script>
+  <script src="assets/js/app/bootstrap.js?v=6" defer></script>
+  <script src="assets/js/features/terminal/direct-ssh.js?v=6" defer></script>
   <script src="assets/js/features/terminal/ssh-route-editor.js?v=5" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-features.js?v=4" defer></script>
@@ -119,6 +120,9 @@
   <link rel="stylesheet" href="assets/css/native/forms.css?v=1">
   <link rel="stylesheet" href="assets/css/native/workspace.css?v=1">
   <link rel="stylesheet" href="assets/css/native/mobile.css?v=1">
+  <link rel="stylesheet" href="assets/css/features/shell-console.css?v=1">
+  <script src="assets/js/features/terminal/shell-profiles.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/shell-console.js?v=1" defer></script>
 </head>
 <body>
 
@@ -277,9 +281,9 @@
 
       <div id="emptyState" class="empty-state" hidden>
         <div class="empty-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg></div>
-        <h2>Добавьте первый сервер</h2>
-        <p>Создайте сервер здесь, затем установите агент SovaGrid на Linux-сервер, чтобы получать метрики и оповещения.</p>
-        <button id="emptyAddButton" data-global-admin-only class="primary-button" type="button">Добавить сервер</button>
+        <h2>Мониторинг ещё не подключён</h2>
+        <p>SSH-консоль уже доступна. Подключите мониторинг, чтобы видеть нагрузку сервера.</p>
+        <button id="emptyAddButton" data-global-admin-only class="primary-button" type="button">Подключить мониторинг</button>
       </div>
 
       <main id="serversView" data-view-panel="servers" hidden>
@@ -295,11 +299,13 @@
         <p id="serverFilterStatus" class="server-filter-status" role="status"></p>
         <button id="serverFiltersClear" class="text-button server-filters-clear" type="button" hidden>Сбросить фильтры</button>
       </div>
+      <section id="sshServers" hidden><nav id="sshServerList" class="server-list" aria-label="SSH-серверы"></nav></section>
       <nav id="serverList" class="server-list" aria-label="Серверы"></nav>
       <button id="addServerButton" data-global-admin-only class="add-server-button" type="button" aria-label="Добавить сервер"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> <span class="add-server-label">Добавить сервер</span></button>
       </main>
       <main id="extrasView" data-view-panel="extras" hidden>
         <div class="extra-tools-list">
+          <button id="monitoringAddServerButton" class="workspace-link" data-global-admin-only type="button">Подключить мониторинг сервера</button>
           <button id="extrasInstallButton" class="workspace-link" data-install-open type="button">Добавить на экран устройства</button>
           <button class="workspace-link" data-view="details" type="button">Диагностика сервера</button>
           <button class="workspace-link" data-view="start" type="button">Начало</button>
@@ -334,6 +340,49 @@
           <p class="field-help">Перед каждым изменением состояние должно быть успешно проверено за последние 90 секунд. После тайм-аута действие может уже выполниться: сначала проверьте состояние ещё раз.</p>
         </section>
         <section class="panel jobs-panel" aria-labelledby="jobsHeading"><div class="panel-heading"><div><p class="eyebrow">История запусков</p><h2 id="jobsHeading">Задания</h2></div><span id="jobsCount" class="count-pill">0</span></div><div id="jobsList" class="jobs-list"></div></section>
+        </details>
+        <details id="agentTerminalTools" class="command-tools" data-admin-only>
+          <summary>Технический терминал Agent</summary>
+        <section class="panel terminal-panel" aria-labelledby="terminalHeading">
+          <div class="panel-heading terminal-heading">
+            <h2 id="terminalHeading"><span id="commandServerName">Выберите сервер</span></h2>
+            <span id="terminalStatusBadge" class="status-badge waiting">Отключён</span>
+            <span id="commandServerStatus" hidden>—</span>
+          </div>
+          <div id="terminalTabBar" class="terminal-tab-bar" hidden><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div></div>
+          <p id="terminalCapacityNote" class="field-help" role="status" hidden>Открыты четыре терминала. Чтобы подключить другой сервер, закройте одну из вкладок.</p>
+          <p id="terminalTarget" class="terminal-session-note">Выберите сервер</p>
+          <div id="terminalSetup" class="terminal-setup" hidden>
+            <p id="terminalSetupStatus" role="status"></p>
+            <button id="terminalEnableButton" class="primary-button" type="button" hidden>Разрешить доступ</button>
+            <button id="terminalAgentFeaturesButton" class="secondary-button" type="button" hidden>Настроить на сервере</button>
+          </div>
+          <div class="terminal-controls">
+            <button id="terminalStartButton" class="primary-button" type="button">Подключиться</button>
+            <button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Подключиться снова</button>
+            <details class="terminal-session-options">
+              <summary>Сессия</summary>
+              <div><button id="terminalSshButton" class="secondary-button" type="button">Войти по SSH</button><button id="terminalAddTabButton" class="secondary-button" type="button">Новая вкладка</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Отключиться</button></div>
+            </details>
+          </div>
+          <p id="terminalError" class="form-error" role="alert" hidden></p>
+          <div id="terminalScreen" class="terminal-screen" role="tabpanel" aria-label="Консоль выбранного сервера"></div>
+          <form id="terminalInputForm" class="terminal-line-form" autocomplete="off" aria-label="Ввод команды">
+            <label for="terminalInput">Команда</label>
+            <div class="terminal-line-controls"><input id="terminalInput" type="text" maxlength="2048" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="send" placeholder="Введите команду" aria-describedby="terminalInputHelp terminalInputError" disabled><button id="terminalInputVisibility" class="secondary-button" type="button" aria-label="Скрыть ввод" aria-pressed="false" disabled>Скрыть</button><button id="terminalInputSend" class="primary-button" type="submit" disabled>Ввод ↵</button></div>
+            <p id="terminalInputHelp" class="field-help">Enter отправляет строку в эту сессию</p>
+            <p id="terminalInputError" class="form-error" role="alert" hidden></p>
+          </form>
+          <div id="terminalKeys" class="terminal-keyboard">
+            <div class="terminal-keys" role="group" aria-label="Основные клавиши терминала"><button type="button" data-terminal-key="ctrl-c">Ctrl+C</button><button type="button" data-terminal-key="tab">Tab</button><button type="button" data-terminal-key="up" aria-label="Предыдущая команда">↑</button><button type="button" data-terminal-key="down" aria-label="Следующая команда">↓</button></div>
+            <details class="terminal-more-keys">
+              <summary>Ещё клавиши</summary>
+              <div class="terminal-keys" role="group" aria-label="Дополнительные клавиши терминала"><button type="button" data-terminal-key="focus">Клавиатура</button><button type="button" data-terminal-key="esc">Esc</button><button type="button" data-terminal-key="ctrl-d">Ctrl+D</button><button type="button" data-terminal-key="ctrl-z">Ctrl+Z</button><button type="button" data-terminal-key="ctrl-l">Ctrl+L</button><button type="button" data-terminal-key="left">←</button><button type="button" data-terminal-key="right">→</button><button type="button" data-terminal-key="home">Home</button><button type="button" data-terminal-key="end">End</button><button type="button" data-terminal-key="pageup">PgUp</button><button type="button" data-terminal-key="pagedown">PgDn</button><button type="button" data-terminal-key="enter">Enter</button></div>
+            </details>
+          </div>
+          <p id="terminalHelp" class="field-help">Можно вводить прямо в терминал. Папка и история сохраняются до закрытия сессии.</p>
+        </section>
+
         </details>
       </main>
 
@@ -569,46 +618,61 @@
       </main>
 
       <main id="commandsView" data-view-panel="commands" hidden>
-        <section class="panel terminal-panel" aria-labelledby="terminalHeading">
-          <div class="panel-heading terminal-heading">
-            <h2 id="terminalHeading"><span id="commandServerName">Выберите сервер</span></h2>
-            <span id="terminalStatusBadge" class="status-badge waiting">Отключён</span>
-            <span id="commandServerStatus" hidden>—</span>
-          </div>
-          <div id="terminalTabBar" class="terminal-tab-bar" hidden><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div></div>
-          <p id="terminalCapacityNote" class="field-help" role="status" hidden>Открыты четыре терминала. Чтобы подключить другой сервер, закройте одну из вкладок.</p>
-          <p id="terminalTarget" class="terminal-session-note">Выберите сервер</p>
-          <div id="terminalSetup" class="terminal-setup" hidden>
-            <p id="terminalSetupStatus" role="status"></p>
-            <button id="terminalEnableButton" class="primary-button" type="button" hidden>Разрешить доступ</button>
-            <button id="terminalAgentFeaturesButton" class="secondary-button" type="button" hidden>Настроить на сервере</button>
-          </div>
-          <div class="terminal-controls">
-            <button id="terminalStartButton" class="primary-button" type="button">Подключиться</button>
-            <button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Подключиться снова</button>
-            <details class="terminal-session-options">
-              <summary>Сессия</summary>
-              <div><button id="terminalSshButton" class="secondary-button" type="button">Войти по SSH</button><button id="terminalAddTabButton" class="secondary-button" type="button">Новая вкладка</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Отключиться</button></div>
+        <section id="shellConnectPanel" class="shell-connect-panel" aria-labelledby="shellConnectHeading">
+          <h2 id="shellConnectHeading">Подключиться по SSH</h2>
+          <form id="shellConnectForm" autocomplete="off">
+            <div>
+              <label for="shellHost">Адрес сервера</label>
+              <input id="shellHost" type="text" placeholder="IP или домен" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="253" required>
+            </div>
+            <div>
+              <label for="shellUsername">Пользователь</label>
+              <input id="shellUsername" type="text" placeholder="root" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32" required>
+            </div>
+            <div>
+              <label for="shellAuthMethod">Вход</label>
+              <select id="shellAuthMethod"><option value="password">Пароль</option><option value="private_key">SSH-ключ</option></select>
+            </div>
+            <div id="shellPasswordFields">
+              <label for="shellPassword">Пароль</label>
+              <input id="shellPassword" type="password" autocomplete="off" maxlength="1024">
+            </div>
+            <div id="shellKeyFields" hidden>
+              <label for="shellPrivateKey">Приватный SSH-ключ</label>
+              <input id="shellPrivateKey" type="file" accept=".pem,.key,.openssh,.txt,text/plain">
+              <label for="shellPassphrase">Пароль ключа, если есть</label>
+              <input id="shellPassphrase" type="password" autocomplete="off" maxlength="1024">
+            </div>
+            <details class="shell-options">
+              <summary>Параметры подключения</summary>
+              <label for="shellPort">Порт SSH</label>
+              <input id="shellPort" type="number" min="1" max="65535" step="1" value="22" inputmode="numeric">
+              <button id="shellAdvancedButton" class="text-button" type="button">Подключение через другой сервер</button>
             </details>
-          </div>
-          <p id="terminalError" class="form-error" role="alert" hidden></p>
-          <div id="terminalScreen" class="terminal-screen" role="tabpanel" aria-label="Консоль выбранного сервера"></div>
-          <form id="terminalInputForm" class="terminal-line-form" autocomplete="off" aria-label="Ввод команды">
-            <label for="terminalInput">Команда</label>
-            <div class="terminal-line-controls"><input id="terminalInput" type="text" maxlength="2048" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="send" placeholder="Введите команду" aria-describedby="terminalInputHelp terminalInputError" disabled><button id="terminalInputVisibility" class="secondary-button" type="button" aria-label="Скрыть ввод" aria-pressed="false" disabled>Скрыть</button><button id="terminalInputSend" class="primary-button" type="submit" disabled>Ввод ↵</button></div>
-            <p id="terminalInputHelp" class="field-help">Enter отправляет строку в эту сессию</p>
-            <p id="terminalInputError" class="form-error" role="alert" hidden></p>
+            <button id="shellConnectButton" class="primary-button" type="submit">Подключиться</button>
           </form>
-          <div id="terminalKeys" class="terminal-keyboard">
-            <div class="terminal-keys" role="group" aria-label="Основные клавиши терминала"><button type="button" data-terminal-key="ctrl-c">Ctrl+C</button><button type="button" data-terminal-key="tab">Tab</button><button type="button" data-terminal-key="up" aria-label="Предыдущая команда">↑</button><button type="button" data-terminal-key="down" aria-label="Следующая команда">↓</button></div>
-            <details class="terminal-more-keys">
-              <summary>Ещё клавиши</summary>
-              <div class="terminal-keys" role="group" aria-label="Дополнительные клавиши терминала"><button type="button" data-terminal-key="focus">Клавиатура</button><button type="button" data-terminal-key="esc">Esc</button><button type="button" data-terminal-key="ctrl-d">Ctrl+D</button><button type="button" data-terminal-key="ctrl-z">Ctrl+Z</button><button type="button" data-terminal-key="ctrl-l">Ctrl+L</button><button type="button" data-terminal-key="left">←</button><button type="button" data-terminal-key="right">→</button><button type="button" data-terminal-key="home">Home</button><button type="button" data-terminal-key="end">End</button><button type="button" data-terminal-key="pageup">PgUp</button><button type="button" data-terminal-key="pagedown">PgDn</button><button type="button" data-terminal-key="enter">Enter</button></div>
-            </details>
-          </div>
-          <p id="terminalHelp" class="field-help">Можно вводить прямо в терминал. Папка и история сохраняются до закрытия сессии.</p>
+          <section id="shellKeyReview" class="shell-key-review" hidden aria-labelledby="shellKeyHeading">
+            <h3 id="shellKeyHeading">Ключ сервера</h3>
+            <p id="shellKeyChanged" class="form-error" hidden>Ключ этого сервера изменился. Проверьте новый отпечаток перед подключением.</p>
+            <code id="shellKeyFingerprint"></code>
+            <p class="field-help">Сверьте отпечаток с сервером при первом подключении.</p>
+            <div class="shell-review-actions"><button id="shellTrustButton" class="primary-button" type="button">Доверять и подключиться</button><button id="shellCancelTrustButton" class="text-button" type="button">Отмена</button></div>
+          </section>
+          <p id="shellConnectError" class="form-error" role="alert" hidden></p>
         </section>
-
+        <section id="shellTerminalPanel" class="shell-terminal-panel" aria-label="SSH-консоль" hidden>
+          <div class="shell-toolbar">
+            <strong id="shellTarget"></strong><span id="shellStatus" role="status"></span>
+            <button id="shellKeyboardButton" class="text-button" type="button">Клавиатура</button>
+            <button id="shellResumeButton" class="text-button" type="button" hidden>Продолжить</button>
+            <button id="shellDisconnectButton" class="text-button" type="button">Отключиться</button>
+          </div>
+          <p id="shellTerminalError" class="form-error" role="alert" hidden></p>
+          <div id="shellScreen" class="shell-screen" aria-label="Терминал SSH"></div>
+          <div id="shellAccessoryKeys" class="shell-accessory-keys" role="group" aria-label="Клавиши терминала">
+            <button data-shell-key="tab" type="button">Tab</button><button data-shell-key="esc" type="button">Esc</button><button data-shell-key="ctrl-c" type="button">Ctrl+C</button>
+          </div>
+        </section>
       </main>
 
       <main id="filesView" data-view-panel="files" hidden>

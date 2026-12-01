@@ -27,8 +27,8 @@ state.user = null;
 // No logged-in user is the trusted local test/CLI case. A real new session
 // starts with unknown access and stays read-only until /session/access loads.
 state.access = { mode: "all", revision: 0, unrestricted_admin: true };
-const GLOBAL_ADMIN_VIEWS = new Set(["start", "telegram"]);
-const SERVER_ADMIN_VIEWS = new Set(["commands", "journal", "files"]);
+const GLOBAL_ADMIN_VIEWS = new Set(["commands", "start", "telegram"]);
+const SERVER_ADMIN_VIEWS = new Set(["journal", "files"]);
 const ADMIN_AUDIT_VIEWS = new Set(["audit"]);
 const ROLE_RANK = { viewer: 1, operator: 2, admin: 3 };
 function hubSessionAccess(payload) {
@@ -123,5 +123,6 @@ function applyHubPermissions() {
   globalThis.releaseFeedAccessChanged?.();
   globalThis.externalAgentUpdateAccessChanged?.();
   globalThis.sovagridDirectSSH?.accessChanged?.();
+  globalThis.sovagridShellConsole?.accessChanged?.();
   globalThis.agentFeaturesAccessChanged?.();
 }

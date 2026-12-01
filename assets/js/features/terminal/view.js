@@ -15,7 +15,8 @@ function terminalHasRoom(server) {
 
 function openSelectedTerminal() {
   const server = selectedServer();
-  if (!server || !state.token || state.view !== "commands") return;
+  if (!server || !state.token || (state.view !== "commands" &&
+      !(state.view === "extras" && $("agentTerminalTools").open))) return;
   let terminal = terminalTabs.items.find((item) => String(terminalServer(item)?.id) === String(server.id));
   if (!terminal) {
     terminal = terminalTabs.items.find(reusableTerminal);
@@ -227,7 +228,7 @@ function fitTerminal() {
 }
 
 function fitTerminalFor(terminal) {
-  if (terminal !== terminalClient || !terminal.term || state.view !== "commands") return;
+  if (terminal !== terminalClient || !terminal.term || !["commands", "extras"].includes(state.view)) return;
   const screen = terminal.screen;
   if (screen.hidden || screen.getBoundingClientRect?.().width === 0) return;
   try { terminal.fit.fit(); }

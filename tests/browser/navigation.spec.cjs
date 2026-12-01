@@ -37,6 +37,9 @@ test('four primary sections stay visible on desktop and phone while tools live u
   await expect(picker).toBeVisible();
   const selected = await picker.inputValue();
   expect(selected).not.toBe('');
+  await openSection(page, 'commands');
+  await expect(picker).toBeHidden();
+  await expect(page.locator('#shellConnectForm')).toBeVisible();
   await openSection(page, 'servers');
   await expect(page.locator('#serversView')).toBeVisible();
   await expect(picker).toBeHidden();
