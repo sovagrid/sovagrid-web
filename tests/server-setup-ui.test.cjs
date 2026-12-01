@@ -187,33 +187,49 @@ test('private-key status clears file and passphrase and labels agent-only result
   assert.match(h.element('serverSetupResultTitle').textContent, /Agent/);
 });
 
-test('generated SSH key is used for both target status and installation credentials', async () => {
-  const h = harness();
-  const privateKey = '-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----\n';
-  const cleared = [];
-  h.context.sovagridSSHKeygen = {
-    get: (name) => name === 'setup' ? { privateKey, revision: 3, downloadRequested: true } : null,
-    clear: (name) => { cleared.push(name); },
-  };
-  await h.context.serverSetupInspect();
-  h.element('serverSetupTrust').checked = true;
-  h.element('serverSetupAuthPassword').checked = false;
-  h.element('serverSetupAuthKey').checked = true;
-  h.element('serverSetupUsername').value = 'root';
-  h.element('serverSetupPassphrase').value = 'not used for generated key';
-  await h.context.serverSetupStatus({ preventDefault() {} });
-  const payload = JSON.parse(h.calls[1].options.body);
-  assert.equal(payload.method, 'private_key');
-  assert.equal(payload.private_key, privateKey);
-  assert.equal(payload.passphrase, '');
-  const reviewed = vm.runInContext('serverSetup.reviewed', h.context);
-  const seq = vm.runInContext('serverSetup.seq', h.context);
-  const installCredentials = await h.context.serverSetupReadCredentials(seq, reviewed);
-  assert.equal(installCredentials.private_key, privateKey);
-  assert.equal(installCredentials.passphrase, '');
-  h.element('addServerDialog').close();
-  assert.deepEqual(cleared, ['setup']);
-});
+for (const [source, downloadRequested, backupRequired] of [['saved setup', true, true], ['transferred Console', false, false]]) {
+  test(`${source} generated SSH key is used for both target status and installation credentials`, async () => {
+    const h = harness({ agentReplies: {
+      '/api/v1/browser-ssh/target-install-preview': installPreview(),
+      '/api/v1/browser-ssh/agent/prepare': job(),
+    } });
+    const privateKey = '-----BEGIN OPENSSH PRIVATE KEY-----\nfixture\n-----END OPENSSH PRIVATE KEY-----\n';
+    const cleared = [];
+    h.context.sovagridSSHKeygen = {
+      get: (name) => name === 'setup' ? { privateKey, revision: 3, downloadRequested, backupRequired } : null,
+      clear: (name) => { cleared.push(name); },
+    };
+    await h.context.serverSetupInspect();
+    h.element('serverSetupTrust').checked = true;
+    h.element('serverSetupAuthPassword').checked = false;
+    h.element('serverSetupAuthKey').checked = true;
+    h.element('serverSetupUsername').value = 'root';
+    h.element('serverSetupPassphrase').value = 'not used for generated key';
+    await h.context.serverSetupStatus({ preventDefault() {} });
+    assert.equal(h.calls[1]?.path, '/api/v1/browser-ssh/target-status', 'selected key must reach status without a file export');
+    const payload = JSON.parse(h.calls[1].options.body);
+    assert.equal(payload.method, 'private_key');
+    assert.equal(payload.private_key, privateKey);
+    assert.equal(payload.passphrase, '');
+    const reviewed = vm.runInContext('serverSetup.reviewed', h.context);
+    const seq = vm.runInContext('serverSetup.seq', h.context);
+    const installCredentials = await h.context.serverSetupReadCredentials(seq, reviewed);
+    assert.equal(installCredentials.private_key, privateKey);
+    assert.equal(installCredentials.passphrase, '');
+    h.element('serverSetupHubHost').value = '192.0.2.25';
+    await h.context.serverSetupPrepare();
+    const prepareCall = h.calls.find((call) => call.path.endsWith('/agent/prepare'));
+    assert.ok(prepareCall, 'selected key must reach Agent prepare without a file export');
+    const prepare = JSON.parse(prepareCall.options.body);
+    assert.equal(prepare.method, 'private_key');
+    assert.equal(prepare.private_key, privateKey);
+    assert.equal(prepare.passphrase, '');
+    assert.equal(prepareCall.keyAtFetch, '');
+    assert.equal(h.element('serverSetupApplyButton').disabled, true);
+    h.element('addServerDialog').close();
+    assert.deepEqual(cleared, ['setup']);
+  });
+}
 
 test('generated key must be downloaded before target status', async () => {
   const h = harness();

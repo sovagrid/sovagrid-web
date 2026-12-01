@@ -404,7 +404,7 @@ async function serverSetupStatus(event) {
     serverSetupError("Введите имя пользователя SSH без пробелов и специальных символов."); return;
   }
   const generated = method === "private_key" ? globalThis.sovagridSSHKeygen?.get("setup") : null;
-  if (generated && !generated.downloadRequested) {
+  if (generated && !generated.downloadRequested && generated.backupRequired !== false) {
     serverSetupError("Сначала нажмите «Скачать приватный» и сохраните файл ключа, затем проверьте сервер."); return;
   }
   const file = method === "private_key" && !generated ? $("serverSetupPrivateKey").files?.[0] : null;
@@ -563,7 +563,7 @@ async function serverSetupReadCredentials(seq, reviewed, { rootOnly = true, clea
   if (rootOnly && username !== "root") throw new Error("ROOT_REQUIRED");
   let password = "", private_key = "", passphrase = "";
   const generated = method === "private_key" ? globalThis.sovagridSSHKeygen?.get("setup") : null;
-  if (generated && !generated.downloadRequested) throw new Error("KEY_NOT_SAVED");
+  if (generated && !generated.downloadRequested && generated.backupRequired !== false) throw new Error("KEY_NOT_SAVED");
   const file = method === "private_key" && !generated ? $("serverSetupPrivateKey").files?.[0] : null;
   try {
     if (method === "private_key") {
