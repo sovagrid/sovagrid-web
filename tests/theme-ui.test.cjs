@@ -31,7 +31,7 @@ test('saved theme is restored on load and selector changes synchronize every con
   const h = themeHarness('light', true);
   assert.equal(h.document.documentElement.dataset.theme, 'light');
   assert.deepEqual(h.selects.map((item) => item.value), ['light', 'light', 'light']);
-  assert.equal(h.meta['theme-color'].value, '#edf2f4');
+  assert.equal(h.meta['theme-color'].value, '#ffffff');
   h.choose('dark');
   assert.deepEqual(h.writes, [['sovagrid.theme', 'dark']]);
   assert.deepEqual(h.selects.map((item) => item.value), ['dark', 'dark', 'dark']);
@@ -51,9 +51,9 @@ test('system choice follows live OS light and dark changes without a reload', ()
   assert.equal(h.writes.length, 1, 'OS changes should not rewrite a saved preference');
 });
 
-test('unexpected stored value falls back to system and CSS keeps the native media query', () => {
+test('new and invalid preferences use the plain light theme while system remains opt-in', () => {
   const h = themeHarness('unexpected', false);
-  assert.equal(h.document.documentElement.dataset.themeChoice, 'system');
+  assert.equal(h.document.documentElement.dataset.themeChoice, 'light');
   assert.equal(h.document.documentElement.dataset.theme, 'light');
   assert.match(readWebSource('theme.css', 'utf8'), /@media \(prefers-color-scheme: light\)[\s\S]*?:root\[data-theme-choice="system"\]\s*\{\s*color-scheme:\s*light;\s*\}/);
 });

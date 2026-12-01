@@ -4,7 +4,7 @@
 const { createHash } = require('node:crypto');
 const http = require('node:http');
 const { test, expect } = require('@playwright/test');
-const { openNavigation } = require('./helpers/navigation.cjs');
+const { openSection } = require('./helpers/navigation.cjs');
 
 const prefix = '/api/v1/browser-ssh/';
 const real = process.env.SOVAGRID_TEST_REAL_SSH_ROUTE === '1';
@@ -69,7 +69,7 @@ async function openWizard(page, baseURL) {
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await openNavigation(page);
+  await openSection(page, 'servers');
   await page.locator('#addServerButton').click();
   await expect(page.locator('#addServerDialog')).toBeVisible();
 }

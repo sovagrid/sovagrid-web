@@ -29,7 +29,7 @@ async function refresh() {
     state.incidents = Array.isArray(incidentsPayload.incidents) ? incidentsPayload.incidents : [];
     const oldSelection = state.selectedId;
     if (state.firstLoad) {
-      if (!state.servers.length && state.view === "overview" && hubCanGlobalAdmin()) state.view = "start";
+      if (!state.servers.length && state.view === "overview") state.view = "servers";
       state.firstLoad = false;
     }
     if (!state.servers.some((server) => String(server.id) === String(state.selectedId))) {
@@ -61,7 +61,7 @@ async function refresh() {
       const server = state.servers.find((item) => String(item.id) === String(state.selectedId));
       renderServer(server);
     }
-    if (state.selectedId !== null && state.view === "overview") {
+    if (state.selectedId !== null && ["overview", "details"].includes(state.view)) {
       details.push(request(`/api/v1/servers/${encodeURIComponent(state.selectedId)}/metrics?limit=60`).then((history) => {
         if (current()) renderHistory(Array.isArray(history.metrics) ? history.metrics : []);
       }));
@@ -70,7 +70,7 @@ async function refresh() {
       if (globalThis.containerAlertsRefresh) details.push(globalThis.containerAlertsRefresh());
       if (globalThis.filesystemAlertsRefresh) details.push(globalThis.filesystemAlertsRefresh());
     }
-    if (state.view === "commands") {
+    if (state.view === "commands" || (state.view === "extras" && hubCanAdmin() && $("commandTools").open)) {
       details.push(request("/api/v1/jobs").then((jobs) => {
         if (!current()) return;
         state.jobs = Array.isArray(jobs.jobs)
@@ -161,9 +161,12 @@ async function refresh() {
 }
 
 const viewLabels = {
+  servers: ["", "Серверы"],
+  extras: ["", "Дополнительно"],
+  details: ["", "Диагностика сервера"],
   start: ["Настройка системы", "Начало работы"],
-  overview: ["Выбранный сервер", "Обзор"],
-  commands: ["Операции с сервером", "Команды"],
+  overview: ["", "Метрики"],
+  commands: ["", "Консоль"],
   journal: ["Диагностика служб", "Журналы systemd"],
   files: ["Файлы сервера", "Файлы"],
   incidents: ["Контроль состояния", "События"],
@@ -183,7 +186,8 @@ function renderWorkspace() {
   globalThis.monitoringWizardSync?.();
   applyHubPermissions();
   const hasServer = state.servers.length > 0;
-  const globalView = ["start", "audit", "vpn", "telegram", "settings"].includes(state.view);
+  const globalView = ["servers", "extras", "start", "audit", "vpn", "telegram", "settings"].includes(state.view);
+  $("workspaceServerPicker").hidden = !["overview", "commands", "details", "journal", "files"].includes(state.view) || !hasServer;
   const [eyebrow, title] = viewLabels[state.view] || viewLabels.overview;
   $("viewEyebrow").textContent = eyebrow;
   $("viewTitle").textContent = title;
@@ -192,7 +196,8 @@ function renderWorkspace() {
     panel.hidden = panel.dataset.viewPanel !== state.view || (!hasServer && !globalView);
   });
   document.querySelectorAll("[data-view]").forEach((button) => {
-    const active = button.dataset.view === state.view;
+    const active = button.dataset.view === state.view || (button.dataset.view === "extras" &&
+      !["servers", "overview", "commands"].includes(state.view));
     button.classList.toggle("active", active);
     button.setAttribute("aria-current", active ? "page" : "false");
   });
@@ -213,7 +218,7 @@ function renderStart() {
   const servers = state.servers;
   const online = servers.filter((server) => server.online).length;
   const reported = servers.some((server) => server.last_seen);
-  const commandAccess = servers.some((server) => server.online && server.remote_commands_enabled);
+  const commandAccess = servers.some((server) => !terminalStartBlocker(server));
   const telegram = state.startTelegram;
   const telegramReady = Boolean(telegram?.connected);
   startBadge("startServersBadge", !servers.length ? "Нет серверов" : online ? `${online} на связи` : reported ? "Нет связи" : "Ожидают Agent", online > 0);
@@ -227,10 +232,10 @@ function renderStart() {
   $("startMonitoringText").textContent = online
     ? "Сервер передаёт состояние в Hub. Проверьте пороги CPU, памяти, диска и времени без связи."
     : "Метрики и тревоги появятся после первого отчёта Agent. Пороги можно менять в настройках.";
-  startBadge("startCommandsBadge", commandAccess ? "Разрешено в Hub" : servers.length ? "Выключено в Hub" : "Нужен сервер", commandAccess);
+  startBadge("startCommandsBadge", commandAccess ? "Доступ разрешён" : servers.length ? "Нужен доступ" : "Нужен сервер", commandAccess);
   $("startCommandsText").textContent = commandAccess
-    ? "Hub разрешает команды. Agent должен разрешать их локально; для интерактивного терминала нужно отдельное разрешение."
-    : "Для команд включите доступ в Hub и на Agent. Интерактивный терминал разрешается отдельно.";
+    ? "Откройте консоль и вводите команды. Текущая папка и история сохраняются в сессии."
+    : "Откройте терминал: он покажет, чего не хватает для подключения.";
   startBadge("startFilesBadge", servers.length ? "Проверьте Agent" : "Нужен сервер");
   startBadge("startVpnBadge", "Опционально");
   startBadge("startTelegramBadge", state.startTelegramLoading ? "Проверяем" : !telegram ? "Нет данных" :
@@ -269,11 +274,16 @@ function setView(view) {
       (!hubCanAdmin() && SERVER_ADMIN_VIEWS.has(view)) ||
       (!hubCanGlobalAdmin() && GLOBAL_ADMIN_VIEWS.has(view)) ||
       (!hubCanAudit() && ADMIN_AUDIT_VIEWS.has(view))) return;
+  if (view === "commands" && selectedServer() && !terminalHasRoom(selectedServer())) {
+    state.selectedId = terminalServer().id;
+    syncSelectedServerPanels();
+    renderSidebar();
+  }
   if (state.view === "commands") $("terminalInput").value = "";
   globalThis.sovagridDirectSSH?.reset?.();
   if (state.view === "journal") globalThis.journalReset?.();
   if (state.view === "vpn") globalThis.vpnJumpReset?.();
-  if (state.view === "overview") {
+  if (["overview", "details"].includes(state.view)) {
     globalThis.overviewMetricsReset?.();
     globalThis.containerLogsReset?.();
     globalThis.containerActionReset?.();
@@ -282,6 +292,7 @@ function setView(view) {
   }
   state.view = view;
   renderWorkspace();
+  if (view === "commands") openSelectedTerminal();
   if (view === "vpn") {
     renderVpnControls();
     renderVpn({ source_status: "loading" }, vpnInventoryContext(state.vpnTargetId));

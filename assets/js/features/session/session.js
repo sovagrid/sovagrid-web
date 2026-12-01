@@ -18,6 +18,7 @@ async function enterSession(payload, fallbackUsername) {
   }
   $("loginView").hidden = true;
   $("appView").hidden = false;
+  state.view = "servers";
   await refresh();
   state.timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
 }

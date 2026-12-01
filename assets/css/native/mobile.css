@@ -1,0 +1,167 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+/* Phone navigation stays within reach, above the system safe area. */
+@media (max-width: 760px) {
+  #appSidebar {
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+  }
+
+  #appSidebar .sidebar-brand {
+    font-size: 17px;
+  }
+
+  #appSidebar .brand-mark.small {
+    width: 28px;
+    height: 28px;
+  }
+
+  #appSidebar .sidebar-bottom {
+    gap: 12px;
+  }
+
+  #appSidebar .session-identity {
+    display: none;
+  }
+
+  #appSidebar #workspaceNavigation {
+    position: fixed;
+    z-index: 100;
+    inset: auto 0 0;
+    display: grid;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    align-items: stretch;
+    width: 100%;
+    gap: 0;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--sg-border);
+    border-radius: 0;
+    background: var(--sg-surface);
+  }
+
+  #appSidebar #workspaceNavigation .workspace-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 48px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--sg-muted);
+    font-size: 12px;
+    line-height: 1.2;
+  }
+
+  #appSidebar #workspaceNavigation .workspace-link.active,
+  #appSidebar #workspaceNavigation .workspace-link:hover {
+    background: transparent;
+    color: var(--sg-accent);
+  }
+
+  #appSidebar #workspaceNavigation .workspace-link > span:first-child {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    color: inherit;
+  }
+
+  #appSidebar #workspaceNavigation .workspace-link .ui-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .main-column,
+  .main-content {
+    padding: 12px 20px calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .topbar > div:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .topbar h1 {
+    font-size: 34px;
+    font-weight: 700;
+  }
+
+  .topbar-actions {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    width: 44px;
+  }
+
+  #workspaceServerPicker {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  #commandsView .terminal-heading,
+  #terminalInputHelp,
+  #terminalHelp {
+    display: none;
+  }
+
+  #commandsView .terminal-screen {
+    height: clamp(160px, 30dvh, 240px);
+    min-height: 160px;
+  }
+
+  #commandsView .terminal-line-form > label {
+    display: none;
+  }
+
+  #commandsView .terminal-controls {
+    margin-bottom: 8px;
+  }
+
+  #workspaceServerSelect {
+    max-width: min(240px, calc(100vw - 100px));
+  }
+
+  .refresh-time {
+    display: none;
+  }
+
+  .hero-card,
+  .panel,
+  .metric-card {
+    padding: 20px;
+  }
+
+  .hero-card h2 {
+    font-size: 22px;
+  }
+
+  #serversView .server-filters:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .login-layout {
+    padding: 24px 20px;
+  }
+
+  .login-card {
+    padding: 24px 20px;
+  }
+
+  .login-card h1 {
+    font-size: 34px;
+  }
+}

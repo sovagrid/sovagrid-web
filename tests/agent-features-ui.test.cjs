@@ -79,7 +79,8 @@ test('terminal setup opens the SSH wizard for the terminal tab server without ch
   const h = harness({ managementReply: { servers: [
     { id: SERVER, name: 'Agent A' }, { id: other, name: 'Agent B' },
   ], truncated: false } });
-  h.state.servers.push({ id: other, name: 'Agent B', online: true, remote_commands_enabled: false });
+  h.state.servers.push({ id: other, name: 'Agent B', online: true, remote_commands_enabled: false,
+    terminal_access: { enabled: false, mode: 'explicit' } });
   vm.runInContext(`terminalClient.targetServerId = '${other}'`, h.context);
   h.context.renderTerminalControls();
   assert.equal(h.element('terminalAgentFeaturesButton').hidden, false);

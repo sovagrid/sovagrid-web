@@ -42,18 +42,15 @@ function harness(servers, telegram) {
   return { context, state, element, calls, stored };
 }
 
-test('new Hub opens a first-run guide and checks Telegram without storing credentials', async () => {
+test('new Hub opens the server list without optional feature checks or stored credentials', async () => {
   const h = harness([], { configured: false, connected: false, polling: false });
   await h.context.refresh();
-  assert.equal(h.state.view, 'start');
-  assert.equal(h.element('startPrimaryButton').dataset.startAction, 'add');
-  assert.equal(h.element('startServersBadge').textContent, 'Нет серверов');
-  assert.equal(h.element('startTelegramBadge').textContent, 'Не настроен');
-  assert.ok(h.calls.includes('https://hub.example/api/v1/telegram'));
+  assert.equal(h.state.view, 'servers');
+  assert.equal(h.calls.includes('https://hub.example/api/v1/telegram'), false);
   assert.deepEqual(h.stored, []);
 });
 
-test('guide describes Hub command permission without promising local Agent access', async () => {
+test('guide leads directly to the console without duplicating permission setup', async () => {
   const h = harness([{ id: 'srv1', name: 'Ubuntu', online: true, last_seen: 1710000000,
     remote_commands_enabled: true, latest: { cpu_percent: 21 } },
   { id: 'srv2', name: 'Target', online: false, last_seen: 1710000000,
@@ -63,8 +60,8 @@ test('guide describes Hub command permission without promising local Agent acces
   await h.context.refresh();
   assert.equal(h.element('startServersBadge').textContent, '1 на связи');
   assert.match(h.element('startServersText').textContent, /В списке: 2\./);
-  assert.equal(h.element('startCommandsBadge').textContent, 'Разрешено в Hub');
-  assert.match(h.element('startCommandsText').textContent, /Agent должен разрешать/);
+  assert.equal(h.element('startCommandsBadge').textContent, 'Доступ разрешён');
+  assert.match(h.element('startCommandsText').textContent, /Откройте консоль/);
   assert.equal(h.element('startTelegramBadge').textContent, 'На связи');
   assert.equal(h.element('startPrimaryButton').dataset.startAction, 'settings');
 });

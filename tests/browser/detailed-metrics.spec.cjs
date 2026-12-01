@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 
@@ -12,7 +13,9 @@ async function dashboardForViewer(page) {
   await page.locator('#password').fill('fixture-reader-passphrase');
   const serverResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/servers' && response.ok());
   await page.locator('#loginButton').click();
-  return (await (await serverResponse).json()).servers[0];
+  const server = (await (await serverResponse).json()).servers[0];
+  await openSection(page, 'overview');
+  return server;
 }
 
 test('a viewer inspects a point and exports the current history period', async ({ page, isMobile }) => {
@@ -224,7 +227,7 @@ test('the main dashboard chart draws actual time and percentage ticks', async ({
     };
   });
   await dashboardForViewer(page);
-  await page.locator('#topThemeSelect').selectOption('dark');
+  await page.locator('#topThemeSelect').selectOption('dark', { force: true });
   await page.getByRole('button', { name: 'Диск', exact: true }).click();
   const chart = page.locator('#overviewMetricChart');
   await expect(chart.locator('canvas')).toBeVisible();

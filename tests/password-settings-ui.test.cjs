@@ -10,8 +10,8 @@ function harness(fetchHook) {
   const elements = new Map();
   const element = (id) => {
     if (!elements.has(id)) elements.set(id, {
-      value: '', textContent: '', hidden: false, disabled: false, open: false,
-      addEventListener() {}, setAttribute() {}, replaceChildren() {}, close() { this.open = false; },
+      value: '', textContent: '', hidden: false, disabled: false, open: false, children: [],
+      addEventListener() {}, setAttribute() {}, replaceChildren(...children) { this.children = children; }, close() { this.open = false; },
       focus() { this.focused = true; },
     });
     return elements.get(id);

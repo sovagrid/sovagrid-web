@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#131b20">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'self'">
   <title>SovaGrid — управление серверами</title>
-  <script src="assets/js/core/theme.js?v=3"></script>
+  <script src="assets/js/core/theme.js?v=4"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="icons/sovagrid.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="/sovagrid/monitoring/icons/apple-touch-icon.png">
@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="assets/css/features/workspace.css?v=4">
   <link rel="stylesheet" href="assets/css/features/vpn.css?v=3">
   <link rel="stylesheet" href="assets/css/features/settings.css?v=4">
-  <link rel="stylesheet" href="assets/css/features/terminal.css?v=4">
+  <link rel="stylesheet" href="assets/css/features/terminal.css?v=5">
   <link rel="stylesheet" href="assets/css/features/telemetry.css?v=3">
   <link rel="stylesheet" href="assets/css/features/provisioning.css?v=3">
   <link rel="stylesheet" href="assets/css/core/theme.css?v=9">
@@ -48,11 +48,11 @@
   <script src="assets/js/features/terminal/state.js?v=2" defer></script>
   <script src="assets/js/core/http.js?v=2" defer></script>
   <script src="assets/js/features/session/mfa-login.js?v=1" defer></script>
-  <script src="assets/js/features/session/session.js?v=4" defer></script>
+  <script src="assets/js/features/session/session.js?v=5" defer></script>
   <script src="assets/js/features/session/mfa-settings.js?v=1" defer></script>
-  <script src="assets/js/core/workspace.js?v=7" defer></script>
-  <script src="assets/js/features/servers/fleet-list.js?v=1" defer></script>
-  <script src="assets/js/features/monitoring/metric-chart.js?v=2" defer></script>
+  <script src="assets/js/core/workspace.js?v=8" defer></script>
+  <script src="assets/js/features/servers/fleet-list.js?v=2" defer></script>
+  <script src="assets/js/features/monitoring/metric-chart.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/overview.js?v=3" defer></script>
   <script src="assets/js/features/monitoring/history-chart.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/detailed-metrics-data.js?v=3" defer></script>
@@ -60,12 +60,14 @@
   <script src="assets/js/features/monitoring/source-wizard.js?v=2" defer></script>
   <script src="assets/js/features/monitoring/managed-deploy.js?v=2" defer></script>
   <script src="assets/js/features/events/incidents.js?v=1" defer></script>
-  <script src="assets/js/core/selection.js?v=2" defer></script>
-  <script src="assets/js/features/commands/target.js?v=1" defer></script>
+  <script src="assets/js/core/selection.js?v=3" defer></script>
+  <script src="assets/js/features/commands/target.js?v=2" defer></script>
   <script src="assets/js/features/vpn/sealed-profile.js?v=1" defer></script>
   <script src="assets/js/features/commands/history.js?v=1" defer></script>
-  <script src="assets/js/features/terminal/setup.js?v=3" defer></script>
-  <script src="assets/js/features/terminal/terminal.js?v=5" defer></script>
+  <script src="assets/js/features/terminal/setup.js?v=4" defer></script>
+  <script src="assets/js/features/terminal/view.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/input.js?v=1" defer></script>
+  <script src="assets/js/features/terminal/terminal.js?v=6" defer></script>
   <script src="assets/js/features/events/activity.js?v=1" defer></script>
   <script src="assets/js/features/vpn/inventory.js?v=1" defer></script>
   <script src="assets/js/features/commands/commands.js?v=1" defer></script>
@@ -73,7 +75,7 @@
   <script src="assets/js/features/servers/agent-features-contract.js?v=1" defer></script>
   <script src="assets/js/features/servers/setup.js?v=5" defer></script>
   <script src="assets/js/features/servers/agent-enrollment.js?v=2" defer></script>
-  <script src="assets/js/app/bootstrap.js?v=4" defer></script>
+  <script src="assets/js/app/bootstrap.js?v=5" defer></script>
   <script src="assets/js/features/terminal/direct-ssh.js?v=5" defer></script>
   <script src="assets/js/features/terminal/ssh-route-editor.js?v=5" defer></script>
   <script src="assets/js/features/session/browser-ssh.js?v=5" defer></script>
@@ -100,8 +102,8 @@
   <script src="assets/js/features/vpn/amnezia/bindings.js?v=2" defer></script>
   <script src="assets/js/features/vpn/vpn-jump.js?v=2" defer></script>
   <script src="assets/js/features/processes/process-inventory.js?v=1" defer></script>
-  <script src="assets/js/features/containers/container-logs.js?v=1" defer></script>
-  <script src="assets/js/features/containers/container-control.js?v=1" defer></script>
+  <script src="assets/js/features/containers/container-logs.js?v=2" defer></script>
+  <script src="assets/js/features/containers/container-control.js?v=2" defer></script>
   <script src="assets/js/features/containers/container-alerts.js?v=1" defer></script>
   <script src="assets/js/features/monitoring/filesystem-alerts.js?v=1" defer></script>
   <link rel="stylesheet" href="assets/css/features/filesystem-alerts.css?v=3">
@@ -113,6 +115,10 @@
   <script src="assets/js/features/settings/local-web.js?v=1" defer></script>
   <script src="assets/js/features/logs/journal.js?v=2" defer></script>
   <script src="assets/js/features/monitoring/maintenance.js?v=2" defer></script>
+  <link rel="stylesheet" href="assets/css/native/theme.css?v=1">
+  <link rel="stylesheet" href="assets/css/native/forms.css?v=1">
+  <link rel="stylesheet" href="assets/css/native/workspace.css?v=1">
+  <link rel="stylesheet" href="assets/css/native/mobile.css?v=1">
 </head>
 <body>
 
@@ -122,7 +128,7 @@
       <label class="theme-picker theme-picker-login" for="loginThemeSelect">Тема интерфейса <select id="loginThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
       <p class="eyebrow">SovaGrid</p>
       <h1 id="loginTitle">Подключение к серверу</h1>
-      <p class="login-intro">Войдите в Hub, чтобы видеть серверы и подключаться к ним по SSH.</p>
+      <p class="login-intro">Подключитесь к серверу по SSH или войдите в панель.</p>
       <p id="loginNotice" class="login-notice" role="status" hidden></p>
       <div id="primaryLogin">
       <div class="login-modes" role="tablist" aria-label="Способ подключения">
@@ -177,14 +183,14 @@
       </section>
       <section id="hubLoginView" role="tabpanel" aria-labelledby="hubLoginMode" hidden>
       <form id="loginForm" autocomplete="on">
-        <label for="hubUrl">Адрес центра мониторинга</label>
+        <label for="hubUrl">Адрес панели</label>
         <input id="hubUrl" type="url" spellcheck="false" placeholder="https://monitor.example.com" required>
         <label for="username">Логин</label>
         <input id="username" name="username" autocomplete="username" required>
         <label for="password">Пароль</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
         <p id="loginError" class="form-error" role="alert" hidden></p>
-        <button id="loginButton" class="primary-button" type="submit">Войти в центр <span aria-hidden="true">→</span></button>
+        <button id="loginButton" class="primary-button" type="submit">Войти</button>
       </form>
       <p class="ssh-hint">Введите логин и пароль учётной записи Hub. SSH-доступ к Linux указывается отдельно.</p>
       </section>
@@ -245,17 +251,38 @@
       <div class="sidebar-brand"><div class="brand-mark small" aria-hidden="true"><span class="brand-eye"></span><span class="brand-eye"></span></div><span>SovaGrid</span></div>
       <button id="navToggle" class="navigation-toggle" type="button" aria-expanded="false" aria-controls="workspaceNavigation"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>Разделы</span></button>
       <nav id="workspaceNavigation" class="workspace-nav" aria-label="Разделы панели">
-        <button class="workspace-link" data-view="start" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg></span> Начало</button>
-        <button class="workspace-link" data-view="overview" type="button" aria-current="page"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span> Обзор</button>
-        <button class="workspace-link" data-view="commands" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 5 6-5 6m8 0h8"/></svg></span> Команды</button>
-        <button class="workspace-link" data-view="journal" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h12M8 9h12M8 14h12M8 19h12M4 4h.01M4 9h.01M4 14h.01M4 19h.01"/></svg></span> Логи</button>
-        <button class="workspace-link" data-view="files" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/></svg></span> Файлы</button>
-        <button class="workspace-link" data-view="incidents" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span> События <span id="navIncidentCount" class="nav-count">0</span></button>
-        <button class="workspace-link" data-view="vpn" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7v5c0 5 9 9 9 9s9-4 9-9V7ZM9 12l2 2 4-4"/></svg></span> VPN</button>
-        <button class="workspace-link" data-view="telegram" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 18-7-7 18-4-7Zm7 4L21 3"/></svg></span> Telegram</button>
-        <button class="workspace-link" data-view="audit" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span> Журнал</button>
-        <button class="workspace-link" data-view="settings" type="button"><span aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7m4 0h7M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="12" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span> Настройки</button>
+        <button class="workspace-link" data-view="servers" type="button"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg><span class="nav-label">Серверы</span></button>
+        <button class="workspace-link" data-view="commands" type="button"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 5 6-5 6m8 0h8"/></svg><span class="nav-label">Консоль</span></button>
+        <button class="workspace-link" data-view="overview" type="button"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v17h17M7 14l4-5 4 3 6-8"/></svg><span class="nav-label">Метрики</span></button>
+        <button class="workspace-link" data-view="extras" type="button"><svg class="ui-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span class="nav-label">Дополнительно</span></button>
       </nav>
+      <div class="sidebar-bottom">
+        <p id="sessionIdentity" class="session-identity"></p>
+        <div class="hub-indicator"><span class="pulse-dot"></span><span>Центр мониторинга<br><small>Подключён</small></span></div>
+        <p><a class="text-button" href="legal.html">О программе</a></p>
+        <button id="logoutButton" class="text-button" type="button">Выйти</button>
+      </div>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div><p id="viewEyebrow" class="eyebrow">Выбранный сервер</p><h1 id="viewTitle">Обзор</h1></div>
+        <label id="workspaceServerPicker" class="workspace-server-picker" for="workspaceServerSelect" hidden>Сервер <select id="workspaceServerSelect" aria-label="Выбранный сервер"></select></label>
+        <div class="topbar-actions"><button class="secondary-button install-open" data-install-open type="button">Сделать приложением</button><label class="theme-picker theme-picker-top" for="topThemeSelect">Тема <select id="topThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><span id="refreshTime" class="refresh-time"></span><button id="refreshButton" class="icon-button" title="Обновить" aria-label="Обновить"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
+      </header>
+
+      <div id="globalError" class="banner-error" role="alert" hidden></div>
+      <p id="sshLandingNotice" class="access-notice" role="status" hidden></p>
+      <p id="accessNotice" class="access-notice" role="status" hidden></p>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg></div>
+        <h2>Добавьте первый сервер</h2>
+        <p>Создайте сервер здесь, затем установите агент SovaGrid на Linux-сервер, чтобы получать метрики и оповещения.</p>
+        <button id="emptyAddButton" data-global-admin-only class="primary-button" type="button">Добавить сервер</button>
+      </div>
+
+      <main id="serversView" data-view-panel="servers" hidden>
       <div class="sidebar-heading">Серверы <span id="serverCount">0</span></div>
       <div id="serverFilters" class="server-filters" hidden>
         <input id="serverSearch" type="search" aria-label="Поиск серверов по имени или ID" placeholder="Имя или ID сервера" autocomplete="off" spellcheck="false" aria-controls="serverList">
@@ -270,30 +297,45 @@
       </div>
       <nav id="serverList" class="server-list" aria-label="Серверы"></nav>
       <button id="addServerButton" data-global-admin-only class="add-server-button" type="button" aria-label="Добавить сервер"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> <span class="add-server-label">Добавить сервер</span></button>
-      <div class="sidebar-bottom">
-        <p id="sessionIdentity" class="session-identity"></p>
-        <div class="hub-indicator"><span class="pulse-dot"></span><span>Центр мониторинга<br><small>Подключён</small></span></div>
-        <p><a class="text-button" href="legal.html">О программе</a></p>
-        <button id="logoutButton" class="text-button" type="button">Выйти</button>
-      </div>
-    </aside>
-
-    <div class="main-column">
-      <header class="topbar">
-        <div><p id="viewEyebrow" class="eyebrow">Выбранный сервер</p><h1 id="viewTitle">Обзор</h1></div>
-        <div class="topbar-actions"><button class="secondary-button install-open" data-install-open type="button">Сделать приложением</button><label class="theme-picker theme-picker-top" for="topThemeSelect">Тема <select id="topThemeSelect" data-theme-select><option value="system">Как в системе</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><span id="refreshTime" class="refresh-time"></span><button id="refreshButton" class="icon-button" title="Обновить" aria-label="Обновить"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button></div>
-      </header>
-
-      <div id="globalError" class="banner-error" role="alert" hidden></div>
-      <p id="sshLandingNotice" class="access-notice" role="status" hidden></p>
-      <p id="accessNotice" class="access-notice" role="status" hidden></p>
-
-      <div id="emptyState" class="empty-state" hidden>
-        <div class="empty-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M12 6.5h5M12 17.5h5"/></svg></div>
-        <h2>Добавьте первый сервер</h2>
-        <p>Создайте сервер здесь, затем установите агент SovaGrid на Linux-сервер, чтобы получать метрики и оповещения.</p>
-        <button id="emptyAddButton" data-global-admin-only class="primary-button" type="button">Добавить сервер</button>
-      </div>
+      </main>
+      <main id="extrasView" data-view-panel="extras" hidden>
+        <div class="extra-tools-list">
+          <button id="extrasInstallButton" class="workspace-link" data-install-open type="button">Добавить на экран устройства</button>
+          <button class="workspace-link" data-view="details" type="button">Диагностика сервера</button>
+          <button class="workspace-link" data-view="start" type="button">Начало</button>
+          <button class="workspace-link" data-view="journal" type="button">Логи</button>
+          <button class="workspace-link" data-view="files" type="button">Файлы</button>
+          <button class="workspace-link" data-view="incidents" type="button">События <span id="navIncidentCount" class="nav-count">0</span></button>
+          <button class="workspace-link" data-view="vpn" type="button">VPN</button>
+          <button class="workspace-link" data-view="telegram" type="button">Telegram</button>
+          <button class="workspace-link" data-view="audit" type="button">Журнал</button>
+          <button class="workspace-link" data-view="settings" type="button">Настройки</button>
+        </div>
+        <details id="commandTools" class="command-tools" data-admin-only>
+          <summary>Команды и службы</summary>
+          <p id="commandToolsTarget" class="field-help"></p>
+        <div class="operations-grid">
+          <section class="panel command-panel" aria-labelledby="commandHeading">
+            <div class="panel-heading"><div><p class="eyebrow">Управление</p><h2 id="commandHeading">Одноразовая команда</h2></div></div>
+            <div class="permission-row"><div><strong id="commandPermissionTitle">Команды отключены</strong><p id="commandPermissionDescription">Для запуска нужен допуск в Hub и в локальной конфигурации агента.</p></div><button id="commandPermissionButton" class="secondary-button" type="button">Разрешить в Hub</button></div>
+            <p class="field-help"><button id="commandAgentFeaturesButton" class="secondary-button" type="button" data-agent-features-entry data-global-admin-only hidden>Настроить Agent по SSH</button></p>
+            <form id="commandForm"><label for="commandInput">Команда на выбранном сервере</label><textarea id="commandInput" rows="4" maxlength="2048" spellcheck="false" placeholder="Например: uptime" required></textarea><p class="field-help">Отдельный запуск без сохранения текущей папки. До 15 секунд и 8 КБ вывода; без интерактивного ввода.</p><p id="commandError" class="form-error" role="alert" hidden></p><button id="prepareCommandButton" class="primary-button" type="submit">Проверить и запустить <span aria-hidden="true">→</span></button></form>
+          </section>
+          <section class="panel quick-panel" aria-labelledby="quickHeading"><div class="panel-heading"><div><p class="eyebrow">Готовые проверки</p><h2 id="quickHeading">Диагностика</h2></div></div><p>Выберите проверку, затем подтвердите её перед выполнением.</p><div class="quick-command-list"><button type="button" data-command="uptime">Время работы <span>uptime</span></button><button type="button" data-command="df -h">Место на дисках <span>df -h</span></button><button type="button" data-command="free -h">Память <span>free -h</span></button><button type="button" data-command="systemctl --failed --no-pager">Сбойные службы <span>systemctl --failed</span></button><button type="button" data-command="ps -eo pid,stat,%cpu,%mem,comm --sort=-%cpu | head -n 16">Активные процессы <span>ps -eo …</span></button></div></section>
+        </div>
+        <section class="panel jobs-panel action-control-panel" aria-labelledby="serviceControlHeading">
+          <div class="panel-heading"><div><p class="eyebrow">Отдельные разрешения</p><h2 id="serviceControlHeading">Системные службы</h2></div><span id="serviceControlBadge" class="status-badge waiting">Не проверено</span></div>
+          <p class="panel-intro">Проверьте службу, затем выберите действие. Локальный Agent должен отдельно разрешать эту службу и каждое действие через root-брокер.</p>
+          <form id="serviceControlForm" class="vpn-control-form"><label for="serviceControlUnit">Имя службы systemd</label><input id="serviceControlUnit" list="serviceControlSuggestions" maxlength="96" placeholder="nginx.service" autocomplete="off" spellcheck="false" required><datalist id="serviceControlSuggestions"></datalist><button id="serviceControlCheck" type="submit" class="secondary-button">Проверить состояние</button></form>
+          <p id="serviceControlStatus" class="field-help" role="status">Служба ещё не проверена.</p>
+          <p id="serviceControlPolicyHint" class="field-help" hidden>Эта служба связана с доступом к хосту, сетью или SovaGrid. Здесь можно проверить её состояние; запуск, остановка и перезапуск защищены.</p>
+          <div class="user-actions"><button id="serviceControlStart" type="button" class="secondary-button" disabled>Запустить</button><button id="serviceControlStop" type="button" class="secondary-button" disabled>Остановить</button><button id="serviceControlRestart" type="button" class="secondary-button" disabled>Перезапустить</button></div>
+          <p id="serviceControlError" class="form-error" role="alert" hidden></p>
+          <p class="field-help">Перед каждым изменением состояние должно быть успешно проверено за последние 90 секунд. После тайм-аута действие может уже выполниться: сначала проверьте состояние ещё раз.</p>
+        </section>
+        <section class="panel jobs-panel" aria-labelledby="jobsHeading"><div class="panel-heading"><div><p class="eyebrow">История запусков</p><h2 id="jobsHeading">Задания</h2></div><span id="jobsCount" class="count-pill">0</span></div><div id="jobsList" class="jobs-list"></div></section>
+        </details>
+      </main>
 
       <main id="startView" data-view-panel="start" hidden>
         <section class="hero-card start-hero" aria-labelledby="startHeading">
@@ -309,7 +351,7 @@
           <section class="panel start-card" aria-labelledby="startServersHeading"><div class="start-card-heading"><h3 id="startServersHeading">Linux-серверы</h3><span id="startServersBadge" class="status-badge waiting">Нет серверов</span></div><p id="startServersText">Добавьте сервер и дождитесь первого отчёта Agent.</p><button id="startServersAction" class="secondary-button" type="button" data-start-action="add">Добавить сервер</button></section>
           <section class="panel start-card" aria-labelledby="startTelegramHeading"><div class="start-card-heading"><h3 id="startTelegramHeading">Telegram</h3><span id="startTelegramBadge" class="status-badge waiting">Проверяем</span></div><p id="startTelegramText">Вставьте токен BotFather в разделе Telegram, затем выдайте людям роли.</p><button class="secondary-button" type="button" data-start-action="telegram">Настроить бота</button></section>
           <section class="panel start-card" aria-labelledby="startMonitoringHeading"><div class="start-card-heading"><h3 id="startMonitoringHeading">Мониторинг</h3><span id="startMonitoringBadge" class="status-badge waiting">Ожидает Agent</span></div><p id="startMonitoringText">Метрики и тревоги появятся после первого отчёта сервера. Пороги можно менять в настройках.</p><button class="secondary-button" type="button" data-start-action="settings">Настроить пороги</button> <button id="startMonitoringWizard" class="secondary-button" type="button" data-global-admin-only hidden>Настроить Prometheus</button></section>
-          <section class="panel start-card" aria-labelledby="startCommandsHeading"><div class="start-card-heading"><h3 id="startCommandsHeading">Команды и терминал</h3><span id="startCommandsBadge" class="status-badge waiting">Проверка доступа</span></div><p id="startCommandsText">Нужны разрешение команд в Hub и локальное разрешение на Agent. Терминал включается отдельно.</p><button class="secondary-button" type="button" data-start-action="commands">Открыть команды</button></section>
+          <section class="panel start-card" aria-labelledby="startCommandsHeading"><div class="start-card-heading"><h3 id="startCommandsHeading">Терминал</h3><span id="startCommandsBadge" class="status-badge waiting">Проверка доступа</span></div><p id="startCommandsText">Откройте консоль выбранного сервера и вводите команды.</p><button class="secondary-button" type="button" data-start-action="commands">Открыть терминал</button></section>
           <section class="panel start-card" aria-labelledby="startFilesHeading"><div class="start-card-heading"><h3 id="startFilesHeading">Файлы</h3><span id="startFilesBadge" class="status-badge waiting">Проверьте доступ</span></div><p id="startFilesText">Agent показывает только явно разрешённые каталоги: текстовый редактор и двоичные файлы до 4 МБ.</p><button class="secondary-button" type="button" data-start-action="files">Открыть файлы</button></section>
           <section class="panel start-card" aria-labelledby="startVpnHeading"><div class="start-card-heading"><h3 id="startVpnHeading">VPN и Amnezia</h3><span id="startVpnBadge" class="status-badge waiting">Проверьте раздел</span></div><p id="startVpnText">В разделе VPN можно подключить существующий AmneziaWG или WireGuard на хосте панели и управлять профилями после отдельной проверки.</p><button class="secondary-button" type="button" data-start-action="vpn">Открыть VPN</button></section>
         </div>
@@ -365,6 +407,9 @@
           </section>
         </div>
 
+      </main>
+
+      <main id="detailsView" data-view-panel="details" hidden>
         <section class="panel advanced-panel" aria-labelledby="advancedHeading">
           <div class="panel-heading"><div><p class="eyebrow">Диагностика</p><h2 id="advancedHeading">Подробные показатели</h2></div></div>
           <div class="advanced-overview">
@@ -524,49 +569,46 @@
       </main>
 
       <main id="commandsView" data-view-panel="commands" hidden>
-        <section class="hero-card operations-hero"><div><div class="hero-kicker"><span class="section-tag">Операции</span><span id="commandServerStatus" class="status-badge">—</span></div><h2 id="commandServerName">—</h2><p>Команды ставятся в очередь и выполняются агентом от пользователя <code>sovagrid</code> без прав root.</p></div></section>
         <section class="panel terminal-panel" aria-labelledby="terminalHeading">
-          <div class="panel-heading"><div><p class="eyebrow">Интерактивная сессия</p><h2 id="terminalHeading">Терминал</h2></div><span id="terminalStatusBadge" class="status-badge waiting">Отключён</span></div>
-          <div class="terminal-tab-bar"><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div><button id="terminalAddTabButton" class="terminal-add-tab" type="button" aria-label="Добавить вкладку терминала" title="Открыть вкладку для выбранного сервера">+ Вкладка</button></div>
-          <p id="terminalTarget" class="panel-intro">Выберите сервер и откройте отдельную терминальную сессию.</p>
+          <div class="panel-heading terminal-heading">
+            <h2 id="terminalHeading"><span id="commandServerName">Выберите сервер</span></h2>
+            <span id="terminalStatusBadge" class="status-badge waiting">Отключён</span>
+            <span id="commandServerStatus" hidden>—</span>
+          </div>
+          <div id="terminalTabBar" class="terminal-tab-bar" hidden><div id="terminalTabs" class="terminal-tabs" role="tablist" aria-label="Сессии терминала"></div></div>
+          <p id="terminalCapacityNote" class="field-help" role="status" hidden>Открыты четыре терминала. Чтобы подключить другой сервер, закройте одну из вкладок.</p>
+          <p id="terminalTarget" class="terminal-session-note">Выберите сервер</p>
           <div id="terminalSetup" class="terminal-setup" hidden>
             <p id="terminalSetupStatus" role="status"></p>
-            <button id="terminalAgentFeaturesButton" class="secondary-button" type="button" hidden>Настроить терминал</button>
+            <button id="terminalEnableButton" class="primary-button" type="button" hidden>Разрешить доступ</button>
+            <button id="terminalAgentFeaturesButton" class="secondary-button" type="button" hidden>Настроить на сервере</button>
           </div>
-          <div class="terminal-controls"><button id="terminalStartButton" class="primary-button" type="button">Открыть терминал</button><button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Восстановить связь</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Закрыть сессию</button></div>
+          <div class="terminal-controls">
+            <button id="terminalStartButton" class="primary-button" type="button">Подключиться</button>
+            <button id="terminalReconnectButton" class="secondary-button" type="button" hidden>Подключиться снова</button>
+            <details class="terminal-session-options">
+              <summary>Сессия</summary>
+              <div><button id="terminalSshButton" class="secondary-button" type="button">Войти по SSH</button><button id="terminalAddTabButton" class="secondary-button" type="button">Новая вкладка</button><button id="terminalCloseButton" class="secondary-button" type="button" hidden>Отключиться</button></div>
+            </details>
+          </div>
           <p id="terminalError" class="form-error" role="alert" hidden></p>
-          <div id="terminalScreen" class="terminal-screen" role="tabpanel" aria-label="Интерактивный терминал выбранного сервера"></div>
-          <form id="terminalInputForm" class="terminal-line-form" autocomplete="off">
-            <label for="terminalInput">Ввод с телефона</label>
-            <div class="terminal-line-controls"><input id="terminalInput" type="text" maxlength="2048" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="send" placeholder="Введите или вставьте одну строку" aria-describedby="terminalInputHelp terminalInputError" disabled><button id="terminalInputVisibility" class="secondary-button" type="button" aria-label="Скрыть ввод" aria-pressed="false" disabled>Скрыть</button><button id="terminalInputSend" class="primary-button" type="submit" disabled>Отправить ↵</button></div>
-            <p id="terminalInputHelp" class="field-help">Строка отправится после нажатия кнопки вместе с Enter. Для пароля можно скрыть ввод. Поле очищается сразу после отправки и не сохраняется.</p>
+          <div id="terminalScreen" class="terminal-screen" role="tabpanel" aria-label="Консоль выбранного сервера"></div>
+          <form id="terminalInputForm" class="terminal-line-form" autocomplete="off" aria-label="Ввод команды">
+            <label for="terminalInput">Команда</label>
+            <div class="terminal-line-controls"><input id="terminalInput" type="text" maxlength="2048" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="send" placeholder="Введите команду" aria-describedby="terminalInputHelp terminalInputError" disabled><button id="terminalInputVisibility" class="secondary-button" type="button" aria-label="Скрыть ввод" aria-pressed="false" disabled>Скрыть</button><button id="terminalInputSend" class="primary-button" type="submit" disabled>Ввод ↵</button></div>
+            <p id="terminalInputHelp" class="field-help">Enter отправляет строку в эту сессию</p>
             <p id="terminalInputError" class="form-error" role="alert" hidden></p>
           </form>
-          <div id="terminalKeys" class="terminal-keys" role="group" aria-label="Клавиши терминала">
-            <button type="button" data-terminal-key="focus">Клавиатура</button><button type="button" data-terminal-key="esc">Esc</button><button type="button" data-terminal-key="tab">Tab</button><button type="button" data-terminal-key="ctrl-c">Ctrl+C</button><button type="button" data-terminal-key="ctrl-d">Ctrl+D</button><button type="button" data-terminal-key="ctrl-z">Ctrl+Z</button><button type="button" data-terminal-key="ctrl-l">Ctrl+L</button><button type="button" data-terminal-key="up">↑</button><button type="button" data-terminal-key="down">↓</button><button type="button" data-terminal-key="left">←</button><button type="button" data-terminal-key="right">→</button><button type="button" data-terminal-key="home">Home</button><button type="button" data-terminal-key="end">End</button><button type="button" data-terminal-key="pageup">PgUp</button><button type="button" data-terminal-key="pagedown">PgDn</button><button type="button" data-terminal-key="enter">Enter</button>
+          <div id="terminalKeys" class="terminal-keyboard">
+            <div class="terminal-keys" role="group" aria-label="Основные клавиши терминала"><button type="button" data-terminal-key="ctrl-c">Ctrl+C</button><button type="button" data-terminal-key="tab">Tab</button><button type="button" data-terminal-key="up" aria-label="Предыдущая команда">↑</button><button type="button" data-terminal-key="down" aria-label="Следующая команда">↓</button></div>
+            <details class="terminal-more-keys">
+              <summary>Ещё клавиши</summary>
+              <div class="terminal-keys" role="group" aria-label="Дополнительные клавиши терминала"><button type="button" data-terminal-key="focus">Клавиатура</button><button type="button" data-terminal-key="esc">Esc</button><button type="button" data-terminal-key="ctrl-d">Ctrl+D</button><button type="button" data-terminal-key="ctrl-z">Ctrl+Z</button><button type="button" data-terminal-key="ctrl-l">Ctrl+L</button><button type="button" data-terminal-key="left">←</button><button type="button" data-terminal-key="right">→</button><button type="button" data-terminal-key="home">Home</button><button type="button" data-terminal-key="end">End</button><button type="button" data-terminal-key="pageup">PgUp</button><button type="button" data-terminal-key="pagedown">PgDn</button><button type="button" data-terminal-key="enter">Enter</button></div>
+            </details>
           </div>
-          <p id="terminalHelp" class="field-help">До четырёх вкладок и одна сессия на сервер. Вкладки работают независимо. Незавершённый ввод хранится только пока открыта эта страница; при переходе к другой вкладке строка ввода на телефоне очищается. Закройте сессию, чтобы очистить её экран.</p>
+          <p id="terminalHelp" class="field-help">Можно вводить прямо в терминал. Папка и история сохраняются до закрытия сессии.</p>
         </section>
-        <div class="operations-grid">
-          <section class="panel command-panel" aria-labelledby="commandHeading">
-            <div class="panel-heading"><div><p class="eyebrow">Управление</p><h2 id="commandHeading">Выполнить команду</h2></div></div>
-            <div class="permission-row"><div><strong id="commandPermissionTitle">Команды отключены</strong><p id="commandPermissionDescription">Для запуска нужен допуск в Hub и в локальной конфигурации агента.</p></div><button id="commandPermissionButton" class="secondary-button" type="button">Разрешить в Hub</button></div>
-            <p class="field-help"><button id="commandAgentFeaturesButton" class="secondary-button" type="button" data-agent-features-entry data-global-admin-only hidden>Настроить Agent по SSH</button></p>
-            <form id="commandForm"><label for="commandInput">Команда на выбранном сервере</label><textarea id="commandInput" rows="4" maxlength="2048" spellcheck="false" placeholder="Например: uptime" required></textarea><p class="field-help">До 2048 байт, 15 секунд выполнения и 8 КБ вывода. Интерактивные программы и sudo здесь не поддерживаются.</p><p id="commandError" class="form-error" role="alert" hidden></p><button id="prepareCommandButton" class="primary-button" type="submit">Проверить и запустить <span aria-hidden="true">→</span></button></form>
-          </section>
-          <section class="panel quick-panel" aria-labelledby="quickHeading"><div class="panel-heading"><div><p class="eyebrow">Готовые проверки</p><h2 id="quickHeading">Диагностика</h2></div></div><p>Выберите проверку, затем подтвердите её перед выполнением.</p><div class="quick-command-list"><button type="button" data-command="uptime">Время работы <span>uptime</span></button><button type="button" data-command="df -h">Место на дисках <span>df -h</span></button><button type="button" data-command="free -h">Память <span>free -h</span></button><button type="button" data-command="systemctl --failed --no-pager">Сбойные службы <span>systemctl --failed</span></button><button type="button" data-command="ps -eo pid,stat,%cpu,%mem,comm --sort=-%cpu | head -n 16">Активные процессы <span>ps -eo …</span></button></div></section>
-        </div>
-        <section class="panel jobs-panel action-control-panel" aria-labelledby="serviceControlHeading">
-          <div class="panel-heading"><div><p class="eyebrow">Отдельные разрешения</p><h2 id="serviceControlHeading">Системные службы</h2></div><span id="serviceControlBadge" class="status-badge waiting">Не проверено</span></div>
-          <p class="panel-intro">Проверьте службу, затем выберите действие. Локальный Agent должен отдельно разрешать эту службу и каждое действие через root-брокер.</p>
-          <form id="serviceControlForm" class="vpn-control-form"><label for="serviceControlUnit">Имя службы systemd</label><input id="serviceControlUnit" list="serviceControlSuggestions" maxlength="96" placeholder="nginx.service" autocomplete="off" spellcheck="false" required><datalist id="serviceControlSuggestions"></datalist><button id="serviceControlCheck" type="submit" class="secondary-button">Проверить состояние</button></form>
-          <p id="serviceControlStatus" class="field-help" role="status">Служба ещё не проверена.</p>
-          <p id="serviceControlPolicyHint" class="field-help" hidden>Эта служба связана с доступом к хосту, сетью или SovaGrid. Здесь можно проверить её состояние; запуск, остановка и перезапуск защищены.</p>
-          <div class="user-actions"><button id="serviceControlStart" type="button" class="secondary-button" disabled>Запустить</button><button id="serviceControlStop" type="button" class="secondary-button" disabled>Остановить</button><button id="serviceControlRestart" type="button" class="secondary-button" disabled>Перезапустить</button></div>
-          <p id="serviceControlError" class="form-error" role="alert" hidden></p>
-          <p class="field-help">Перед каждым изменением состояние должно быть успешно проверено за последние 90 секунд. После тайм-аута действие может уже выполниться: сначала проверьте состояние ещё раз.</p>
-        </section>
-        <section class="panel jobs-panel" aria-labelledby="jobsHeading"><div class="panel-heading"><div><p class="eyebrow">История запусков</p><h2 id="jobsHeading">Задания</h2></div><span id="jobsCount" class="count-pill">0</span></div><div id="jobsList" class="jobs-list"></div></section>
+
       </main>
 
       <main id="filesView" data-view-panel="files" hidden>

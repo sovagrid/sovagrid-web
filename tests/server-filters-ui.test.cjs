@@ -17,14 +17,14 @@ function harness() {
       addEventListener(event, listener) { listeners.set(event, listener); },
       dispatch(event) { listeners.get(event)(); },
       append(...children) { this.children.push(...children); },
-      replaceChildren() { this.children = []; },
+      replaceChildren(...children) { this.children = children; },
       setAttribute(name, value) { this.attributes[name] = value; },
       focus() { this.focused = true; },
     };
   }
 
   const ids = ['serverList', 'serverCount', 'serverFilters', 'serverSearch',
-    'serverStatusFilter', 'serverFilterStatus', 'serverFiltersClear'];
+    'serverStatusFilter', 'serverFilterStatus', 'serverFiltersClear', 'workspaceServerSelect'];
   const elements = Object.fromEntries(ids.map((id) => [id, element()]));
   elements.serverStatusFilter.value = 'all';
   const state = { servers: [], selectedId: null, firstLoad: true };
@@ -34,6 +34,7 @@ function harness() {
   });
   vm.runInContext(fleet, context);
   context.bindServerFilters();
+  context.bindServerPicker();
   const visibleNames = () => elements.serverList.children.map((button) => button.children[1].textContent);
   return { ...elements, state, context, visibleNames };
 }
@@ -104,4 +105,48 @@ test('session reset clears filters and empty fleets are distinct from empty resu
   assert.equal(ui.serverStatusFilter.value, 'all');
   assert.equal(ui.serverFilterStatus.textContent, '');
   assert.equal(ui.serverFilters.hidden, true);
+});
+
+test('the header picker keeps the selected server while filters hide it and follows refreshed names', () => {
+  const ui = harness();
+  const servers = [
+    { id: 'a', name: 'Основной', online: true },
+    { id: 'b', name: 'Резерв', online: false },
+  ];
+  Object.assign(ui.state, { servers, selectedId: 'b', firstLoad: false });
+  ui.context.renderSidebar();
+  const picker = ui.workspaceServerSelect;
+  assert.equal(picker.value, 'b');
+  assert.equal(picker.disabled, false);
+  assert.deepEqual(picker.children.map((option) => option.textContent), ['Основной', 'Резерв']);
+  const options = picker.children;
+
+  ui.serverSearch.value = 'Основной';
+  ui.serverSearch.dispatch('input');
+  assert.deepEqual(ui.visibleNames(), ['Основной']);
+  assert.equal(picker.value, 'b');
+  assert.equal(picker.children, options, 'filtering must not rebuild the open server picker');
+
+  servers[1].name = 'Новый резерв';
+  ui.context.renderSidebar();
+  assert.equal(picker.children[1].textContent, 'Новый резерв');
+  assert.equal(picker.value, 'b');
+
+  const selections = [];
+  ui.context.selectSidebarServer = (server) => selections.push(server);
+  picker.value = 'a';
+  picker.dispatch('change');
+  assert.deepEqual(selections, [servers[0]]);
+  assert.equal(picker.value, 'b', 'a rejected switch must keep the actual command target visible');
+  picker.value = 'removed';
+  picker.dispatch('change');
+  assert.deepEqual(selections, [servers[0]], 'an unavailable option must not select a different server');
+  assert.equal(picker.value, 'b');
+
+  ui.state.servers = [];
+  ui.state.selectedId = null;
+  ui.context.renderSidebar();
+  assert.equal(picker.children.length, 0);
+  assert.equal(picker.value, '');
+  assert.equal(picker.disabled, true);
 });

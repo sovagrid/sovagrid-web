@@ -13,9 +13,9 @@ function harness() {
     if (!elements.has(id)) {
       const listeners = new Map();
       elements.set(id, {
-        textContent: '', value: '', hidden: false, disabled: false, open: false, listeners,
+        textContent: '', value: '', hidden: false, disabled: false, open: false, children: [], listeners,
         addEventListener(name, handler) { listeners.set(name, handler); },
-        setAttribute() {}, replaceChildren() {},
+        setAttribute() {}, replaceChildren(...children) { this.children = children; },
         showModal() { this.open = true; },
         close() { this.open = false; listeners.get('close')?.({}); },
       });

@@ -1,0 +1,118 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+/* Grouped forms and navigation inspired by native iOS settings. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --sg-page: #f2f2f7;
+  --sg-text: #000000;
+  --sg-surface: #ffffff;
+  --sg-surface-soft: #f2f2f7;
+  --sg-surface-raised: #e5e5ea;
+  --sg-sidebar: #f2f2f7;
+  --sg-input: #f2f2f7;
+  --sg-border: #d1d1d6;
+  --sg-border-strong: #b7b7bd;
+  --sg-muted: #636366;
+  --sg-muted-soft: #8e8e93;
+  --sg-accent: #0066cc;
+  --sg-accent-bright: #005bb5;
+  --sg-accent-bg: #e9f2ff;
+  --sg-accent-border: #99c5ff;
+  --sg-on-accent: #ffffff;
+  --sg-primary: #0066cc;
+  --sg-primary-hover: #005bb5;
+  --sg-on-primary: #ffffff;
+  --sg-positive: #248a3d;
+  --sg-positive-bg: #edf8ef;
+  --sg-hero-start: #ffffff;
+  --sg-hero-end: #ffffff;
+  --sg-code-bg: #f2f2f7;
+  --sg-terminal-bg: #ffffff;
+  --sg-error: #c52d25;
+  --sg-error-bg: #fff0ef;
+  --sg-warn-bg: #fff7e6;
+  --sg-warn-text: #82520b;
+  --sg-brand: #007aff;
+  --sg-brand-eye: #ffffff;
+  --sg-login-bg: #ffffff;
+  --sg-login-border: #d1d1d6;
+  --sg-offline-bg: #fff0ef;
+  --sg-offline-text: #c52d25;
+  --sg-modal-shadow: transparent;
+  --sg-modal-backdrop: #00000066;
+  --sg-metric-feature: #f2f2f7;
+  --sg-panel-shadow: transparent;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --sg-page: #000000;
+  --sg-text: #ffffff;
+  --sg-surface: #1c1c1e;
+  --sg-surface-soft: #2c2c2e;
+  --sg-surface-raised: #3a3a3c;
+  --sg-sidebar: #000000;
+  --sg-input: #2c2c2e;
+  --sg-border: #38383a;
+  --sg-border-strong: #636366;
+  --sg-muted: #b7b7bd;
+  --sg-muted-soft: #98989f;
+  --sg-accent: #64a7ff;
+  --sg-accent-bright: #8ebfff;
+  --sg-accent-bg: #182b47;
+  --sg-accent-border: #365d8a;
+  --sg-on-accent: #000000;
+  --sg-primary: #64a7ff;
+  --sg-primary-hover: #8ebfff;
+  --sg-on-primary: #000000;
+  --sg-positive: #6ddb8a;
+  --sg-positive-bg: #183522;
+  --sg-hero-start: #1c1c1e;
+  --sg-hero-end: #1c1c1e;
+  --sg-code-bg: #2c2c2e;
+  --sg-terminal-bg: #1c1c1e;
+  --sg-error: #ff9a94;
+  --sg-error-bg: #442725;
+  --sg-warn-bg: #3e3524;
+  --sg-warn-text: #f1ce96;
+  --sg-brand: #64a7ff;
+  --sg-brand-eye: #000000;
+  --sg-login-bg: #1c1c1e;
+  --sg-login-border: #38383a;
+  --sg-offline-bg: #442725;
+  --sg-offline-text: #ff9a94;
+  --sg-modal-backdrop: #00000088;
+  --sg-metric-feature: #2c2c2e;
+}
+
+/* The old sidebar and hero must inherit the current theme. */
+.sidebar,
+.hero-card {
+  --sg-text: inherit;
+  --sg-muted: inherit;
+  --sg-muted-soft: inherit;
+  --sg-surface: inherit;
+  --sg-surface-soft: inherit;
+  --sg-surface-raised: inherit;
+  --sg-border: inherit;
+  --sg-border-strong: inherit;
+  --sg-accent: inherit;
+  --sg-accent-bg: inherit;
+  --sg-accent-border: inherit;
+  --sg-positive: inherit;
+  --sg-positive-bg: inherit;
+  --sg-error: inherit;
+  --sg-brand: inherit;
+  --sg-brand-eye: inherit;
+  --sg-offline-bg: inherit;
+  --sg-offline-text: inherit;
+  --sg-warn-bg: inherit;
+  --sg-warn-text: inherit;
+  color: var(--sg-text);
+}
+
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

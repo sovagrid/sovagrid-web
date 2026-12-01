@@ -96,6 +96,141 @@ test('independent PTY permission takes precedence over the command permission', 
   assert.match(element('terminalSetupStatus').textContent, /не удалось прочитать/i);
 });
 
+test('opening the terminal connects once and returning keeps the same shell', async () => {
+  const { context, state, terminal, setFetchHook, element } = harness();
+  const waiting = deferred();
+  let starts = 0;
+  setFetchHook((url, options) => {
+    if (options.method === 'POST' && url.endsWith('/sessions')) {
+      starts++;
+      return Promise.resolve(response(201, { session: { id: 'persistent', server_id: 'server-A', state: 'active' } }));
+    }
+    if (url.includes('/events?')) return waiting.promise;
+    if (options.method === 'DELETE') return Promise.resolve(response(200, { closed: true }));
+    throw new Error(`unexpected ${url}`);
+  });
+  context.openSelectedTerminal();
+  context.openSelectedTerminal();
+  await until(() => terminal.sessionId === 'persistent');
+  assert.equal(starts, 1);
+  assert.equal(element('terminalTabBar').hidden, true);
+  state.view = 'overview';
+  context.openSelectedTerminal();
+  state.view = 'commands';
+  context.openSelectedTerminal();
+  assert.equal(starts, 1);
+  assert.equal(element('terminalSetup').hidden, true);
+  await context.closeTerminal();
+  context.renderTerminalControls();
+  assert.equal(starts, 1, 'a normal refresh must not reopen an explicitly closed shell');
+  waiting.resolve(response(200, { events: [], next_after: 0, state: 'closed' }));
+});
+
+test('selecting another server switches its console without sending input to the old one', async () => {
+  const { context, state, terminal: first, setFetchHook, element } = harness();
+  state.servers.push({ id: 'server-B', name: 'Server B', online: true, remote_commands_enabled: true });
+  const held = [], starts = [], inputs = [];
+  context.refresh = async () => {};
+  setFetchHook((url, options) => {
+    const server = new URL(url).pathname.split('/')[4];
+    if (options.method === 'POST' && url.endsWith('/sessions')) {
+      starts.push(server);
+      return Promise.resolve(response(201, { session: { id: server, server_id: server, state: 'active' } }));
+    }
+    if (url.includes('/events?')) { const wait = deferred(); held.push(wait); return wait.promise; }
+    if (url.endsWith('/input')) {
+      inputs.push(server);
+      return Promise.resolve(response(202, { accepted: true, next_seq: JSON.parse(options.body).seq }));
+    }
+    if (options.method === 'DELETE') return Promise.resolve(response(200, { closed: true }));
+    throw new Error(`unexpected ${url}`);
+  });
+  context.openSelectedTerminal();
+  await until(() => first.sessionId === 'server-A');
+  context.selectSidebarServer(state.servers[1]);
+  const second = vm.runInContext('terminalClient', context);
+  await until(() => second.sessionId === 'server-B');
+  assert.equal(element('terminalTabBar').hidden, false);
+  context.queueTerminalInput('pwd\r');
+  context.flushTerminalInput();
+  await until(() => inputs.length === 1);
+  assert.deepEqual(inputs, ['server-B']);
+  context.activateTerminalTab(first);
+  assert.equal(state.selectedId, 'server-A');
+  assert.deepEqual(starts, ['server-A', 'server-B']);
+  context.resetAllTerminals();
+  for (const wait of held) wait.resolve(response(200, { events: [], next_after: 0, state: 'closed' }));
+});
+
+test('enabling legacy access requires consent and uses the existing gate without SSH setup', async () => {
+  const { context, state, terminal, element, setFetchHook } = harness();
+  state.servers[0].remote_commands_enabled = false;
+  context.renderTerminalControls();
+  const calls = [];
+  let consent = false;
+  context.window = { confirm(message) { assert.match(message, /терминал и отдельные команды/); return consent; } };
+  const waiting = deferred();
+  setFetchHook((url, options) => {
+    calls.push({ url, body: JSON.parse(options.body || '{}') });
+    if (url.endsWith('/commands')) return Promise.resolve(response(200, { remote_commands_enabled: true }));
+    if (url.endsWith('/sessions')) return Promise.resolve(response(201, { session: { id: 'enabled', server_id: 'server-A', state: 'active' } }));
+    if (url.includes('/events?')) return waiting.promise;
+    if (options.method === 'DELETE') return Promise.resolve(response(200, { closed: true }));
+    throw new Error(`unexpected ${url}`);
+  });
+  context.refresh = async () => { state.servers[0].remote_commands_enabled = true; context.renderTerminalControls(); };
+  await context.enableTerminalAccess();
+  assert.equal(calls.length, 0);
+  consent = true;
+  await context.enableTerminalAccess();
+  await until(() => terminal.sessionId === 'enabled');
+  assert.deepEqual(calls[0], { url: 'https://hub.example/api/v1/servers/server-A/commands', body: { enabled: true } });
+  assert.equal(calls.some((call) => call.url.includes('browser-ssh')), false);
+  assert.equal(element('terminalEnableButton').hidden, true);
+  await context.closeTerminal();
+  waiting.resolve(response(200, { events: [], next_after: 0, state: 'closed' }));
+});
+
+test('four live shells never block entering the terminal to close an existing tab', () => {
+  const { context, state, terminal, element } = harness();
+  context.refresh = async () => {};
+  state.servers = ['A', 'B', 'C', 'D', 'E'].map((name) => ({
+    id: `server-${name}`, name, online: true, remote_commands_enabled: true,
+  }));
+  terminal.targetServerId = 'server-A';
+  terminal.serverId = 'server-A';
+  terminal.sessionId = 'sid-A';
+  terminal.status = 'active';
+  vm.runInContext(`for (const name of ['B', 'C', 'D']) {
+    const item = newTerminalClient(terminalTabs.nextId++, 'server-' + name);
+    item.serverId = item.targetServerId; item.sessionId = 'sid-' + name; item.status = 'active';
+    terminalTabs.items.push(item);
+  }`, context);
+  state.view = 'overview';
+  state.selectedId = 'server-E';
+  context.setView('commands');
+  assert.equal(state.view, 'commands');
+  assert.equal(state.selectedId, 'server-A', 'the sidebar and visible console must name the same host');
+  assert.equal(element('terminalTabBar').hidden, false);
+  assert.equal(element('terminalCapacityNote').hidden, false);
+  assert.equal(vm.runInContext('terminalTabs.items.length', context), 4);
+  // An externally removed host must not strand the remaining sessions or
+  // dereference its missing server while entering the console.
+  state.servers = state.servers.filter((server) => server.id !== 'server-A');
+  state.view = 'overview';
+  state.selectedId = 'server-E';
+  terminal.status = 'closed';
+  let starts = 0;
+  context.startTerminal = async () => { starts++; };
+  context.setView('commands');
+  assert.equal(state.view, 'commands');
+  assert.equal(state.selectedId, 'server-E');
+  assert.equal(terminal.targetServerId, 'server-E');
+  assert.equal(terminal.sessionId, null);
+  assert.equal(starts, 1);
+  assert.equal(vm.runInContext('terminalTabs.items.length', context), 4);
+});
+
 test('PTY start, byte output, mobile keys, resize, and close follow the exact HTTP contract', async () => {
   const { context, state, terminal, terminals, setFetchHook, element } = harness();
   const waiting = deferred(), sent = [];
@@ -180,6 +315,10 @@ test('phone input sends one explicit line, blocks multiline paste, and clears se
   context.flushTerminalInput();
   await until(() => inputs.length === 1);
   assert.equal(Buffer.from(inputs[0].data, 'base64url').toString(), 'pasted secret\r');
+  context.sendTerminalLine({ preventDefault() {} });
+  context.flushTerminalInput();
+  await until(() => inputs.length === 2);
+  assert.equal(Buffer.from(inputs[1].data, 'base64url').toString(), '\r', 'an empty Enter submits the shell line selected by history');
   let blocked = false;
   context.rejectMultilineTerminalPaste({ clipboardData: { getData: () => 'first\nsecond' },
     preventDefault() { blocked = true; } });
@@ -306,7 +445,8 @@ test('terminal distinguishes an offline Agent from a blocked Hub permission with
   server.online = true;
   server.remote_commands_enabled = false;
   await context.startTerminal();
-  assert.match(element('terminalSetupStatus').textContent, /Hub пока не разрешает операции/);
+  assert.match(element('terminalSetupStatus').textContent, /Доступ к серверу ещё не разрешён/);
+  assert.equal(element('terminalEnableButton').hidden, false);
   assert.equal(requests, 0);
 });
 
@@ -354,7 +494,8 @@ test('two server tabs keep output, input and close operations in their own sessi
   await until(() => first.after === 2);
   assert.equal(Buffer.concat(terminals[0].writes).toString(), 'server-A$ background');
   assert.equal(Buffer.concat(terminals[1].writes).toString(), 'server-B$ ');
-  assert.match(element('terminalTarget').textContent, /Server B/);
+  assert.equal(state.selectedId, 'server-B');
+  assert.equal(element('commandServerName').textContent, 'Server B');
   await context.closeTerminalTab(first);
   assert.deepEqual(deletes, ['server-A']);
   assert.equal(terminals[0].disposed, true);
@@ -459,10 +600,10 @@ test('theme changes repaint the live xterm canvas without closing its PTY sessio
     throw new Error(`unexpected path ${url}`);
   });
   await context.startTerminal();
-  assert.equal(terminals[0].options.theme.background, '#111e24');
+  assert.equal(terminals[0].options.theme.background, '#202226');
   context.document.documentElement.dataset.theme = 'light';
   emitWindowEvent('sovagridthemechange');
-  assert.equal(terminals[0].options.theme.background, '#edf3f5');
+  assert.equal(terminals[0].options.theme.background, '#ffffff');
   assert.equal(terminal.sessionId, 'sid-theme');
   assert.equal(terminals[0].disposed, false);
   assert.equal(deletes.length, 0);

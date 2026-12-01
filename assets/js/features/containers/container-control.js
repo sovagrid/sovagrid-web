@@ -85,7 +85,7 @@ function containerActionCan(action, target = containerActionTarget()) {
     snapshot.engines[0].containers.find((item) => item?.id === target.id);
   const proof = client.control;
   return Boolean(target && server && hubCanAdmin(server) && server.online &&
-    server.remote_commands_enabled && state.view === "overview" && !document.hidden && !client.busy &&
+    server.remote_commands_enabled && ["overview", "details"].includes(state.view) && !document.hidden && !client.busy &&
     observed && observed.name === target.name && observed.image === target.image &&
     observed.state === target.state &&
     proof?.source_status === "ok" && proof.engine === "docker" && proof.id === target.id &&
@@ -97,7 +97,7 @@ function containerActionRender() {
   const target = containerActionTarget();
   const server = state.servers.find((item) => String(item.id) === String(containerAction.serverId));
   const allowed = Boolean(target && server && hubCanAdmin(server) && server.online &&
-    server.remote_commands_enabled && state.view === "overview" && !document.hidden);
+    server.remote_commands_enabled && ["overview", "details"].includes(state.view) && !document.hidden);
   $("containerActionTarget").disabled = !allowed || containerAction.busy;
   $("containerActionCheck").disabled = !allowed || containerAction.busy;
   for (const action of Object.keys(CONTAINER_ACTION_LABELS)) {
@@ -159,7 +159,7 @@ globalThis.containerActionRenderInventory = containerActionRenderInventory;
 function containerActionCurrent(generation, serverId, id, token, base) {
   const server = state.servers.find((item) => String(item.id) === String(serverId));
   return containerAction.generation === generation && Boolean(token) &&
-    state.token === token && state.base === base && state.view === "overview" &&
+    state.token === token && state.base === base && ["overview", "details"].includes(state.view) &&
     !document.hidden && String(state.selectedId) === String(serverId) &&
     String(containerAction.serverId) === String(serverId) &&
     $("containerActionTarget").value === id && containerAction.targets.has(id) &&

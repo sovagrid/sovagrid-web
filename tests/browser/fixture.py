@@ -36,7 +36,7 @@ def main():
         server = store.create_server('Ubuntu fixture')
         now = int(time.time())
         for index in range(10):
-            store.ingest(server['id'], {
+            sample = {
                 'collected_at': now - 300 + index * 30,
                 'cpu_percent': 96 if index == 9 else 20 + index * 3,
                 'memory_percent': 42, 'disk_percent': 38,
@@ -47,7 +47,18 @@ def main():
                 'memory_available_bytes': 4 * 1024 ** 3,
                 'disk_total_bytes': 100 * 1024 ** 3,
                 'disk_available_bytes': 62 * 1024 ** 3,
-            }, now=now)
+            }
+            store.ingest(server['id'], sample, now=now)
+        # Model a running Agent throughout a long browser suite. The seeded
+        # host should not turn offline merely because earlier tests take time.
+        heartbeat_stop = threading.Event()
+
+        def keep_online() -> None:
+            while not heartbeat_stop.wait(15):
+                store.ingest(server['id'], {**sample, 'collected_at': int(time.time())})
+
+        heartbeat_thread = threading.Thread(target=keep_online, daemon=True)
+        heartbeat_thread.start()
         # Seed a bounded, synthetic result through the real checks store. No
         # worker runs and no socket is opened to this intentionally invalid host.
         check_id = str(uuid.uuid4())
@@ -156,6 +167,8 @@ def main():
         except KeyboardInterrupt:
             pass
         finally:
+            heartbeat_stop.set()
+            heartbeat_thread.join(timeout=5)
             ui.server_close()
             api.shutdown()
             api.server_close()

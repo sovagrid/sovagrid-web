@@ -45,6 +45,7 @@ function mountMetricPlot(container, data, series, { legend = true, onPoint = nul
     scales: { y: { range: [0, 100] } },
     axes: [
       { ...axis(), space: duration >= 86400 ? 112 : showSeconds ? 64 : 48,
+        splits: () => [...new Set(pixels < 480 ? [first, last] : [first, first + duration / 2, last])],
         values: (_chart, values) => values.map((value) => tickTime.format(new Date(value * 1000))) },
       { ...axis(), size: 46, splits: () => [0, 25, 50, 75, 100],
         values: (_chart, values) => values.map(metricPercent) },

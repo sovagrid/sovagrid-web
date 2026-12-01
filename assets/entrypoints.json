@@ -22,6 +22,8 @@
     "assets/js/features/vpn/sealed-profile.js",
     "assets/js/features/commands/history.js",
     "assets/js/features/terminal/setup.js",
+    "assets/js/features/terminal/view.js",
+    "assets/js/features/terminal/input.js",
     "assets/js/features/terminal/terminal.js",
     "assets/js/features/events/activity.js",
     "assets/js/features/vpn/inventory.js",
@@ -99,5 +101,11 @@
     "assets/css/features/terminal.css",
     "assets/css/features/telemetry.css",
     "assets/css/features/provisioning.css"
+  ],
+  "native.css": [
+    "assets/css/native/theme.css",
+    "assets/css/native/forms.css",
+    "assets/css/native/workspace.css",
+    "assets/css/native/mobile.css"
   ]
 }

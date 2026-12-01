@@ -1,0 +1,161 @@
+/* SPDX-License-Identifier: MIT
+ * Copyright (C) 2026 Jigokuraku01
+ */
+body {
+  background: var(--sg-page);
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+h1, h2, h3, h4 {
+  color: var(--sg-text);
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.eyebrow,
+.section-tag,
+.theme-picker-top,
+.topbar .install-open,
+.login-aside,
+.login-card > .brand-mark,
+.theme-picker-login,
+.install-invite,
+#navToggle {
+  display: none !important;
+}
+
+/* Native-style actions: blue text, one filled primary button. */
+.primary-button,
+.secondary-button,
+.icon-button,
+.add-server-button {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.primary-button {
+  background: var(--sg-primary);
+  color: var(--sg-on-primary);
+}
+
+.secondary-button,
+.icon-button {
+  background: transparent;
+  color: var(--sg-accent);
+}
+
+.secondary-button:hover,
+.icon-button:hover {
+  background: var(--sg-surface-soft);
+  color: var(--sg-accent-bright);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+select, textarea,
+.login-card input,
+.modal input, .modal select, .modal textarea {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--sg-input);
+  color: var(--sg-text);
+  box-shadow: none;
+  font-size: 16px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sg-accent);
+  outline-offset: 2px;
+}
+
+/* Login is one grouped form, with no illustration or installation pitch. */
+.login-layout {
+  display: block;
+  min-height: 100vh;
+  padding: 48px 20px;
+  background: var(--sg-page);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 28px;
+  display: block;
+  border: 0;
+  border-radius: 16px;
+  background: var(--sg-surface);
+}
+
+.login-card h1 {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  margin: 0 0 12px;
+}
+
+.login-intro {
+  font-size: 16px;
+  margin: 0 0 24px;
+  line-height: 1.45;
+}
+
+.login-modes {
+  display: flex;
+  gap: 4px;
+  background: var(--sg-surface-soft);
+  border: 0;
+  border-radius: 10px;
+  padding: 4px;
+  margin-bottom: 24px;
+}
+
+.login-modes button {
+  flex: 1;
+  padding: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.login-modes button[aria-selected="true"] {
+  color: var(--sg-text);
+  background: var(--sg-surface);
+}
+
+.login-card form {
+  gap: 8px;
+}
+
+.login-card label,
+.modal label {
+  font-size: 16px;
+}
+
+.login-card .primary-button {
+  margin-top: 16px;
+}
+
+.login-card input[type="checkbox"],
+.login-card input[type="radio"],
+.modal input[type="checkbox"],
+.modal input[type="radio"] {
+  min-height: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.modal {
+  max-width: min(760px, calc(100vw - 32px));
+}

@@ -56,7 +56,34 @@ function bindServerFilters() {
   });
 }
 
+function bindServerPicker() {
+  $("workspaceServerSelect").addEventListener("change", () => {
+    const server = state.servers.find((item) => String(item.id) === $("workspaceServerSelect").value);
+    if (server) selectSidebarServer(server);
+    $("workspaceServerSelect").value = state.selectedId === null ? "" : String(state.selectedId);
+  });
+}
+
+function renderServerPicker() {
+  const picker = $("workspaceServerSelect");
+  const options = Array.from(picker.children);
+  const changed = options.length !== state.servers.length || state.servers.some((server, index) =>
+    options[index]?.value !== String(server.id) || options[index]?.textContent !== serverDisplayName(server));
+
+  if (changed) {
+    picker.replaceChildren(...state.servers.map((server) => {
+      const option = document.createElement("option");
+      option.value = String(server.id);
+      option.textContent = serverDisplayName(server);
+      return option;
+    }));
+  }
+  picker.value = state.selectedId === null ? "" : String(state.selectedId);
+  picker.disabled = state.servers.length === 0;
+}
+
 function renderSidebar() {
+  renderServerPicker();
   const search = normalizeServerSearch(($("serverSearch")?.value || "").trim());
   const statusFilter = $("serverStatusFilter")?.value || "all";
   const filtered = search !== "" || statusFilter !== "all";

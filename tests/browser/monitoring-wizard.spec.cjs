@@ -96,6 +96,7 @@ test('a new Hub can deploy Prometheus before it has a server to bind', async ({ 
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
+  await openSection(page, 'start');
   await page.locator('#startMonitoringWizard').click();
   const dialog = page.getByRole('dialog', { name: 'Настроить Prometheus' });
   await expect(dialog.locator('#monitoringSourceOptions')).toBeHidden();

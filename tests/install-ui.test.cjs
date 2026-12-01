@@ -142,7 +142,7 @@ test('manifest and icons launch from the permanent route across custom panel pat
   assert.equal(apple.readUInt32BE(16), 180); assert.equal(apple.readUInt32BE(20), 180);
   const html = readWebSource('index.html', 'utf8');
   assert.match(html, /rel="apple-touch-icon"[^>]+\/sovagrid\/monitoring\/icons\/apple-touch-icon.png/);
-  assert.equal((html.match(/data-install-open/g) || []).length, 2);
+  assert.match(html, /id="extrasInstallButton"[^>]+data-install-open/);
   assertPackagedAsset('install.js');
   assertPackagedAsset('install.css');
 });

@@ -2,6 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
+const { openSection } = require('./helpers/navigation.cjs');
 
 const target = 'example.test';
 const fingerprint = `SHA256:${'A'.repeat(43)}`;
@@ -51,6 +52,7 @@ test('SSH wizard requires host-key review and a separate install confirmation', 
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
+  await openSection(page, 'servers');
   await page.locator('#addServerButton').click();
   await page.locator('#serverSetupHost').fill(target);
   await page.locator('#serverSetupInspect').click();
@@ -110,7 +112,6 @@ function chainBrowserFixture() {
 }
 
 async function enterChain(page, baseURL, nodes, recovery) {
-  const { openNavigation } = require('./helpers/navigation.cjs');
   await page.goto('/');
   await page.locator('#hubLoginMode').click();
   await page.locator('#hubUrl').fill(baseURL);
@@ -118,7 +119,7 @@ async function enterChain(page, baseURL, nodes, recovery) {
   await page.locator('#password').fill('fixture-owner-passphrase');
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
-  await openNavigation(page);
+  await openSection(page, 'servers');
   await page.locator('#addServerButton').click();
   if (recovery) {
     await page.locator('#serverSetupRecoverySelect').selectOption(requestId);

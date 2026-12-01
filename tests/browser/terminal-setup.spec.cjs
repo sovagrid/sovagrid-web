@@ -17,28 +17,95 @@ async function loginToFixture(page) {
   return servers[0];
 }
 
-test('a blocked terminal explains the Hub permission and opens the matching SSH setup', async ({ page }) => {
-  const server = await loginToFixture(page);
-
+test('a standard installation offers one access action instead of an SSH setup wizard', async ({ page }) => {
+  await loginToFixture(page);
   await openSection(page, 'commands');
-  await expect(page.locator('#terminalSetupStatus')).toContainText('Hub пока не разрешает операции');
-  await expect(page.locator('#terminalStartButton')).toBeDisabled();
+  await expect(page.locator('#terminalSetupStatus')).toContainText('Доступ к серверу ещё не разрешён');
+  await expect(page.getByRole('button', { name: 'Разрешить доступ' })).toBeVisible();
+  await expect(page.locator('#terminalAgentFeaturesButton')).toBeHidden();
+  await expect(page.locator('#terminalTabBar')).toBeHidden();
+  await expect(page.locator('#commandForm')).toBeHidden();
+  await expect(page.locator('#serviceControlForm')).toBeHidden();
+  await expect(page.locator('#addServerDialog')).toBeHidden();
+});
 
-  await page.route('**/api/v1/agent-management', (route) => route.fulfill({
-    json: { servers: [{ id: server.id, name: server.name }], truncated: false },
-  }));
-  await page.getByRole('button', { name: 'Настроить терминал' }).click();
-  const wizard = page.getByRole('dialog', { name: 'Настроить терминал' });
-  await expect(wizard).toBeVisible();
-  await expect(wizard.locator('#agentFeaturesServer')).toHaveValue(server.id);
-  await expect(wizard.locator('#agentFeaturesServer')).toBeDisabled();
-  await expect(wizard.locator('#agentFeaturesRead')).toBeDisabled();
-  await expect(wizard.locator('#agentFeaturesOptions')).toBeHidden();
+test('one consent connects a persistent console and input uses PTY rather than queued jobs', async ({ page }, testInfo) => {
+  const server = await loginToFixture(page);
+  const input = [];
+  let starts = 0;
+  // Only the PTY transport is synthetic; login and enabling access use the real Hub.
+  await page.route('**/terminal/sessions', (route) => {
+    starts++;
+    return route.fulfill({ status: 201, json: { session: { id: 'browser-pty', server_id: server.id, state: 'active' } } });
+  });
+  await page.route('**/terminal/sessions/browser-pty/events?*', async (route) => {
+    const first = new URL(route.request().url()).searchParams.get('after') === '0';
+    if (!first) await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.fulfill({ json: { events: first ? [{ seq: 1, type: 'output', data: Buffer.from('fixture$ ').toString('base64url') }] : [],
+      next_after: 1, state: 'active' } });
+  });
+  await page.route('**/terminal/sessions/browser-pty/input', (route) => {
+    const body = route.request().postDataJSON();
+    input.push(Buffer.from(body.data, 'base64url').toString());
+    return route.fulfill({ status: 202, json: { accepted: true, next_seq: body.seq } });
+  });
+  await page.route('**/terminal/sessions/browser-pty/resize', (route) =>
+    route.fulfill({ status: 202, json: { accepted: true, next_seq: route.request().postDataJSON().seq } }));
+  await page.route('**/terminal/sessions/browser-pty', (route) => route.fulfill({ json: { closed: true } }));
+  try {
+    await openSection(page, 'commands');
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toContain('терминал и отдельные команды');
+      return dialog.accept();
+    });
+    await page.getByRole('button', { name: 'Разрешить доступ' }).click();
+    await expect(page.locator('#terminalStatusBadge')).toHaveText('Подключён');
+    await expect(page.locator('#terminalSetup')).toBeHidden();
+    async function enterLine(line) {
+      if (testInfo.project.name === 'webkit-phone') {
+        await page.locator('#terminalInput').fill(line);
+        await page.locator('#terminalInput').press('Enter');
+      } else {
+        await page.locator('.xterm-helper-textarea').focus();
+        await page.keyboard.type(line);
+        await page.keyboard.press('Enter');
+      }
+    }
+    await enterLine('cd /tmp');
+    await expect.poll(() => input.join('')).toBe('cd /tmp\r');
+    await enterLine('pwd');
+    await expect.poll(() => input.join('')).toBe('cd /tmp\rpwd\r');
+    await enterLine('');
+    await expect.poll(() => input.join('')).toBe('cd /tmp\rpwd\r\r');
+    await expect(page.locator('#confirmCommandDialog')).toBeHidden();
+    await openSection(page, 'overview');
+    await openSection(page, 'commands');
+    await expect(page.locator('#terminalStatusBadge')).toHaveText('Подключён');
+    expect(starts).toBe(1);
+    await expect(page.locator('#terminalTabBar')).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.locator('#topThemeSelect').selectOption('light', { force: true });
+    await page.screenshot({ path: testInfo.outputPath('console-light.png'), fullPage: true });
+    if (testInfo.project.name === 'webkit-phone') {
+      await page.locator('#topThemeSelect').selectOption('dark', { force: true });
+      await page.screenshot({ path: testInfo.outputPath('console-dark.png'), fullPage: true });
+    }
+  } finally {
+    await page.evaluate(async (id) => {
+      await request(`/api/v1/servers/${encodeURIComponent(id)}/commands`, { method: 'POST', body: JSON.stringify({ enabled: false }) });
+    }, server.id);
+  }
 });
 
 test('the terminal-only wizard shows and applies only the reviewed terminal permission', async ({ page }) => {
   const server = await loginToFixture(page);
   expect(server.terminal_access).toEqual({ enabled: false, mode: 'legacy' });
+  await page.route('**/api/v1/servers', async (route) => {
+    const reply = await route.fetch();
+    const payload = await reply.json();
+    payload.servers[0].terminal_access = { enabled: false, mode: 'explicit' };
+    await route.fulfill({ json: payload });
+  });
   const fingerprint = `SHA256:${'A'.repeat(43)}`;
   const requests = [];
   await page.route('**/api/v1/agent-management', (route) => route.fulfill({
@@ -67,7 +134,7 @@ test('the terminal-only wizard shows and applies only the reviewed terminal perm
   });
 
   await openSection(page, 'commands');
-  await page.getByRole('button', { name: 'Настроить терминал' }).click();
+  await page.getByRole('button', { name: 'Настроить на сервере' }).click();
   const wizard = page.getByRole('dialog', { name: 'Настроить терминал' });
   await wizard.locator('#serverSetupHost').fill('fixture.example');
   await wizard.locator('#serverSetupInspect').click();

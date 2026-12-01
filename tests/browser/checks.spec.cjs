@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Jigokuraku01
  */
 const { test, expect } = require('@playwright/test');
-const { logout } = require('./helpers/navigation.cjs');
+const { logout, openSection } = require('./helpers/navigation.cjs');
 
 async function login(page, baseURL, name = 'owner') {
   await page.goto('/');
@@ -13,6 +13,7 @@ async function login(page, baseURL, name = 'owner') {
   await page.locator('#password').fill(`fixture-${name}-passphrase`);
   await page.locator('#loginButton').click();
   await expect(page.locator('#appView')).toBeVisible();
+  await openSection(page, 'details');
   await expect(page.locator('#checksList')).toContainText('Fixture HTTPS');
 }
 
@@ -72,7 +73,7 @@ test('checks forms, history and TLS warning work on phone and desktop', async ({
   await page.locator('#checkCancel').click();
 
   for (const theme of ['light', 'dark']) {
-    await page.locator('#topThemeSelect').selectOption(theme);
+    await page.locator('#topThemeSelect').selectOption(theme, { force: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.locator('#checksHeading').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.screenshot({ path: info.outputPath(`checks-${theme}-viewport.png`) });

@@ -111,12 +111,12 @@ function containerLogsRender(snapshot, server) {
   $("containerLogsHint").textContent = hint;
   options.disabled = !targets.size || containerLogs.busy;
   $("containerLogsLines").disabled = !targets.size || containerLogs.busy;
-  $("containerLogsRead").disabled = !targets.size || containerLogs.busy || state.view !== "overview";
+  $("containerLogsRead").disabled = !targets.size || containerLogs.busy || !["overview", "details"].includes(state.view);
 }
 globalThis.containerLogsRender = containerLogsRender;
 
 function containerLogsCurrent(generation, serverId, token, base) {
-  return generation === containerLogs.generation && !document.hidden && state.view === "overview" &&
+  return generation === containerLogs.generation && !document.hidden && ["overview", "details"].includes(state.view) &&
     String(state.selectedId) === String(serverId) && String(containerLogs.serverId) === String(serverId) &&
     state.token === token && state.base === base && Boolean(token) &&
     hubCanAdmin(state.servers.find((item) => String(item.id) === String(serverId)));
@@ -139,7 +139,7 @@ async function containerLogsRead(event) {
   const target = containerLogs.targets.get($("containerLogsTarget").value);
   const lines = Number($("containerLogsLines").value);
   if (!containerLogsReady(snapshot, server) || !target || ![20, 50, 100].includes(lines) ||
-      !state.token || state.view !== "overview") return;
+      !state.token || !["overview", "details"].includes(state.view)) return;
   const payload = { engine: target.engine, id: target.id, lines };
   const previous = containerLogs.pending;
   const key = previous && JSON.stringify(previous.payload) === JSON.stringify(payload)
@@ -225,7 +225,7 @@ $("containerLogsLines").addEventListener("change", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) containerLogsReset();
-  else if (state.token && state.view === "overview") {
+  else if (state.token && ["overview", "details"].includes(state.view)) {
     const server = selectedServer();
     containerLogsRender(server?.latest?.details?.containers, server);
   }

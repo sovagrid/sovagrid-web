@@ -4,17 +4,14 @@
 const { expect } = require('@playwright/test');
 
 async function openNavigation(page) {
-  const toggle = page.locator('#navToggle');
-  if (await toggle.isVisible()) {
-    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  }
   await expect(page.locator('#workspaceNavigation')).toBeVisible();
 }
 
 async function openSection(page, view) {
   await openNavigation(page);
-  const section = page.locator('#workspaceNavigation').locator(`[data-view="${view}"]`);
+  const primary = ['servers', 'commands', 'overview', 'extras'].includes(view);
+  if (!primary) await page.locator('#workspaceNavigation [data-view="extras"]').click();
+  const section = page.locator(primary ? '#workspaceNavigation' : '#extrasView').locator(`[data-view="${view}"]`);
   await expect(section).toBeVisible();
   await section.click();
 }

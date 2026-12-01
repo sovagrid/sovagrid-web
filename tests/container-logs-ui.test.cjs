@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
  */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertPackagedAsset, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -225,8 +225,7 @@ test('Web image and offline shell include the public UI while API remains uncach
   const html = readWebSource('index.html', 'utf8');
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="containerLogsPanel"[^>]+data-admin-only[^>]+hidden/);
-  assert.match(html, /container-logs\.js\?v=1/);
-  assert.match(shell, /container-logs\.js\?v=1/);
+  assertHTMLShellAsset('container-logs.js');
   assertPackagedAsset('container-logs.js');
   assert.ok(!shell.includes('/api/v1/servers/'));
 });

@@ -17,9 +17,9 @@ function harness(fetchHook) {
     if (!elements.has(id)) {
       const listeners = new Map();
       elements.set(id, { value: '', textContent: '', hidden: false, disabled: false,
-        open: false, listeners,
+        open: false, children: [], listeners,
         addEventListener(name, fn) { listeners.set(name, fn); },
-        setAttribute() {}, replaceChildren() {}, close() { this.open = false; },
+        setAttribute() {}, replaceChildren(...children) { this.children = children; }, close() { this.open = false; },
       });
     }
     return elements.get(id);

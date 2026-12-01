@@ -1,40 +1,82 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
  */
+.terminal-heading {
+  align-items: center;
+  gap: 16px;
+}
+
+.terminal-heading h2 {
+  overflow-wrap: anywhere;
+}
+
+.terminal-session-note {
+  margin: 0 0 12px;
+  color: var(--sg-muted);
+  font-size: 0.875rem;
+}
+
 .terminal-setup {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 12px;
   margin: 0 0 16px;
-  padding: 12px 16px;
+  padding: 16px;
   border: 1px solid var(--sg-border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--sg-surface-soft);
 }
 
 .terminal-setup p {
-  flex: 1 1 250px;
+  flex: 1 1 240px;
   margin: 0;
   color: var(--sg-text);
   font-size: 0.875rem;
 }
 
-.terminal-setup .secondary-button {
-  min-height: 44px;
-  padding: 8px 14px;
+#commandsView .terminal-controls {
+  align-items: center;
+  margin: 0 0 12px;
+}
+
+.terminal-session-options {
+  margin-left: auto;
+}
+
+.terminal-session-options summary,
+.terminal-more-keys summary,
+.command-tools > summary {
+  cursor: pointer;
+  color: var(--sg-muted);
+  padding: 8px 0;
+  font-size: 0.875rem;
+}
+
+.terminal-session-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#commandsView .terminal-screen {
+  height: clamp(360px, 56vh, 760px);
+  min-width: 0;
+  padding: 16px;
 }
 
 .terminal-line-form {
   display: grid;
   gap: 8px;
-  margin: 16px 0 8px;
+  margin: 16px 0 0;
 }
 
 .terminal-line-form label {
-  color: var(--sg-text);
-  font-size: 0.75rem;
-  font-weight: 500;
+  color: var(--sg-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .terminal-line-controls {
@@ -47,38 +89,48 @@
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 12px;
-  border: 1px solid var(--sg-border-strong);
-  border-radius: 10px;
-  background: var(--sg-surface);
-  color: var(--sg-accent);
-  outline: none;
-}
-
-.terminal-line-controls input:focus {
-  border-color: var(--sg-border-strong);
-  box-shadow: none;
+  font-family: var(--sg-mono);
 }
 
 .terminal-line-controls button {
   flex: 0 0 auto;
   min-height: 44px;
   padding: 8px 12px;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
 }
 
-.terminal-line-form .field-help {
-  margin: 0;
-}
-
+.terminal-line-form .field-help,
 .terminal-line-form .form-error {
   margin: 0;
+}
+
+.terminal-keyboard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 8px 16px;
+  margin-top: 8px;
+}
+
+.terminal-keyboard .terminal-keys {
+  flex-wrap: wrap;
+  overflow: visible;
+  padding: 0;
+}
+
+.terminal-more-keys {
+  flex: 1;
+  min-width: 128px;
+}
+
+.terminal-more-keys summary {
+  min-height: 44px;
+  display: list-item;
 }
 
 .terminal-tab-bar {
   display: flex;
   align-items: stretch;
-  gap: 8px;
   min-width: 0;
   margin: 12px 0;
 }
@@ -90,24 +142,23 @@
   flex: 1;
   overflow-x: auto;
   scrollbar-width: thin;
-  padding: 2px;
+  padding: 4px 0;
 }
 
 .terminal-tab {
   display: flex;
   align-items: stretch;
-  min-width: 118px;
-  max-width: 205px;
+  min-width: 120px;
+  max-width: 240px;
   border: 1px solid var(--sg-border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--sg-surface-soft);
   overflow: hidden;
-  flex: 0 1 205px;
+  flex: 0 1 240px;
 }
 
 .terminal-tab.active {
-  background: var(--sg-surface-soft);
-  border-color: var(--sg-border-strong);
+  border-color: var(--sg-accent-border);
 }
 
 .terminal-tab-select {
@@ -118,10 +169,10 @@
   flex: 1;
   border: 0;
   background: none;
-  color: var(--sg-accent);
-  padding: 8px 8px 8px 12px;
+  color: var(--sg-text);
+  padding: 8px 12px;
   text-align: left;
-  font-size: 0.75rem;
+  font-size: 0.875rem;
 }
 
 .terminal-tab-title {
@@ -131,23 +182,20 @@
 }
 
 .terminal-tab-dot {
-  width: 7px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--sg-surface-soft);
+  background: var(--sg-muted);
 }
 
 .terminal-tab-dot.active {
-  background: var(--sg-surface-soft);
+  background: var(--sg-positive);
 }
 
-.terminal-tab-dot.disconnected,.terminal-tab-dot.closed {
-  background: var(--sg-surface-soft);
-}
-
-.terminal-tab-dot.pending,.terminal-tab-dot.starting,.terminal-tab-dot.reconnecting,.terminal-tab-dot.closing {
-  background: var(--sg-surface-soft);
+.terminal-tab-dot.disconnected,
+.terminal-tab-dot.closed {
+  background: var(--sg-error);
 }
 
 .terminal-tab-close {
@@ -155,34 +203,14 @@
   width: 36px;
   border: 0;
   background: none;
-  color: var(--sg-text);
+  color: var(--sg-muted);
   font-size: 1.25rem;
   line-height: 1;
 }
 
 .terminal-tab-close:hover {
-  background: var(--sg-surface-soft);
-  color: white;
-}
-
-.terminal-add-tab {
-  flex: none;
-  min-height: 42px;
-  border: 1px solid var(--sg-border-strong);
-  border-radius: 10px;
-  background: var(--sg-surface-soft);
-  color: var(--sg-accent);
-  padding: 0 12px;
-  font-size: 0.75rem;
-  font-weight: 500;
-}
-
-.terminal-add-tab:hover {
-  background: var(--sg-surface-soft);
-}
-
-.terminal-add-tab:disabled {
-  opacity: .5;
+  background: var(--sg-surface-raised);
+  color: var(--sg-text);
 }
 
 .terminal-instance-screen {
@@ -198,41 +226,51 @@
   height: 100%;
 }
 
-@media (max-width:760px) {
-  .terminal-tab-bar {
-    gap: 4px;
+.command-tools {
+  margin-top: 16px;
+  border-top: 1px solid var(--sg-border);
+  padding-top: 8px;
+}
+
+.command-tools > summary {
+  min-height: 44px;
+}
+
+.command-tools[open] > summary {
+  margin-bottom: 16px;
+}
+
+@media (min-width: 761px) {
+  #commandsView .terminal-line-form,
+  #commandsView .terminal-keyboard,
+  #terminalHelp {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  #commandsView .terminal-panel {
+    padding: 16px;
   }
 
-  .terminal-tabs {
-    overflow-x: auto;
+  #commandsView .terminal-screen {
+    height: clamp(280px, 48svh, 560px);
+    padding: 8px;
   }
 
   .terminal-tab {
-    min-width: 110px;
-    flex: 0 0 132px;
+    min-width: 120px;
+    flex: 0 0 160px;
   }
 
-  .terminal-tab-select {
-    padding: 8px 4px 8px 8px;
+  .terminal-line-controls button {
+    padding: 8px;
+    font-size: 0.75rem;
   }
 
-  .terminal-tab-close {
-    width: 32px;
+  .terminal-line-controls input {
+    font-size: 16px;
   }
-
-  .terminal-add-tab {
-    padding: 0 8px;
-    min-height: 44px;
-  }
-
-  .terminal-keys {
-    scroll-snap-type: x proximity;
-  }
-
-  .terminal-keys button {
-    scroll-snap-align: start;
-  }
-
 }
 
 @media (max-width:760px) {
@@ -281,21 +319,6 @@
   .operations-hero {
     min-height: 100px;
     padding: 16px;
-  }
-
-}
-
-@media (max-width:760px) {
-  .terminal-line-controls {
-    flex-wrap: wrap;
-  }
-
-  .terminal-line-controls input {
-    flex-basis: 100%;
-  }
-
-  .terminal-line-controls button {
-    flex: 1 1 0;
   }
 
 }

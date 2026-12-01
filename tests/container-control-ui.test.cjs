@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (C) 2026 Jigokuraku01
  */
-const { readWebSource, assertPackagedAsset } = require('./helpers/web-source.cjs');
+const { readWebSource, assertPackagedAsset, assertHTMLShellAsset } = require('./helpers/web-source.cjs');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const test = require('node:test');
@@ -163,7 +163,6 @@ test('the container action source ships in the online and PWA shells', () => {
   const html = readWebSource('index.html', 'utf8');
   const shell = readWebSource('sw.js', 'utf8');
   assert.match(html, /id="containerActionPanel"[^>]+data-admin-only[^>]+hidden/);
-  assert.match(html, /container-control\.js\?v=1/);
-  assert.match(shell, /container-control\.js\?v=1/);
+  assertHTMLShellAsset('container-control.js');
   assertPackagedAsset('container-control.js');
 });

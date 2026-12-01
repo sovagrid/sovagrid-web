@@ -20,6 +20,7 @@ document.addEventListener("keydown", (event) => {
   $("navToggle")?.focus?.();
 });
 bindServerFilters();
+bindServerPicker();
 $("refreshButton").addEventListener("click", refresh);
 $("addServerButton").addEventListener("click", openAddServer);
 $("emptyAddButton").addEventListener("click", openAddServer);
@@ -62,12 +63,15 @@ $("serverSetupCleanupButton").addEventListener("click", () => { void serverSetup
 $("serverSetupInterruptButton").addEventListener("click", () => { void serverSetupInterrupt(); });
 $("addServerForm").addEventListener("submit", addServer);
 document.querySelectorAll("[data-view]").forEach((button) => button.addEventListener("click", () => { setNavigationExpanded(false); setView(button.dataset.view); }));
-document.querySelectorAll("[data-command]").forEach((button) => button.addEventListener("click", () => { setView("commands"); $("commandInput").value = button.dataset.command; $("commandInput").focus(); }));
+document.querySelectorAll("[data-command]").forEach((button) => button.addEventListener("click", () => { setView("extras"); $("commandTools").open = true; $("commandInput").value = button.dataset.command; $("commandInput").focus(); }));
 $("commandPermissionButton").addEventListener("click", toggleCommands);
 $("commandForm").addEventListener("submit", prepareCommand);
+$("commandTools").addEventListener("toggle", () => { if ($("commandTools").open && state.view === "extras" && state.token) void refresh(); });
 $("runCommandButton").addEventListener("click", runCommand);
 $("terminalStartButton").addEventListener("click", startTerminal);
 $("terminalAgentFeaturesButton").addEventListener("click", openTerminalSetup);
+$("terminalEnableButton").addEventListener("click", enableTerminalAccess);
+$("terminalSshButton").addEventListener("click", openAddServer);
 $("terminalAddTabButton").addEventListener("click", addTerminalTab);
 $("terminalReconnectButton").addEventListener("click", reconnectTerminal);
 $("terminalCloseButton").addEventListener("click", closeTerminal);

@@ -6,6 +6,7 @@
 function renderCommandServer(server) {
   if (!server) return;
   $("commandServerName").textContent = String(server.name || server.id);
+  $("commandToolsTarget").textContent = `Сервер: ${String(server.name || server.id)}`;
   const status = $("commandServerStatus");
   status.textContent = server.online ? "На связи" : "Нет связи";
   status.className = `status-badge ${server.online ? "" : "offline"}`;

@@ -20,6 +20,10 @@ function syncSelectedServerPanels({ refreshPermissions = false } = {}) {
 }
 
 function selectSidebarServer(server) {
+  if (state.view === "commands" && !terminalHasRoom(server)) {
+    showError($("globalError"), "Открыто четыре терминала. Закройте одну сессию перед подключением к другому серверу.");
+    return;
+  }
   const notice = $("sshLandingNotice");
   if (notice) {
     notice.hidden = true;
@@ -47,5 +51,10 @@ function selectSidebarServer(server) {
   renderHistory([]);
   renderJobs();
   renderEvents();
+  if (state.view === "servers") {
+    setView("overview");
+    return;
+  }
+  if (state.view === "commands") openSelectedTerminal();
   refresh();
 }
